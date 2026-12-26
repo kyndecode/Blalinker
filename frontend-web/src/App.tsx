@@ -8,6 +8,7 @@ import ServerWakeNotice from './components/common/ServerWakeNotice';
 import { clearLocalSession, endLocalSession, subscribeAuthSync } from './services/session';
 import { flushPendingLogout } from './services/logout';
 import RequireAuth from './components/auth/RequireAuth';
+import GuestOnly from './components/auth/GuestOnly';
 import { SessionReadyContext } from './components/auth/SessionReady';
 
 // Layout (chargé immédiatement : présent sur toutes les pages)
@@ -141,8 +142,8 @@ export default function App() {
         <Routes>
           {/* Publiques */}
           <Route path="/"             element={<Home />} />
-          <Route path="/login"        element={<Login />} />
-          <Route path="/register"     element={<Register />} />
+          <Route path="/login"        element={<GuestOnly><Login /></GuestOnly>} />
+          <Route path="/register"     element={<GuestOnly><Register /></GuestOnly>} />
           {/* Adresse courante (liens externes, habitudes) : même page que /register. */}
           <Route path="/signup"       element={<SignupRedirect />} />
           <Route path="/verify"       element={<VerifyOTP />} />
