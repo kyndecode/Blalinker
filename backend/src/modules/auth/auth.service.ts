@@ -48,6 +48,28 @@ type OtpFlowPurpose = 'registration' | 'login' | 'password_reset' | 'payment_con
 /** Délai minimal entre deux envois de code au même compte pour le même usage. */
 export const OTP_RESEND_COOLDOWN_SEC = 45;
 
+export type OtpChannel = 'email' | 'sms';
+/** Canal par lequel le code est réellement parti, avec la destination masquée. */
+export interface OtpDelivery {
+  channels: OtpChannel[];
+  email?: string;
+  phone?: string;
+}
+
+function describeDelivery(channels: OtpChannel[], phone?: string, email?: string): OtpDelivery {
+  return {
+    channels,
+    ...(channels.includes('sms') && phone ? { phone: maskPhone(phone) } : {}),
+    ...(channels.includes('email') && email ? { email: maskEmail(email) } : {}),
+  };
+}
+
+function parseChannels(stored: unknown): OtpChannel[] | null {
+  if (typeof stored !== 'string') return null;
+  const list = stored.split(',').filter((c): c is OtpChannel => c === 'email' || c === 'sms');
+  return list.length > 0 ? list : null;
+}
+
 export class AuthService {
   /** Inscription — crée le compte et envoie l'OTP */
   async register(data: RegisterInput, ip: string) {
@@ -66,7 +88,7 @@ export class AuthService {
           where: { userId: existing.id, purpose: 'registration', usedAt: null },
         });
 
-        await this._sendOtp(
+        const delivery = await this._sendOtp(
           existing.id,
           existing.phone ?? data.phone,
           existing.email ?? data.email,
@@ -75,12 +97,16 @@ export class AuthService {
         );
 
         return {
-          message: 'Compte deja cree mais non valide. Un nouveau code OTP a ete envoye.',
+          message: 'Compte déjà créé mais non vérifié. Un nouveau code de vérification a été envoyé.',
+          delivery,
         };
       }
 
-      const field = data.phone && existing.phone === data.phone ? 'telephone' : 'email';
-      throw Object.assign(new Error(`Ce ${field} est deja utilise`), { code: 'DUPLICATE', status: 409 });
+      // Code stable et champ concerné : le site affiche le message sous le bon champ, traduit.
+      const phoneTaken = Boolean(data.phone) && existing.phone === data.phone?.trim();
+      throw phoneTaken
+        ? Object.assign(new Error('Ce numéro de téléphone est déjà utilisé.'), { status: 409, code: 'PHONE_TAKEN', field: 'phone' })
+        : Object.assign(new Error('Cette adresse e-mail est déjà utilisée.'), { status: 409, code: 'EMAIL_TAKEN', field: 'email' });
     }
 
     const passwordHash = await bcrypt.hash(data.password, 12);
@@ -103,10 +129,10 @@ export class AuthService {
     });
 
     // Générer et envoyer l'OTP
-    await this._sendOtp(user.id, data.phone, data.email, 'registration', ip);
+    const delivery = await this._sendOtp(user.id, data.phone, data.email, 'registration', ip);
 
     logger.info(`Nouveau compte créé: ${user.id} (${data.role})`);
-    return { message: 'Compte créé. Vérifiez votre téléphone/email pour valider.' };
+    return { message: 'Compte créé. Saisissez le code de vérification reçu pour l’activer.', delivery };
   }
 
   /** Vérification OTP d'inscription → active le compte */
@@ -161,8 +187,8 @@ export class AuthService {
       where: { userId: user.id, purpose, usedAt: null },
     });
 
-    await this._sendOtp(user.id, user.phone ?? undefined, user.email ?? undefined, purpose, ip);
-    return { message: 'Nouveau code envoyé.' };
+    const delivery = await this._sendOtp(user.id, user.phone ?? undefined, user.email ?? undefined, purpose, ip);
+    return { message: 'Nouveau code envoyé.', delivery };
   }
 
   /** Connexion — vérifie les credentials et envoie l'OTP MFA */
@@ -236,11 +262,12 @@ export class AuthService {
         };
       }
 
-      // Tous les autres comptes (clients, prestataires, admins sans TOTP) : inchangé.
-      await this._sendOtp(user.id, user.phone ?? undefined, user.email ?? undefined, 'login', ip);
+      // Tous les autres comptes (clients, prestataires, admins sans TOTP) : code par e-mail ou SMS.
+      const delivery = await this._sendOtp(user.id, user.phone ?? undefined, user.email ?? undefined, 'login', ip);
       return {
         mfaRequired: true,
         tempToken,
+        delivery,
         user: { id: user.id, role: user.role, email: user.email, phone: user.phone },
       };
     }
@@ -811,7 +838,7 @@ export class AuthService {
     email: string | undefined,
     purpose: OtpFlowPurpose,
     ip: string
-  ) {
+  ): Promise<OtpDelivery> {
     // Un code envoyé il y a moins de OTP_RESEND_COOLDOWN_SEC secondes reste valable : on n'en
     // crée pas d'autre (évite les rafales de codes quand l'utilisateur clique plusieurs fois
     // ou qu'une requête est rejouée, et le refus du code reçu au profit d'un code plus récent).
@@ -820,7 +847,10 @@ export class AuthService {
       const remaining = await redis.ttl(cooldownKey);
       if (typeof remaining === 'number' && remaining > 0) {
         logger.info('OTP non renvoyé : un code récent est encore valable', { userId, purpose, retryAfterSec: remaining });
-        return { reused: true, retryAfterSec: remaining };
+        // Canaux du code précédent (mémorisés avec le délai) ; à défaut, l'e-mail s'il existe.
+        const previous = parseChannels(await redis.get(cooldownKey).catch(() => null));
+        const fallback: OtpChannel[] = email ? ['email'] : phone ? ['sms'] : [];
+        return describeDelivery(previous ?? fallback, phone, email);
       }
     } catch {
       // Redis indisponible : envoi normal (le délai minimal ne s'applique pas).
@@ -848,6 +878,7 @@ export class AuthService {
                    : 'otp_password_reset';
 
     let delivered = false;
+    const usedChannels: OtpChannel[] = [];
 
     // Le SMS n'est tenté que si un fournisseur est configuré : sans Twilio, le
     // canal est simplement indisponible et l'OTP part uniquement par e-mail.
@@ -858,7 +889,7 @@ export class AuthService {
     if (phone && smsAvailable) {
       try {
         const smsSent = await sendSMS(phone, template, [code]);
-        if (smsSent) smsOutcome = 'envoyé';
+        if (smsSent) { smsOutcome = 'envoyé'; usedChannels.push('sms'); }
         delivered = delivered || smsSent;
       } catch (err) {
         logger.error('Echec canal OTP SMS', {
@@ -876,7 +907,7 @@ export class AuthService {
                         : purpose === 'login'        ? emailTemplates.otpLogin(code)
                         : emailTemplates.otpPasswordReset(code);
         const emailSent = await sendEmail({ to: email, ...emailData });
-        if (emailSent) emailOutcome = 'envoyé';
+        if (emailSent) { emailOutcome = 'envoyé'; usedChannels.push('email'); }
         delivered = delivered || emailSent;
       } catch (err) {
         logger.error('Echec canal OTP email', {
@@ -915,7 +946,7 @@ export class AuthService {
       // sans effet sur la réponse : seul le code le plus récent est vérifié
     }
     try {
-      await redis.setex(cooldownKey, OTP_RESEND_COOLDOWN_SEC, '1');
+      await redis.setex(cooldownKey, OTP_RESEND_COOLDOWN_SEC, usedChannels.join(','));
     } catch {
       // Redis indisponible : pas de délai minimal.
     }
@@ -925,6 +956,7 @@ export class AuthService {
     if (process.env.NODE_ENV !== 'production') {
       logger.debug(`[OTP DEV] Code pour ${phone ? maskPhone(phone) : maskEmail(email)}: ${code}`);
     }
+    return describeDelivery(usedChannels, phone, email);
   }
 
   private async _validateOtp(

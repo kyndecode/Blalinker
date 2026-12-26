@@ -15,12 +15,39 @@ const authService = new AuthService();
 function sendMfaError(res: Response, err: unknown): Response {
   const e = err as { message?: string; status?: number; code?: string; retryAfter?: number };
   const status = e.status ?? 500;
-  if (status >= 500 && !e.code) logger.error('Erreur MFA', { error: e.message });
+  if (status >= 500 && !e.code) logger.error('Erreur MFA', technicalSummary(err));
   if (e.retryAfter) res.setHeader('Retry-After', String(e.retryAfter));
   return res.status(status).json({
     error: status >= 500 && !e.code ? 'Erreur serveur' : e.message,
     ...(e.code ? { code: e.code } : {}),
     ...(e.retryAfter ? { retryAfter: e.retryAfter } : {}),
+  });
+}
+
+/** Résumé d'une erreur inattendue pour le journal : première ligne seulement (les messages
+ *  Prisma détaillent ensuite les arguments de la requête, données personnelles comprises). */
+function technicalSummary(err: unknown): Record<string, unknown> {
+  const e = err as { name?: string; code?: unknown; message?: unknown };
+  const firstLine = typeof e?.message === 'string' ? e.message.split('\n')[0].slice(0, 200) : undefined;
+  return { name: e?.name, code: typeof e?.code === 'string' ? e.code : undefined, message: firstLine };
+}
+
+/**
+ * Erreur métier (statut < 500, ou code explicite comme OTP_DELIVERY_FAILED) : message, code
+ * et champ concerné (affiché sous le champ par le site). Erreur inattendue : 500 « Erreur
+ * serveur », sans aucun détail technique (détail limité dans le journal).
+ */
+function sendAuthError(res: Response, err: unknown): Response {
+  const e = err as { message?: string; status?: number; code?: string; field?: string };
+  const status = e?.status ?? 500;
+  if (status >= 500 && !e?.code) {
+    logger.error('Erreur authentification', technicalSummary(err));
+    return res.status(500).json({ error: 'Erreur serveur' });
+  }
+  return res.status(status).json({
+    error: e.message,
+    ...(e.code ? { code: e.code } : {}),
+    ...(e.field ? { field: e.field, errors: { [e.field]: [e.message] } } : {}),
   });
 }
 
@@ -49,8 +76,7 @@ export const authController = {
       const result = await authService.register(req.body, req.ip ?? '');
       res.status(201).json(result);
     } catch (err: unknown) {
-      const e = err as { message: string; status?: number };
-      res.status(e.status ?? 500).json({ error: e.message });
+      sendAuthError(res, err);
     }
   },
 
@@ -60,8 +86,7 @@ export const authController = {
       const result = await authService.verifyRegistration(phone, email, code);
       sendAuthResult(req, res, result);
     } catch (err: unknown) {
-      const e = err as { message: string; status?: number };
-      res.status(e.status ?? 500).json({ error: e.message });
+      sendAuthError(res, err);
     }
   },
 
@@ -71,8 +96,7 @@ export const authController = {
       const result = await authService.resendOtp(phone, email, purpose, req.ip ?? '');
       res.json(result);
     } catch (err: unknown) {
-      const e = err as { message: string; status?: number };
-      res.status(e.status ?? 500).json({ error: e.message });
+      sendAuthError(res, err);
     }
   },
 
@@ -81,8 +105,7 @@ export const authController = {
       const result = await authService.login(req.body, req.ip ?? '');
       sendAuthResult(req, res, result);
     } catch (err: unknown) {
-      const e = err as { message: string; status?: number };
-      res.status(e.status ?? 500).json({ error: e.message });
+      sendAuthError(res, err);
     }
   },
 
@@ -92,8 +115,7 @@ export const authController = {
       const result = await authService.verifyMfa(tempToken, otpCode, method);
       sendAuthResult(req, res, result);
     } catch (err: unknown) {
-      const e = err as { message: string; status?: number };
-      res.status(e.status ?? 500).json({ error: e.message });
+      sendAuthError(res, err);
     }
   },
 
@@ -150,8 +172,7 @@ export const authController = {
       const result = await authService.googleLogin(req.body, req.ip ?? '');
       sendAuthResult(req, res, result);
     } catch (err: unknown) {
-      const e = err as { message: string; status?: number };
-      res.status(e.status ?? 500).json({ error: e.message });
+      sendAuthError(res, err);
     }
   },
 
@@ -161,8 +182,7 @@ export const authController = {
       const result = await authService.forgotPassword(phone, email, req.ip ?? '');
       res.json(result);
     } catch (err: unknown) {
-      const e = err as { message: string; status?: number };
-      res.status(e.status ?? 500).json({ error: e.message });
+      sendAuthError(res, err);
     }
   },
 
@@ -172,8 +192,7 @@ export const authController = {
       const result = await authService.resetPassword(phone, email, code, password);
       res.json(result);
     } catch (err: unknown) {
-      const e = err as { message: string; status?: number };
-      res.status(e.status ?? 500).json({ error: e.message });
+      sendAuthError(res, err);
     }
   },
 
@@ -190,7 +209,12 @@ export const authController = {
       // En cas d'échec en mode cookie, on nettoie le cookie potentiellement invalide
       // (sauf course entre deux onglets : la session reste valable).
       if (isCookieAuthMode(req) && e.status !== 409) clearRefreshCookie(req, res);
-      return res.status(e.status ?? 401).json({ error: e.message, ...(e.code ? { code: e.code } : {}) });
+      if (e.status === undefined) {
+        // Erreur inattendue : jamais de détail technique dans la réponse.
+        logger.error('Erreur renouvellement de session', technicalSummary(err));
+        return res.status(401).json({ error: 'Session expirée. Veuillez vous reconnecter.' });
+      }
+      return res.status(e.status).json({ error: e.message, ...(e.code ? { code: e.code } : {}) });
     }
   },
 

@@ -120,12 +120,13 @@ beforeEach(() => {
 });
 
 describe('login() — réponses', () => {
-  it('client : réponse et envoi OTP identiques à avant (aucun nouveau champ)', async () => {
+  it('client : envoi OTP comme avant ; seul ajout, le canal réellement utilisé (delivery)', async () => {
     userMock.findFirst.mockResolvedValue(client);
 
     const res = await auth.login({ email: client.email, password: 'x' }, '1.2.3.4');
 
-    expect(Object.keys(res).sort()).toEqual(['mfaRequired', 'tempToken', 'user']);
+    expect(Object.keys(res).sort()).toEqual(['delivery', 'mfaRequired', 'tempToken', 'user']);
+    expect((res as { delivery: { channels: string[] } }).delivery.channels).toEqual(['email']);
     expect(sendEmail).toHaveBeenCalledTimes(1);
     expect((sendEmail as jest.Mock).mock.calls[0][0].to).toBe(client.email);
   });

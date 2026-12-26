@@ -175,7 +175,7 @@ describe('AuthService', () => {
 
       const result = await authService.register(input, '127.0.0.1');
 
-      expect(result.message).toMatch(/OTP/);
+      expect(result.message).toMatch(/nouveau code de vérification/);
       expect(mockUser.create).not.toHaveBeenCalled();
       expect(mockOtp.deleteMany).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -313,5 +313,85 @@ describe('AuthService', () => {
 
       await expect(authService.refreshTokens('stolen-token')).rejects.toMatchObject({ status: 401 });
     });
+  });
+});
+
+describe('AuthService : canal réel du code (UX-07)', () => {
+  beforeEach(() => jest.clearAllMocks());
+  const input = {
+    firstName: 'Awa', lastName: 'Ndiaye', countryCode: 'SN', phone: '+221770000000',
+    email: 'awa.ndiaye@example.com', password: 'Secret123!', role: 'client' as const,
+  };
+
+  it('inscription : la réponse indique le canal utilisé (e-mail, SMS non configuré) et l\'adresse masquée', async () => {
+    (mockUser.findFirst as jest.Mock).mockResolvedValue(null);
+    (mockUser.create as jest.Mock).mockResolvedValue({ id: USER_ID, role: 'client' });
+    (mockOtp.create as jest.Mock).mockResolvedValue({ id: 'otp-1' });
+
+    const result = await authService.register(input, '127.0.0.1') as { delivery?: unknown };
+
+    expect(result.delivery).toEqual({ channels: ['email'], email: 'aw***@example.com' });
+    expect(JSON.stringify(result)).not.toContain(input.phone);
+  });
+
+  it('renvoi de code : même indication du canal', async () => {
+    (mockUser.findFirst as jest.Mock).mockResolvedValue({ ...fakeUser, status: 'pending' });
+    (mockOtp.deleteMany as jest.Mock).mockResolvedValue({ count: 1 });
+    (mockOtp.create as jest.Mock).mockResolvedValue({ id: 'otp-2' });
+
+    const result = await authService.resendOtp(fakeUser.phone, undefined, 'registration', '127.0.0.1') as { delivery?: unknown };
+
+    expect(result.delivery).toEqual({ channels: ['email'], email: 'cl***@example.com' });
+  });
+
+  it('SMS configuré et envoyé : le canal SMS est annoncé avec le numéro masqué', async () => {
+    const sms = jest.requireMock('../../src/utils/sms.util') as { isSmsConfigured: jest.Mock };
+    sms.isSmsConfigured.mockReturnValueOnce(true);
+    (mockUser.findFirst as jest.Mock).mockResolvedValue({ ...fakeUser, status: 'pending' });
+    (mockOtp.create as jest.Mock).mockResolvedValue({ id: 'otp-3' });
+
+    const result = await authService.resendOtp(fakeUser.phone, undefined, 'registration', '127.0.0.1') as { delivery?: unknown };
+
+    expect(result.delivery).toEqual({ channels: ['sms', 'email'], phone: '+22*******000', email: 'cl***@example.com' });
+  });
+
+  it('connexion avec code : le canal est indiqué', async () => {
+    (mockUser.findFirst as jest.Mock).mockResolvedValue({ ...fakeUser, mfaEnabled: true });
+    (mockUser.update as jest.Mock).mockResolvedValue(fakeUser);
+    (mockOtp.create as jest.Mock).mockResolvedValue({ id: 'otp-4' });
+    (mockRedis.setex as jest.Mock).mockResolvedValue('OK');
+
+    const result = await authService.login({ phone: fakeUser.phone, password: 'Secret123!' }, '127.0.0.1') as { delivery?: unknown };
+
+    expect(result.delivery).toEqual({ channels: ['email'], email: 'cl***@example.com' });
+  });
+});
+
+describe('AuthService : adresse ou numéro déjà utilisé (E2E-13)', () => {
+  beforeEach(() => jest.clearAllMocks());
+  const input = {
+    firstName: 'Awa', lastName: 'Ndiaye', countryCode: 'SN', phone: '+221770000000',
+    email: 'new@test.com', password: 'Secret123!', role: 'client' as const,
+  };
+
+  it('e-mail déjà utilisé : 409 EMAIL_TAKEN, champ email, message accentué', async () => {
+    (mockUser.findFirst as jest.Mock).mockResolvedValue({ ...fakeUser, phone: '+221779999999', email: input.email });
+    await expect(authService.register(input, '127.0.0.1')).rejects.toMatchObject({
+      status: 409, code: 'EMAIL_TAKEN', field: 'email', message: 'Cette adresse e-mail est déjà utilisée.',
+    });
+  });
+
+  it('téléphone déjà utilisé : 409 PHONE_TAKEN, champ phone', async () => {
+    (mockUser.findFirst as jest.Mock).mockResolvedValue({ ...fakeUser, phone: input.phone, email: 'autre@test.com' });
+    await expect(authService.register(input, '127.0.0.1')).rejects.toMatchObject({
+      status: 409, code: 'PHONE_TAKEN', field: 'phone', message: 'Ce numéro de téléphone est déjà utilisé.',
+    });
+  });
+
+  it('compte en attente : message accentué, sans « OTP »', async () => {
+    (mockUser.findFirst as jest.Mock).mockResolvedValue({ ...fakeUser, status: 'pending' });
+    (mockOtp.create as jest.Mock).mockResolvedValue({ id: 'otp-5' });
+    const result = await authService.register(input, '127.0.0.1');
+    expect(result.message).toBe('Compte déjà créé mais non vérifié. Un nouveau code de vérification a été envoyé.');
   });
 });
