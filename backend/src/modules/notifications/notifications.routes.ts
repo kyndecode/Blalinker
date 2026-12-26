@@ -1,8 +1,11 @@
 import { Router } from 'express';
 import { notificationsController } from './notifications.controller';
 import { authenticate } from '../../middlewares/auth.middleware';
+import { idParam } from '../../middlewares/validate.middleware';
 
 const router = Router();
+
+router.param('id', idParam('Notification introuvable'));
 
 router.use(authenticate);
 

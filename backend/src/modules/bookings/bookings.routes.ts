@@ -1,10 +1,12 @@
 import { Router } from 'express';
 import { bookingsController } from './bookings.controller';
 import { authenticate } from '../../middlewares/auth.middleware';
-import { validate } from '../../middlewares/validate.middleware';
+import { validate, idParam } from '../../middlewares/validate.middleware';
 import { createBookingSchema, disputeBookingSchema } from './bookings.schemas';
 
 const router = Router();
+
+router.param('id', idParam('Réservation introuvable'));
 
 // Toutes les routes requièrent une authentification
 router.use(authenticate);

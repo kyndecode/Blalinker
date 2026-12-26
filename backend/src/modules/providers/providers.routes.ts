@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { providersController } from './providers.controller';
 import { searchController } from '../search/search.controller';
 import { authenticate, requireProvider } from '../../middlewares/auth.middleware';
-import { validate } from '../../middlewares/validate.middleware';
+import { validate, idParam } from '../../middlewares/validate.middleware';
 import {
   searchSchema,
   upsertProviderProfileSchema,
@@ -11,6 +11,9 @@ import {
 } from './providers.schemas';
 
 const router = Router();
+
+// Identifiant mal formé : 404 (jamais une erreur 500 de la base).
+router.param('id', idParam('Prestataire introuvable'));
 
 // GET /api/v1/providers/search — public
 router.get('/search',

@@ -1,5 +1,20 @@
 import { Request, Response, NextFunction } from 'express';
-import { ZodType, ZodError } from 'zod';
+import { z, ZodType, ZodError } from 'zod';
+
+/** Identifiant de la base (UUID, toutes versions : PostgreSQL accepte toute forme 8-4-4-4-12). */
+const idSchema = z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
+
+/**
+ * Paramètre d'adresse qui doit être un identifiant (à brancher avec `router.param('id', …)`) :
+ * une valeur mal formée ne peut désigner aucune ressource -> 404, au lieu d'une erreur 500
+ * renvoyée par la base.
+ */
+export function idParam(notFoundMessage = 'Ressource introuvable') {
+  return (_req: Request, res: Response, next: NextFunction, value: unknown) => {
+    if (idSchema.safeParse(value).success) return next();
+    return res.status(404).json({ error: notFoundMessage, code: 'NOT_FOUND' });
+  };
+}
 
 /**
  * Middleware de validation Zod pour body, query et params.
