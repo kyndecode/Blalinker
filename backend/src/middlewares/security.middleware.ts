@@ -55,6 +55,29 @@ export function dedicatedLimiter(options: DedicatedLimiterOptions) {
   });
 }
 
+/**
+ * Limite globale par IP, sur 15 minutes.
+ * - Lectures (GET, HEAD) : 3000. Une page vue coûte 5 à 7 appels ; beaucoup d'utilisateurs
+ *   partagent une même IP (opérateurs mobiles, cybercafés, bureaux) : 200 bloquait une
+ *   navigation normale. 3000 = 200 par minute, de quoi servir une dizaine de visiteurs très
+ *   actifs (ou bien plus de visiteurs ordinaires) derrière une même IP ; les lectures publiques
+ *   sont en grande partie servies depuis le cache Redis.
+ * - Écritures (POST, PUT, PATCH, DELETE) : 200, inchangé ; l'authentification, l'envoi d'e-mails
+ *   et l'administration gardent en plus leurs limites propres, plus strictes.
+ */
+export const GLOBAL_RATE_LIMITS = { windowMs: 15 * 60 * 1000, reads: 3000, writes: 200 } as const;
+
+/**
+ * En test, les suites rejouent beaucoup de requêtes depuis la même IP : plafond neutralisé,
+ * sauf si RATE_LIMITS_REAL=1 (tests des limites elles-mêmes). Aucun effet hors test.
+ */
+function globalMax(realMax: number): number {
+  if (env.NODE_ENV !== 'test' || process.env.RATE_LIMITS_REAL === '1') return realMax;
+  return 10_000;
+}
+
+const isRead = (req: Request) => req.method === 'GET' || req.method === 'HEAD';
+
 /** Applique tous les middlewares de sécurité sur l'app Express */
 export function applySecurityMiddlewares(app: Express) {
 
@@ -83,20 +106,33 @@ export function applySecurityMiddlewares(app: Express) {
     crossOriginEmbedderPolicy: false,
   }));
 
-  // Rate limiting global
+  // Rate limiting global : lectures et écritures comptées séparément (voir GLOBAL_RATE_LIMITS).
+  const globalHandler = (_req: Request, res: Response) => {
+    res.status(429).json({
+      error: 'Trop de requêtes. Veuillez réessayer dans quelques minutes.',
+      code:  'RATE_LIMIT_EXCEEDED',
+    });
+  };
   app.use(
     rateLimit({
-      windowMs: 15 * 60 * 1000, // 15 minutes
-      max:      env.NODE_ENV === 'test' ? 10_000 : 200,
+      windowMs: GLOBAL_RATE_LIMITS.windowMs,
+      max:      globalMax(GLOBAL_RATE_LIMITS.reads),
+      standardHeaders: true,
+      legacyHeaders:   false,
+      store: makeStore('rl:global-read:'),
+      skip: (req: Request) => !isRead(req),
+      handler: globalHandler,
+    })
+  );
+  app.use(
+    rateLimit({
+      windowMs: GLOBAL_RATE_LIMITS.windowMs,
+      max:      globalMax(GLOBAL_RATE_LIMITS.writes),
       standardHeaders: true,
       legacyHeaders:   false,
       store: makeStore('rl:global:'),
-      handler: (_req: Request, res: Response) => {
-        res.status(429).json({
-          error: 'Trop de requêtes. Veuillez réessayer dans quelques minutes.',
-          code:  'RATE_LIMIT_EXCEEDED',
-        });
-      },
+      skip: isRead,
+      handler: globalHandler,
     })
   );
 
