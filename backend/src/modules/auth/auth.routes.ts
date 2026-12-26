@@ -1,8 +1,10 @@
-import { Router } from 'express';
+import { Router, type Request } from 'express';
+import { createHash } from 'node:crypto';
 import { authController } from './auth.controller';
 import { validate } from '../../middlewares/validate.middleware';
 import { authenticate, requireAdmin } from '../../middlewares/auth.middleware';
 import { captchaGuard } from '../../middlewares/captcha.middleware';
+import { dedicatedLimiter } from '../../middlewares/security.middleware';
 import {
   registerSchema,
   verifyOtpSchema,
@@ -20,8 +22,55 @@ import {
 
 const router = Router();
 
+// ─── Limites dédiées aux routes qui envoient un e-mail ou un code ───
+// Elles comptent TOUTES les requêtes (réponses génériques comprises) et passent avant la
+// validation : le quota d'envoi gratuit (Brevo) ne peut plus être épuisé depuis une connexion.
+// Les valeurs par IP restent larges car beaucoup d'utilisateurs partagent une même IP
+// (opérateurs mobiles, cybercafés) ; la limite par adresse visée protège chaque boîte.
+const MINUTE = 60 * 1000;
+const HOUR = 60 * MINUTE;
+
+/** Adresse (e-mail ou téléphone) visée par la demande, hachée : jamais en clair dans Redis. */
+function targetKey(req: Request): string {
+  const body = (req.body ?? {}) as Record<string, unknown>;
+  const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+  const phone = typeof body.phone === 'string' ? body.phone.replace(/\s+/g, '') : '';
+  const target = email || phone;
+  return target ? createHash('sha256').update(target).digest('hex') : '';
+}
+const noTarget = (req: Request) => targetKey(req) === '';
+
+const perIp = (name: string, windowMs: number, max: number, code: string, message: string) =>
+  dedicatedLimiter({ prefix: `rl:${name}:ip:`, windowMs, max, code, message });
+const perTarget = (name: string, windowMs: number, max: number, code: string, message: string) =>
+  dedicatedLimiter({ prefix: `rl:${name}:to:`, windowMs, max, code, message, keyGenerator: targetKey, skip: noTarget });
+
+const TOO_MANY_FROM_CONNECTION = 'Trop de demandes depuis cette connexion. Réessayez dans 15 minutes.';
+const TOO_MANY_FOR_ADDRESS = 'Trop de demandes pour cette adresse. Vérifiez votre boîte de réception (et les indésirables), puis réessayez dans une heure.';
+
+const registerLimits = [
+  perIp('register', HOUR, 10, 'REGISTER_RATE_LIMIT', 'Trop d’inscriptions depuis cette connexion. Réessayez dans une heure.'),
+  perTarget('register', HOUR, 3, 'REGISTER_RATE_LIMIT', TOO_MANY_FOR_ADDRESS),
+];
+const forgotLimits = [
+  perIp('forgot', 15 * MINUTE, 10, 'EMAIL_RATE_LIMIT', TOO_MANY_FROM_CONNECTION),
+  perTarget('forgot', HOUR, 3, 'EMAIL_RATE_LIMIT', TOO_MANY_FOR_ADDRESS),
+];
+const resendLimits = [
+  perIp('resend', 15 * MINUTE, 10, 'EMAIL_RATE_LIMIT', TOO_MANY_FROM_CONNECTION),
+  perTarget('resend', HOUR, 3, 'EMAIL_RATE_LIMIT', TOO_MANY_FOR_ADDRESS),
+];
+const resetLimits = [
+  perIp('reset', 15 * MINUTE, 10, 'RESET_RATE_LIMIT', 'Trop de tentatives de réinitialisation depuis cette connexion. Réessayez dans 15 minutes.'),
+  perTarget('reset', 15 * MINUTE, 5, 'RESET_RATE_LIMIT', 'Trop de tentatives pour cette adresse. Demandez un nouveau code dans 15 minutes.'),
+];
+const mfaEmailLimits = [
+  perIp('mfa-email', 15 * MINUTE, 10, 'EMAIL_RATE_LIMIT', TOO_MANY_FROM_CONNECTION),
+];
+
 // POST /api/v1/auth/register
 router.post('/register',
+  ...registerLimits,
   captchaGuard(),
   validate(registerSchema),
   authController.register
@@ -35,6 +84,7 @@ router.post('/verify-otp',
 
 // POST /api/v1/auth/resend-otp
 router.post('/resend-otp',
+  ...resendLimits,
   validate(resendOtpSchema),
   authController.resendOtp
 );
@@ -53,6 +103,7 @@ router.post('/login/verify-mfa',
 
 // POST /api/v1/auth/login/mfa/email — secours « pas accès à mon application »
 router.post('/login/mfa/email',
+  ...mfaEmailLimits,
   validate(mfaEmailFallbackSchema),
   authController.requestMfaEmail
 );
@@ -90,12 +141,14 @@ router.post('/google',
 
 // POST /api/v1/auth/forgot-password
 router.post('/forgot-password',
+  ...forgotLimits,
   validate(forgotPasswordSchema),
   authController.forgotPassword
 );
 
 // POST /api/v1/auth/reset-password
 router.post('/reset-password',
+  ...resetLimits,
   validate(resetPasswordSchema),
   authController.resetPassword
 );
