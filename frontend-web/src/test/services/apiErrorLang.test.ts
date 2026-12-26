@@ -1,0 +1,68 @@
+/**
+ * Messages d'erreur du serveur dans la langue du site (E2E-06, E2E-13, E2E-14, I18N-08) :
+ * le serveur répond en français ; sur le site anglais, le message vient du CODE renvoyé
+ * (errors.codes.*) ou de la catégorie de l'erreur, jamais du texte français.
+ * « Adresse e-mail déjà utilisée » est rattachée au champ e-mail.
+ */
+import { AxiosError } from 'axios';
+import i18next from 'i18next';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import fr from '../../i18n/fr.json';
+import en from '../../i18n/en.json';
+import { classifyApiError, getApiErrorMessage } from '../../utils/apiError';
+
+const httpError = (status: number, data: Record<string, unknown> = {}) =>
+  Object.assign(new AxiosError(`HTTP ${status}`, 'ERR_BAD_REQUEST'), { response: { status, data } });
+
+beforeAll(async () => {
+  if (!i18next.isInitialized) await i18next.init({ lng: 'fr', fallbackLng: 'fr', resources: { fr: { translation: fr } }, interpolation: { escapeValue: false } });
+  i18next.addResourceBundle('fr', 'translation', fr, true, true);
+  i18next.addResourceBundle('en', 'translation', en, true, true);
+});
+afterEach(async () => { await i18next.changeLanguage('fr'); });
+
+describe('site en anglais', () => {
+  it('429 avec code : texte anglais du code (plus « Trop de requêtes »)', async () => {
+    await i18next.changeLanguage('en');
+    const msg = getApiErrorMessage(httpError(429, { error: 'Trop de requêtes. Veuillez réessayer dans quelques minutes.', code: 'RATE_LIMIT_EXCEEDED' }));
+    expect(msg).toBe(en.errors.codes.RATE_LIMIT_EXCEEDED);
+  });
+
+  it('401 sans code : catégorie traduite (plus « Identifiants incorrects »)', async () => {
+    await i18next.changeLanguage('en');
+    expect(getApiErrorMessage(httpError(401, { error: 'Identifiants incorrects' }))).toBe(en.errors.unauthorized);
+  });
+
+  it('409 métier sans code connu : catégorie traduite', async () => {
+    await i18next.changeLanguage('en');
+    expect(getApiErrorMessage(httpError(409, { error: 'Réservation déjà acceptée.' }))).toBe(en.errors.conflict);
+  });
+
+  it('422 : messages de champ français remplacés par un message anglais', async () => {
+    await i18next.changeLanguage('en');
+    const c = classifyApiError(httpError(422, { error: 'Données invalides', errors: { email: ['Email invalide'] } }));
+    expect(c.fieldErrors.email).toBe(en.errors.field_invalid);
+    expect(c.message).toBe(en.errors.field_invalid);
+  });
+});
+
+describe('adresse ou numéro déjà utilisés', () => {
+  it('réponse actuelle du serveur (409 DUPLICATE « Ce email est deja utilise ») : champ e-mail, texte correct', () => {
+    const c = classifyApiError(httpError(409, { error: 'Ce email est deja utilise', code: 'DUPLICATE' }));
+    expect(c.fieldErrors).toEqual({ email: fr.errors.codes.EMAIL_TAKEN });
+    expect(c.message).toBe(fr.errors.codes.EMAIL_TAKEN);
+  });
+
+  it('code EMAIL_TAKEN / PHONE_TAKEN (forme cible) et anglais', async () => {
+    await i18next.changeLanguage('en');
+    expect(classifyApiError(httpError(409, { error: 'x', code: 'EMAIL_TAKEN' })).fieldErrors.email).toBe(en.errors.codes.EMAIL_TAKEN);
+    expect(classifyApiError(httpError(409, { error: 'Ce telephone est deja utilise', code: 'DUPLICATE' })).fieldErrors.phone).toBe(en.errors.codes.PHONE_TAKEN);
+  });
+});
+
+describe('site en français', () => {
+  it('code connu : texte du code ; message précis du serveur gardé sinon', () => {
+    expect(getApiErrorMessage(httpError(403, { error: 'Mot de passe actuel requis', code: 'CURRENT_PASSWORD_REQUIRED' }))).toBe(fr.errors.codes.CURRENT_PASSWORD_REQUIRED);
+    expect(getApiErrorMessage(httpError(401, { error: 'Identifiants incorrects' }))).toBe('Identifiants incorrects');
+  });
+});

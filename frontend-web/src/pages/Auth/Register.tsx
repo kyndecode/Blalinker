@@ -22,7 +22,7 @@ import {
 import type { CountryOption } from '../../utils/phoneCountries';
 import { useActiveCountries, useSiteSettings } from '../../hooks/useSiteContent';
 import { FormMessage } from '../../components/common/FormMessage';
-import { getApiErrorMessage } from '../../utils/apiError';
+import { classifyApiError, getApiErrorMessage } from '../../utils/apiError';
 import { applyServerFieldErrors } from '../../utils/formErrors';
 import { User, Wrench } from 'lucide-react';
 
@@ -79,6 +79,8 @@ export default function Register() {
   const { setTokens, setUser } = useAuthStore();
   const [params] = useSearchParams();
   const [apiError, setApiError] = useState('');
+  // Adresse déjà utilisée : message sous le champ + accès direct à la connexion et à la récupération.
+  const [emailTaken, setEmailTaken] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const defaultRole = (params.get('role') === 'provider' ? 'provider' : 'client') as 'client' | 'provider';
   const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID?.toString().trim();
@@ -135,6 +137,7 @@ export default function Register() {
 
   const onSubmit = async (data: FormData) => {
     setApiError('');
+    setEmailTaken(false);
 
     const internationalPhone = formatInternationalPhone(data.phoneLocal, data.countryCode);
     if (!isValidLocalPhoneForCountry(data.phoneLocal, data.countryCode)) {
@@ -165,7 +168,10 @@ export default function Register() {
         `/verify?phone=${encodeURIComponent(internationalPhone)}&email=${encodeURIComponent(data.email)}`
       );
     } catch (err: unknown) {
-      // Erreurs de validation du serveur : sous le champ concerné ; sinon message général précis.
+      // Erreurs du serveur rattachées à un champ (validation, adresse ou numéro déjà utilisés) :
+      // sous le champ concerné ; sinon message général précis.
+      const classified = classifyApiError(err);
+      setEmailTaken(classified.kind === 'conflict' && Boolean(classified.fieldErrors.email));
       if (applyServerFieldErrors(err, setError, REGISTER_SERVER_FIELDS) > 0) return;
       setApiError(getApiErrorMessage(err, t('auth.register_error')));
     }
@@ -311,6 +317,12 @@ export default function Register() {
             error={errors.email?.message}
             {...register('email')}
           />
+          {emailTaken && (
+            <p className="-mt-2 flex flex-wrap gap-x-3 text-sm" data-testid="email-taken-actions">
+              <Link to="/login" className="font-medium text-green-700 hover:underline dark:text-green-400">{t('auth.login')}</Link>
+              <Link to="/forgot-password" className="font-medium text-green-700 hover:underline dark:text-green-400">{t('auth.forgot_password')}</Link>
+            </p>
+          )}
 
           <Input
             label={t('auth.password')}

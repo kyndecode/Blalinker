@@ -269,8 +269,9 @@ describe('messages et fenêtres', () => {
 describe('affichage robuste : jamais de page blanche', () => {
   it('note reçue en texte (décimal de la base) : affichée, sans plantage (avant : carte entièrement vide)', () => {
     render(<RatingStars rating={'4.6' as unknown as number} count={12} />);
-    expect(screen.getByText('4.6')).toBeInTheDocument();
-    expect(screen.getByLabelText('Note : 4.6 sur 5, 12 avis')).toBeInTheDocument();
+    // Nombre au format de la langue (virgule décimale en français).
+    expect(screen.getByText('4,6')).toBeInTheDocument();
+    expect(screen.getByLabelText('Note : 4,6 sur 5, 12 avis')).toBeInTheDocument();
   });
 
   it('erreur d’affichage d’une page : message et issues claires au lieu d’une page blanche', () => {

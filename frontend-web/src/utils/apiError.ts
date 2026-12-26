@@ -5,6 +5,11 @@
  * conflit, trop de tentatives, service indisponible, erreur serveur, réseau, délai) et reçoit un
  * message compréhensible, dans la langue du site, sans détail technique. Les erreurs de
  * validation gardent le détail par champ, pour être affichées à côté du champ concerné.
+ *
+ * Langue : le serveur répond en français. Le message vient d'abord du CODE renvoyé
+ * (errors.codes.<CODE>, traduit) ; le texte du serveur n'est repris que sur le site français ;
+ * sinon, message de la catégorie (traduit). « Adresse ou numéro déjà utilisés » est rattaché
+ * au champ concerné (e-mail, téléphone).
  */
 import i18next from 'i18next';
 
@@ -27,6 +32,29 @@ export interface ClassifiedApiError {
 function tr(key: string, fallback: string): string {
   const value = i18next.isInitialized ? i18next.t(key) : '';
   return value && value !== key ? value : fallback;
+}
+
+/** Langue du site (le français par défaut). */
+function siteLanguage(): 'fr' | 'en' {
+  const language = i18next.isInitialized ? (i18next.resolvedLanguage ?? i18next.language ?? 'fr') : 'fr';
+  return language.toLowerCase().startsWith('en') ? 'en' : 'fr';
+}
+
+/** Message traduit d'un code serveur connu, sinon undefined. */
+function codeMessage(code: string | undefined): string | undefined {
+  if (!code || !i18next.isInitialized) return undefined;
+  const key = `errors.codes.${code}`;
+  return i18next.exists(key) ? i18next.t(key) : undefined;
+}
+
+/** Doublon d'inscription ou de profil : champ concerné (code cible, ou message actuel du serveur). */
+function duplicateField(code: string | undefined, serverMessage: string | undefined): 'email' | 'phone' | undefined {
+  if (code === 'EMAIL_TAKEN') return 'email';
+  if (code === 'PHONE_TAKEN') return 'phone';
+  if (!serverMessage || !/d[ée]j[àa] utilis/i.test(serverMessage)) return undefined;
+  if (/e-?mail/i.test(serverMessage)) return 'email';
+  if (/t[ée]l[ée]phone|num[ée]ro/i.test(serverMessage)) return 'phone';
+  return undefined;
 }
 
 function fieldErrorsOf(errors: unknown): Record<string, string> {
@@ -54,11 +82,27 @@ export function classifyApiError(error: unknown): ClassifiedApiError {
   const status = e?.response?.status;
   const data = e?.response?.data ?? {};
   const code = typeof data.code === 'string' ? data.code : undefined;
-  const serverMessage = typeof data.error === 'string' && data.error.trim() ? data.error.trim() : undefined;
-  const fieldErrors = fieldErrorsOf(data.errors);
+  const french = siteLanguage() === 'fr';
+  const rawServerMessage = typeof data.error === 'string' && data.error.trim() ? data.error.trim() : undefined;
+  // Texte du serveur (français) : seulement sur le site français.
+  const serverMessage = french ? rawServerMessage : undefined;
+  const rawFieldErrors = fieldErrorsOf(data.errors);
+  const fieldErrors: Record<string, string> = french
+    ? rawFieldErrors
+    : Object.fromEntries(Object.keys(rawFieldErrors).map((field) => [field, tr('errors.field_invalid', 'Please check this field.')]));
+  const byCode = codeMessage(code);
   const base = { status, code, fieldErrors };
-  const own = (kind: ApiErrorKind, message: string | undefined, key: string, fallback: string): ClassifiedApiError =>
-    ({ ...base, kind, message: message ?? tr(key, fallback), generic: !message });
+  const own = (kind: ApiErrorKind, message: string | undefined, key: string, fallback: string): ClassifiedApiError => {
+    const precise = byCode ?? message;
+    return { ...base, kind, message: precise ?? tr(key, fallback), generic: !precise };
+  };
+
+  const duplicate = e?.response ? duplicateField(code, rawServerMessage) : undefined;
+  if (duplicate) {
+    const message = codeMessage(duplicate === 'email' ? 'EMAIL_TAKEN' : 'PHONE_TAKEN')
+      ?? tr('errors.conflict', 'Les informations ont changé entre-temps. Rechargez la page puis réessayez.');
+    return { status, code, kind: 'conflict', message, fieldErrors: { ...fieldErrors, [duplicate]: message }, generic: false };
+  }
 
   if (!e?.response) {
     return e?.code === 'ECONNABORTED' || e?.code === 'ETIMEDOUT'
