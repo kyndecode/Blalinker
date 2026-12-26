@@ -53,7 +53,7 @@ describe('marque unique', () => {
   });
 
   it('HTML statique et manifeste : Blalinker ; ancien nom seulement en alternateName', () => {
-    const withoutAlternate = indexHtml.replace(/"alternateName":\s*"BLA Services"/, '');
+    const withoutAlternate = indexHtml.replace(/"alternateName":\s*"BLA Services"/g, '');
     expect(withoutAlternate).not.toMatch(/BLA Services/);
     expect(indexHtml).toMatch(/<title>Blalinker : services à domicile partout en Afrique<\/title>/);
     expect(indexHtml).toMatch(/<meta property="og:site_name" content="Blalinker"/);

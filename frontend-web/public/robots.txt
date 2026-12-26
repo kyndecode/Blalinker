@@ -1,10 +1,12 @@
 User-agent: *
 Allow: /
 
-# Zones privées / authentifiées : pas d'indexation
+# Espaces privés : pas d'exploration. Les pages de connexion, d'inscription et de mot de passe
+# restent explorables mais portent « noindex, follow » (MetaManager).
 Disallow: /dashboard
 Disallow: /bookings
 Disallow: /profile
+Disallow: /notifications
 Disallow: /verify
 
 Sitemap: https://www.blalinker.com/sitemap.xml
