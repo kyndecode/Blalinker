@@ -37,9 +37,26 @@ export default function Header() {
   const [searchOpen, setSearchOpen] = useState(false);
   const userMenuRef = useRef<HTMLDivElement>(null!);
   const searchRef   = useRef<HTMLDivElement>(null!);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const mobileMenuRef = useRef<HTMLDivElement>(null);
 
   useClickOutside(userMenuRef, () => setUserMenu(false));
   useClickOutside(searchRef,   () => setSearchOpen(false));
+
+  // Menu mobile (UX-04) : focus sur le premier lien à l'ouverture ; Échap ferme et rend le
+  // focus au bouton ; changement de page : menu fermé.
+  useEffect(() => {
+    if (!menuOpen) return undefined;
+    mobileMenuRef.current?.querySelector<HTMLElement>('a[href]')?.focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      setMenuOpen(false);
+      menuButtonRef.current?.focus();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [menuOpen]);
+  useEffect(() => { setMenuOpen(false); }, [location.pathname]);
 
   /**
    * Déconnexion : interface mise à jour immédiatement (session locale effacée, cache vidé,
@@ -242,7 +259,7 @@ export default function Header() {
           </div>
 
           {/* Mobile : droite */}
-          <div className="flex lg:hidden items-center gap-2">
+          <div className="flex lg:hidden items-center gap-1.5 sm:gap-2" data-testid="header-mobile-actions">
             {isAuthenticated && <NotificationBell variant="mobile" />}
             {isAuthenticated && avatar}
             <button
@@ -255,12 +272,20 @@ export default function Header() {
                 : <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
               }
             </button>
+            {!isAuthenticated && (
+              <Link to="/register" className="px-3 py-1.5 bg-green-700 hover:bg-green-800 text-white text-sm font-semibold rounded-lg whitespace-nowrap">
+                {t('auth.register')}
+              </Link>
+            )}
             <button
+              ref={menuButtonRef}
               className="p-2 rounded-lg text-white/70 hover:bg-white/10"
               onClick={() => setMenuOpen(!menuOpen)}
               aria-label={t('common.menu')}
+              aria-expanded={menuOpen}
+              aria-controls="mobile-menu"
             >
-              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
                 {menuOpen
                   ? <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                   : <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />}
@@ -270,9 +295,9 @@ export default function Header() {
         </div>
       </div>
 
-      {/* Menu mobile */}
-      {menuOpen && (
-        <div className="lg:hidden border-t border-white/10 bg-[#1a2744] px-4 py-3 space-y-1">
+      {/* Menu mobile : toujours présent (cible d'aria-controls), masqué quand il est fermé. */}
+      <div id="mobile-menu" ref={mobileMenuRef} hidden={!menuOpen} className="lg:hidden border-t border-white/10 bg-[#1a2744] px-4 py-3 space-y-1">
+        {menuOpen && (<>
           {/* Recherche mobile */}
           <form onSubmit={handleSearch} className="flex gap-2 mb-3">
             <input
@@ -286,10 +311,12 @@ export default function Header() {
             </button>
           </form>
 
+          <nav aria-label={t('common.menu')} className="space-y-1">
           {navLinks.map((link) => (
             <Link
               key={link.to}
               to={link.to}
+              aria-current={isActive(link.to) ? 'page' : undefined}
               onClick={() => setMenuOpen(false)}
               className={`block px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
                 isActive(link.to)
@@ -300,6 +327,7 @@ export default function Header() {
               {link.label}
             </Link>
           ))}
+          </nav>
 
           {isAuthenticated ? (
             <>
@@ -324,6 +352,10 @@ export default function Header() {
             {LANGUAGES.map((l) => (
               <button
                 key={l.code}
+                type="button"
+                lang={l.code}
+                aria-pressed={languageCode === l.code}
+                aria-label={l.label}
                 onClick={() => changeLang(l.code)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
                   languageCode === l.code ? 'bg-green-700 text-white' : 'bg-white/10 text-white/60'
@@ -333,8 +365,8 @@ export default function Header() {
               </button>
             ))}
           </div>
-        </div>
-      )}
+        </>)}
+      </div>
     </header>
   );
 }
