@@ -849,5 +849,14 @@
     "no_provider_title": "Choose a provider first",
     "no_provider_text": "Bookings are made from a provider’s profile: find the right one, then click “Book”.",
     "find_provider": "Find a provider"
+  },
+  "booking_dialogs": {
+    "dispute_reasons": {
+      "no_show": "The provider did not show up",
+      "fraud": "Attempted fraud",
+      "harassment": "Harassment",
+      "inappropriate": "Inappropriate behaviour",
+      "other": "Other problem (work not as agreed, unfinished…)"
+    }
   }
 }

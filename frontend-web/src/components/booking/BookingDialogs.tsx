@@ -1,4 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Modal } from '../common/Modal';
 import { BRAND_NAME } from '../../config/site';
 
@@ -67,16 +68,15 @@ export function CancelDialog({ open, onClose, busy, error, onSubmit }: BaseDialo
   );
 }
 
-export const DISPUTE_REASONS: Array<{ value: string; label: string }> = [
-  { value: 'no_show', label: 'Le prestataire ne s’est pas présenté' },
-  { value: 'other', label: 'Travail non conforme ou inachevé' },
-  { value: 'fraud', label: 'Tentative de fraude' },
-  { value: 'harassment', label: 'Comportement inapproprié' },
-  { value: 'inappropriate', label: 'Autre comportement problématique' },
-];
+/**
+ * Motifs de litige : codes enregistrés par le serveur (inchangés) et libellés traduits qui leur
+ * correspondent (I18N-06 : trois libellés étaient décalés d'un code). « other » par défaut.
+ */
+export const DISPUTE_REASONS = ['no_show', 'fraud', 'harassment', 'inappropriate', 'other'] as const;
 
 /** Le client signale un problème : la mission passe en litige, l'équipe tranche. */
 export function DisputeDialog({ open, onClose, busy, error, onSubmit }: BaseDialogProps & { onSubmit: (v: { reason: string; description: string }) => void }) {
+  const { t } = useTranslation();
   const [reason, setReason] = useState('other');
   const [description, setDescription] = useState('');
   const descriptionRef = useRef<HTMLTextAreaElement>(null);
@@ -102,7 +102,7 @@ export function DisputeDialog({ open, onClose, busy, error, onSubmit }: BaseDial
         <div>
           <label htmlFor="dispute-reason" className={labelClass}>Nature du problème</label>
           <select id="dispute-reason" value={reason} onChange={(e) => setReason(e.target.value)} className={fieldClass}>
-            {DISPUTE_REASONS.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
+            {DISPUTE_REASONS.map((code) => <option key={code} value={code}>{t(`booking_dialogs.dispute_reasons.${code}`)}</option>)}
           </select>
         </div>
         <div>

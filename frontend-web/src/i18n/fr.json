@@ -849,5 +849,14 @@
     "no_provider_title": "Choisissez d’abord un prestataire",
     "no_provider_text": "Une réservation se fait depuis la fiche d’un prestataire : trouvez celui qui vous convient, puis cliquez sur « Réserver ».",
     "find_provider": "Trouver un prestataire"
+  },
+  "booking_dialogs": {
+    "dispute_reasons": {
+      "no_show": "Le prestataire ne s’est pas présenté",
+      "fraud": "Tentative de fraude",
+      "harassment": "Harcèlement",
+      "inappropriate": "Comportement inapproprié",
+      "other": "Autre problème (travail non conforme, inachevé…)"
+    }
   }
 }
