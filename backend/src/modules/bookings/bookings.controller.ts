@@ -472,9 +472,16 @@ export const bookingsController = {
     try {
       const provider = await prisma.user.findFirst({
         where: { id: data.providerId, role: 'provider', status: 'active', deletedAt: null },
-        select: { id: true, providerProfile: { select: { isAvailable: true } } },
+        select: { id: true, profile: { select: { idVerified: true } }, providerProfile: { select: { isAvailable: true } } },
       });
       if (!provider) return res.status(404).json({ error: 'Prestataire introuvable ou inactif' });
+      // DATA-04 : réservation possible uniquement auprès d'un prestataire dont l'identité est vérifiée.
+      if (!provider.profile?.idVerified) {
+        return res.status(409).json({
+          error: "Ce prestataire n'est pas encore réservable : son identité est en cours de vérification.",
+          code: 'PROVIDER_NOT_VERIFIED',
+        });
+      }
       if (provider.providerProfile && provider.providerProfile.isAvailable === false) {
         return res.status(409).json({ error: "Ce prestataire n'accepte pas de nouvelles demandes pour le moment.", code: 'PROVIDER_UNAVAILABLE' });
       }

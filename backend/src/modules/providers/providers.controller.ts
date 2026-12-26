@@ -132,8 +132,9 @@ export const providersController = {
     const { id } = req.params;
     try {
       // Liste blanche : ni e-mail, ni téléphone, ni adresse, ni donnée de compte.
+      // DATA-04 : pas de profil public tant que la pièce d'identité n'est pas validée.
       const provider = await prisma.user.findFirst({
-        where: { id, role: 'provider', status: 'active', deletedAt: null },
+        where: { id, role: 'provider', status: 'active', deletedAt: null, profile: { is: { idVerified: true } } },
         select: {
           id: true,
           role: true,

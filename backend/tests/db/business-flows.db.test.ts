@@ -84,12 +84,12 @@ describeDb('PostgreSQL réel — parcours métier (lot 1)', () => {
     });
     ids.provider = await mk({
       email: `p1-${RUN}@example.test`, passwordHash: HASH, role: 'provider', status: 'active',
-      profile: { create: { firstName: 'Seydou', lastName: 'Traore', idCardUrl: 'https://res.cloudinary.com/demo/image/upload/v17/bla/kyc/p1/piece.jpg' } },
+      profile: { create: { firstName: 'Seydou', lastName: 'Traore', idCardUrl: 'https://res.cloudinary.com/demo/image/upload/v17/bla/kyc/p1/piece.jpg', idVerified: true } },
       providerProfile: { create: { businessName: 'Seydou Élec', isAvailable: true } },
     });
     ids.provider2 = await mk({
       email: `p2-${RUN}@example.test`, passwordHash: HASH, role: 'provider', status: 'active',
-      profile: { create: { firstName: 'Fatou', lastName: 'Diop' } },
+      profile: { create: { firstName: 'Fatou', lastName: 'Diop', idVerified: true } },
       providerProfile: { create: { businessName: 'Indisponible', isAvailable: false } },
     });
     ids.superAdmin = await mk({ email: `sa-${RUN}@example.test`, passwordHash: HASH, role: 'super_admin', status: 'active' });

@@ -50,6 +50,8 @@ export const servicesController = {
           role: 'provider',
           status: 'active',
           deletedAt: null,
+          // DATA-04 : seuls les prestataires dont la pièce d'identité est validée sont publics.
+          profile: { is: { idVerified: true } },
           ...(q.availableOnly ? { providerProfile: { is: { isAvailable: true } } } : {}),
         },
       };
@@ -161,6 +163,7 @@ export const servicesController = {
             role: 'provider',
             status: 'active',
             deletedAt: null,
+            profile: { is: { idVerified: true } },
           },
         },
         include: {

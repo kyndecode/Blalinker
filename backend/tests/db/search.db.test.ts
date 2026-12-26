@@ -66,7 +66,8 @@ describeDb('PostgreSQL réel — recherche intelligente (lot 4)', () => {
       ids[key] = (await prisma.user.create({
         data: {
           email: `${key}-${RUN}@example.test`, phone: `+999${Math.floor(Math.random() * 1e8)}`, passwordHash: HASH, role: 'provider', status,
-          profile: { create: { firstName: key, lastName: 'Test', city, latitude: lat, longitude: lng, address: `Adresse privée ${RUN}` } },
+          // Prestataires publics : pièce d'identité validée (DATA-04).
+          profile: { create: { firstName: key, lastName: 'Test', city, latitude: lat, longitude: lng, address: `Adresse privée ${RUN}`, idVerified: true } },
           providerProfile: { create: { businessName: `${key} services`, ratingAverage: 4, isAvailable: true } },
           services: { create: services.map(([title, catKey, price]) => ({ title, categoryId: ids[catKey], price })) },
         },

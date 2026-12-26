@@ -89,6 +89,8 @@ export async function runSearch(q: SearchQuery) {
     Prisma.sql`u.role = 'provider'`,
     Prisma.sql`u.status = 'active'`,
     Prisma.sql`u.deleted_at IS NULL`,
+    // DATA-04 : même règle que la carte et les statistiques publiques (KYC validé uniquement).
+    Prisma.sql`p.id_verified = true`,
   ];
   if (q.category) {
     conditions.push(Prisma.sql`(c.slug = ${q.category} OR c.parent_id IN (SELECT id FROM categories WHERE slug = ${q.category}))`);
@@ -207,8 +209,9 @@ export const searchController = {
           SELECT min(s.title) AS title, count(DISTINCT s.provider_id)::int AS providers,
                  max(GREATEST(word_similarity(${text}, ${norm(Prisma.sql`s.title`)}),
                      CASE WHEN ${norm(Prisma.sql`s.title`)} LIKE ${like} THEN 1 ELSE 0 END))::float AS score
-          FROM provider_services s JOIN users u ON u.id = s.provider_id
-          WHERE s.is_active = true AND u.status = 'active' AND u.deleted_at IS NULL
+          FROM provider_services s JOIN users u ON u.id = s.provider_id JOIN profiles p ON p.user_id = u.id
+          WHERE s.is_active = true AND u.role = 'provider' AND u.status = 'active' AND u.deleted_at IS NULL
+            AND p.id_verified = true
           GROUP BY ${norm(Prisma.sql`s.title`)}
           ORDER BY score DESC LIMIT 5`,
         prisma.$queryRaw<Array<{ city: string; providers: number; score: number }>>`
@@ -216,7 +219,8 @@ export const searchController = {
                  max(GREATEST(similarity(${norm(Prisma.sql`p.city`)}, ${text}),
                      CASE WHEN ${norm(Prisma.sql`p.city`)} LIKE ${`${text}%`} THEN 1 ELSE 0 END))::float AS score
           FROM profiles p JOIN users u ON u.id = p.user_id
-          WHERE u.role = 'provider' AND u.status = 'active' AND u.deleted_at IS NULL AND p.city IS NOT NULL AND p.city <> ''
+          WHERE u.role = 'provider' AND u.status = 'active' AND u.deleted_at IS NULL AND p.id_verified = true
+            AND p.city IS NOT NULL AND p.city <> ''
           GROUP BY ${norm(Prisma.sql`p.city`)}
           ORDER BY score DESC LIMIT 5`,
       ]);
@@ -255,6 +259,7 @@ export const searchController = {
         LEFT JOIN profiles p ON p.user_id = u.id
         LEFT JOIN provider_profiles pp ON pp.user_id = u.id
         WHERE u.role = 'provider' AND u.status = 'active' AND u.deleted_at IS NULL AND u.id <> ${id}::uuid
+          AND p.id_verified = true
           AND s.category_id IN (SELECT ts.category_id FROM provider_services ts WHERE ts.provider_id = ${id}::uuid AND ts.is_active = true)
         GROUP BY u.id, p.first_name, p.last_name, p.avatar_url, p.city, pp.business_name, pp.rating_average, pp.rating_count, pp.completed_jobs
         ORDER BY same_city DESC, shared DESC, pp.rating_average DESC NULLS LAST, pp.completed_jobs DESC NULLS LAST
