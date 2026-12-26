@@ -650,5 +650,11 @@
       "terms": "Rules for using {{brand}}, for clients and providers.",
       "provider": "{{name}}'s profile, services and reviews on {{brand}}."
     }
+  },
+  "notFound": {
+    "title": "Page not found",
+    "description": "The page you are looking for does not exist or has been moved.",
+    "backHome": "Back to home",
+    "search": "Search for a service"
   }
 }

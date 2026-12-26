@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { Routes, Route } from 'react-router-dom';
+import { Navigate, Routes, Route, useLocation } from 'react-router-dom';
 import { useAuthStore } from './store/authStore';
 import { useNetworkStatus } from './hooks/useNetworkStatus';
 import { useTranslation } from 'react-i18next';
@@ -44,6 +44,12 @@ const ProfilePage     = lazy(() => import('./pages/Profile/ProfilePage'));
 const NotificationsPage = lazy(() => import('./pages/Notifications/NotificationsPage'));
 const NotFound        = lazy(() => import('./pages/NotFound/NotFound'));
 const ContentPage     = lazy(() => import('./pages/Content/ContentPage'));
+
+/** /signup -> /register, paramètres conservés (ex. ?role=provider). */
+function SignupRedirect() {
+  const { search } = useLocation();
+  return <Navigate to={`/register${search}`} replace />;
+}
 
 /** Repli pendant le chargement d'une page : pleine hauteur, le pied de page ne remonte pas. */
 function PageFallback() {
@@ -141,6 +147,8 @@ export default function App() {
           <Route path="/"             element={<Home />} />
           <Route path="/login"        element={<Login />} />
           <Route path="/register"     element={<Register />} />
+          {/* Adresse courante (liens externes, habitudes) : même page que /register. */}
+          <Route path="/signup"       element={<SignupRedirect />} />
           <Route path="/verify"       element={<VerifyOTP />} />
           <Route path="/forgot-password" element={<ForgotPassword />} />
           <Route path="/reset-password"  element={<ForgotPassword />} />

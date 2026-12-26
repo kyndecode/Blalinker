@@ -34,6 +34,7 @@ function renderApp(path: string) {
 }
 
 beforeEach(() => {
+  window.scrollTo = vi.fn() as unknown as typeof window.scrollTo;
   useAuthStore.getState().logout();
   // Visiteur revenant : profil mémorisé, jeton d'accès absent, serveur en réveil (aucune réponse).
   useAuthStore.getState().setUser({ id: 'u1', role: 'client' });
@@ -62,5 +63,14 @@ describe('chargement des pages', () => {
     expect(appSource).toMatch(/import Home from '\.\/pages\/Home\/Home'/);
     expect(appSource).not.toMatch(/min-h-\[50vh\]/);
     expect(appSource).not.toMatch(/aria-label="Chargement"/);
+  });
+});
+
+describe('adresses usuelles', () => {
+  it('/signup mène à l’inscription (plus de page 404)', async () => {
+    useAuthStore.getState().logout();
+    renderApp('/signup');
+    // Page chargée à la demande : délai plus long sur une machine chargée.
+    expect(await screen.findByRole('heading', { level: 1, name: tr('auth.register') }, { timeout: 10_000 })).toBeInTheDocument();
   });
 });
