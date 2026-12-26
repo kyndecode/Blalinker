@@ -23,6 +23,7 @@ import { useActiveCountries, useSiteSettings } from '../../hooks/useSiteContent'
 import { FormMessage } from '../../components/common/FormMessage';
 import { getApiErrorMessage } from '../../utils/apiError';
 import { applyServerFieldErrors } from '../../utils/formErrors';
+import { User, Wrench } from 'lucide-react';
 
 const E164_PHONE_REGEX = /^\+[1-9]\d{7,14}$/;
 
@@ -231,8 +232,8 @@ export default function Register() {
 
         <div className="flex gap-2 p-1 bg-gray-100 dark:bg-gray-800 rounded-xl mb-5">
           {([
-            { value: 'client', label: t('auth.role_client'), emoji: '👤' },
-            { value: 'provider', label: t('auth.role_provider'), emoji: '🔧' },
+            { value: 'client', label: t('auth.role_client'), Icon: User },
+            { value: 'provider', label: t('auth.role_provider'), Icon: Wrench },
           ] as const).map((roleOption) => (
             <button
               key={roleOption.value}
@@ -245,7 +246,7 @@ export default function Register() {
               }`}
               aria-pressed={currentRole === roleOption.value}
             >
-              <span>{roleOption.emoji}</span>
+              <roleOption.Icon aria-hidden="true" className="h-4 w-4" />
               {roleOption.label}
             </button>
           ))}

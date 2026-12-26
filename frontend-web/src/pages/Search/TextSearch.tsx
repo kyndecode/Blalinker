@@ -5,6 +5,8 @@ import { useTranslation } from 'react-i18next';
 import api from '../../services/api';
 import { getApiErrorMessage } from '../../utils/apiError';
 import { formatLocale } from '../../utils/locale';
+import { categoryLabel } from '../../utils/categories';
+import { MapPin } from 'lucide-react';
 
 interface SearchItem {
   id: string; title: string; description: string | null; price: number | null; priceType: string | null;
@@ -170,7 +172,7 @@ export default function TextSearch() {
           {t('text_search.category_label')}
           <select value={category} onChange={(e) => update({ category: e.target.value || null })} className="input py-1.5">
             <option value="">{t('text_search.category_all')}</option>
-            {categories.map((c) => <option key={c.id} value={c.slug}>{c.name}</option>)}
+            {categories.map((c) => <option key={c.id} value={c.slug}>{categoryLabel(t, c.slug, c.name)}</option>)}
           </select>
         </label>
         <label className="flex items-center gap-2 whitespace-nowrap text-gray-700 dark:text-gray-300">
@@ -181,7 +183,7 @@ export default function TextSearch() {
         </label>
         {lat && lng
           ? <button type="button" onClick={() => update({ lat: null, lng: null, sort: sort === 'distance' ? 'relevance' : sort })} className="text-green-700 dark:text-green-400 hover:underline">{t('text_search.around_me_stop')}</button>
-          : <button type="button" onClick={aroundMe} className="text-green-700 dark:text-green-400 hover:underline"><span aria-hidden="true">📍 </span>{t('text_search.around_me')}</button>}
+          : <button type="button" onClick={aroundMe} className="inline-flex items-center gap-1 text-green-700 dark:text-green-400 hover:underline"><MapPin aria-hidden="true" className="h-4 w-4" />{t('text_search.around_me')}</button>}
         {(q || city || category) && <button type="button" onClick={() => setParams(new URLSearchParams())} className="text-gray-600 dark:text-gray-400 hover:underline">{t('text_search.clear')}</button>}
         <Link to={`/search?mode=map${category ? `&category=${encodeURIComponent(category)}` : ''}`} className="ml-auto text-green-700 dark:text-green-400 hover:underline">{t('text_search.map')}</Link>
       </div>

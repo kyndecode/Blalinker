@@ -14,6 +14,7 @@ import Footer from './components/layout/Footer';
 import AnnouncementBar from './components/content/AnnouncementBar';
 import ScrollManager from './components/layout/ScrollManager';
 import PageErrorBoundary from './components/common/PageErrorBoundary';
+import { WifiOff } from 'lucide-react';
 
 // Pages : chargées à la demande (code-splitting) pour alléger le bundle initial.
 const Home            = lazy(() => import('./pages/Home/Home'));
@@ -116,7 +117,7 @@ export default function App() {
       {/* Bannière hors-ligne */}
       {!isOnline && (
         <div className="offline-banner" role="alert" aria-live="assertive">
-          📡 {t('offline')}
+          <WifiOff aria-hidden="true" className="mr-2 inline h-4 w-4 align-[-2px]" />{t('offline')}
         </div>
       )}
 

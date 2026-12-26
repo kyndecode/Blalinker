@@ -13,6 +13,7 @@ import api from '../../services/api';
 import { requestGoogleIdToken } from '../../services/googleAuth';
 import { clearFlashNotice, peekFlashNotice } from '../../utils/flashNotice';
 import { getApiErrorMessage } from '../../utils/apiError';
+import { Smartphone } from 'lucide-react';
 
 type FormData = { identifier: string; password: string };
 
@@ -125,7 +126,7 @@ export default function Login() {
       <div className={PAGE}>
         <div className={CARD}>
           <div className="text-center mb-6">
-            <div className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-green-100 dark:bg-green-900/30 text-2xl mb-3">📱</div>
+            <div className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300 mb-3" aria-hidden="true"><Smartphone className="h-6 w-6" /></div>
             <h1 className="text-xl font-bold text-gray-900 dark:text-white">{t('auth.otp_title')}</h1>
             <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">{t('auth.otp_sent')}</p>
           </div>

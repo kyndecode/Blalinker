@@ -103,7 +103,8 @@
     "prev": "Previous",
     "next": "Next",
     "results_one": "{{count}} provider found",
-    "results_other": "{{count}} providers found"
+    "results_other": "{{count}} providers found",
+    "rating_min": "{{rating}} stars and up"
   },
   "provider": {
     "rating": "{{rating}} out of 5",
@@ -254,7 +255,11 @@
     "testimonials": {
       "client": "Client",
       "client_in": "Client · {{city}}"
-    }
+    },
+    "categories_loading": "Loading categories",
+    "categories_error": "Categories could not be loaded. Check your connection and try again.",
+    "categories_retry": "Try again",
+    "categories_empty": "Service categories are coming soon. Use the search to find a provider."
   },
   "footer": {
     "company": "Company",

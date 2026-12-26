@@ -4,6 +4,7 @@ import { useAuthStore } from '../../store/authStore';
 import { SkeletonCard } from '../../components/common/Skeleton';
 import api from '../../services/api';
 import MyReviews from '../../components/reviews/MyReviews';
+import { CalendarDays, ClipboardList, Compass, Inbox, Search, Settings, User } from 'lucide-react';
 
 interface Booking {
   id: string;
@@ -37,15 +38,15 @@ const STATUS_LABELS: Record<string, string> = {
 };
 
 const QUICK_ACTIONS_CLIENT = [
-  { to: '/search', icon: '🔍', label: 'Trouver un prestataire', color: 'bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800' },
-  { to: '/bookings', icon: '📋', label: 'Mes réservations', color: 'bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-800' },
-  { to: '/profile', icon: '👤', label: 'Mon profil', color: 'bg-purple-50 dark:bg-purple-900/20 border-purple-200 dark:border-purple-800' },
+  { to: '/search', icon: Search, label: 'Trouver un prestataire', color: 'bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800' },
+  { to: '/bookings', icon: ClipboardList, label: 'Mes réservations', color: 'bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-800' },
+  { to: '/profile', icon: User, label: 'Mon profil', color: 'bg-purple-50 dark:bg-purple-900/20 border-purple-200 dark:border-purple-800' },
 ];
 
 const QUICK_ACTIONS_PROVIDER = [
-  { to: '/bookings', icon: '📋', label: 'Mes missions', color: 'bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800' },
-  { to: '/profile', icon: '⚙️', label: 'Mon profil', color: 'bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-800' },
-  { to: '/search', icon: '🔎', label: 'Explorer services', color: 'bg-yellow-50 dark:bg-yellow-900/20 border-yellow-200 dark:border-yellow-800' },
+  { to: '/bookings', icon: ClipboardList, label: 'Mes missions', color: 'bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800' },
+  { to: '/profile', icon: Settings, label: 'Mon profil', color: 'bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-800' },
+  { to: '/search', icon: Compass, label: 'Explorer services', color: 'bg-yellow-50 dark:bg-yellow-900/20 border-yellow-200 dark:border-yellow-800' },
 ];
 
 function getGreeting() {
@@ -91,7 +92,7 @@ export default function Dashboard() {
       {/* Welcome */}
       <div className="mb-8">
         <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
-          {getGreeting()}, <span className="text-green-700 dark:text-green-400">{displayName}</span> 👋
+          {getGreeting()}, <span className="text-green-700 dark:text-green-400">{displayName}</span>
         </h1>
         <p className="text-gray-500 dark:text-gray-400 mt-1">
           {isProvider ? 'Gérez vos missions et développez votre activité' : 'Bienvenue sur votre espace BLA Services'}
@@ -110,7 +111,7 @@ export default function Dashboard() {
               to={a.to}
               className={`flex sm:flex-col items-center sm:justify-center gap-3 sm:gap-2 p-4 sm:p-5 rounded-2xl border ${a.color} hover:scale-[1.02] transition-transform duration-150`}
             >
-              <span className="text-3xl">{a.icon}</span>
+              <a.icon aria-hidden="true" className="h-7 w-7 text-gray-700 dark:text-gray-200" strokeWidth={1.75} />
               <span className="text-sm sm:text-xs font-semibold text-gray-700 dark:text-gray-200 sm:text-center">{a.label}</span>
             </Link>
           ))}
@@ -134,7 +135,9 @@ export default function Dashboard() {
           </div>
         ) : bookings.length === 0 ? (
           <div className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-2xl p-8 text-center">
-            <span className="text-4xl" aria-hidden="true">{isProvider ? '📭' : '📅'}</span>
+            {isProvider
+              ? <Inbox aria-hidden="true" className="mx-auto h-10 w-10 text-gray-400" strokeWidth={1.5} />
+              : <CalendarDays aria-hidden="true" className="mx-auto h-10 w-10 text-gray-400" strokeWidth={1.5} />}
             <p className="text-gray-500 dark:text-gray-400 mt-3 mb-4">
               {isProvider ? 'Aucune mission pour le moment' : 'Aucune réservation pour le moment'}
             </p>

@@ -86,3 +86,21 @@ describe('recommandations', () => {
     expect(screen.queryByText('Prestataires similaires')).not.toBeInTheDocument();
   });
 });
+
+describe('catégories dans la recherche', () => {
+  const CATS = [{ id: 'c1', name: 'Batiment & Travaux', slug: 'batiment', iconUrl: 'building', children: [] }];
+
+  it('liste des catégories : nom traduit par slug, jamais la clé d’icône', async () => {
+    getMock.mockImplementation((url: string) => Promise.resolve({ data: url === '/search' ? { data: [], meta: { total: 0, page: 1, totalPages: 0 }, didYouMean: null } : url === '/categories' ? CATS : [] }));
+    renderAt('/search');
+    expect(await screen.findByRole('option', { name: 'Bâtiment' })).toBeInTheDocument();
+    expect(screen.queryByText(/building/)).not.toBeInTheDocument();
+  });
+
+  it('mode carte : fil d’Ariane et titre sans la clé d’icône', async () => {
+    getMock.mockImplementation((url: string) => Promise.resolve({ data: url === '/providers/search' ? { data: [], meta: { total: 0, page: 1, totalPages: 0 } } : url === '/categories' ? CATS : [] }));
+    renderAt('/search?mode=map&category=batiment');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Bâtiment' })).toBeInTheDocument();
+    expect(screen.queryByText(/building/)).not.toBeInTheDocument();
+  });
+});

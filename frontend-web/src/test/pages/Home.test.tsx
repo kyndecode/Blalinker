@@ -113,3 +113,46 @@ describe('Accueil — contenus administrables', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Des pros vérifiés près de chez vous' })).toBeInTheDocument();
   });
 });
+
+describe('Accueil : catégories (icônes vectorielles, libellés traduits, aucune liste inventée)', () => {
+  it('clé d’icône de l’API : icône vectorielle, jamais le mot « building » ; nom traduit par slug', async () => {
+    mockApi([], [], { '/categories': [{ id: 'c1', name: 'Batiment & Travaux', slug: 'batiment', iconUrl: 'building', children: [] }] });
+    renderHome();
+    const label = await screen.findByText(tr('home.categories.batiment.label'));
+    const card = label.closest('a, button') as HTMLElement;
+    expect(card).not.toBeNull();
+    expect(card.querySelector('svg')).not.toBeNull();
+    expect(screen.queryByText('building')).not.toBeInTheDocument();
+    expect(screen.queryByText('Batiment & Travaux')).not.toBeInTheDocument();
+  });
+
+  it('API en erreur : aucune catégorie inventée, message et bouton « Réessayer » qui relance', async () => {
+    let fail = true;
+    mockApi([], []);
+    const base = getMock.getMockImplementation()!;
+    getMock.mockImplementation((url: string) => {
+      if (url === '/categories') {
+        return fail ? NETWORK_ERROR() : Promise.resolve({ data: [{ id: 'c1', name: 'Transport', slug: 'transport', iconUrl: 'transport' }] });
+      }
+      return base(url);
+    });
+    renderHome();
+    const retry = await screen.findByRole('button', { name: tr('home.categories_retry') });
+    expect(screen.getByText(tr('home.categories_error'))).toBeInTheDocument();
+    for (const key of ['education', 'emploi', 'reparation', 'nettoyage']) {
+      expect(screen.queryByText(tr(`home.categories.${key}.label`))).not.toBeInTheDocument();
+    }
+    fail = false;
+    retry.click();
+    expect(await screen.findByText(tr('home.categories.transport.label'))).toBeInTheDocument();
+  });
+
+  it('pendant le chargement : squelette annoncé, aucune catégorie intégrée', async () => {
+    mockApi([], []);
+    const base = getMock.getMockImplementation()!;
+    getMock.mockImplementation((url: string) => (url === '/categories' ? new Promise(() => undefined) : base(url)));
+    renderHome();
+    expect(await screen.findByTestId('home-categories-loading')).toHaveAttribute('aria-busy', 'true');
+    expect(screen.queryByText(tr('home.categories.education.label'))).not.toBeInTheDocument();
+  });
+});

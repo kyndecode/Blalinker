@@ -103,7 +103,8 @@
     "prev": "Précédent",
     "next": "Suivant",
     "results_one": "{{count}} prestataire trouvé",
-    "results_other": "{{count}} prestataires trouvés"
+    "results_other": "{{count}} prestataires trouvés",
+    "rating_min": "{{rating}} étoiles et plus"
   },
   "provider": {
     "rating": "{{rating}} sur 5",
@@ -254,7 +255,11 @@
     "testimonials": {
       "client": "Client",
       "client_in": "Client · {{city}}"
-    }
+    },
+    "categories_loading": "Chargement des catégories",
+    "categories_error": "Les catégories n’ont pas pu être chargées. Vérifiez votre connexion puis réessayez.",
+    "categories_retry": "Réessayer",
+    "categories_empty": "Les catégories de services arrivent bientôt. Utilisez la recherche pour trouver un prestataire."
   },
   "footer": {
     "company": "Entreprise",

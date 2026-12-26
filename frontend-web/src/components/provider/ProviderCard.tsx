@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { RatingStars } from '../common/RatingStars';
 import { Button } from '../common/Button';
+import { Building2, MapPin, Wallet } from 'lucide-react';
 
 export interface ProviderData {
   id:            string;
@@ -71,11 +72,11 @@ export function ProviderCard({ provider, onBook }: ProviderCardProps) {
 
           {/* Distance + prix */}
           <div className="flex items-center gap-4 mt-1.5 text-sm text-gray-600 dark:text-gray-400">
-            <span>📍 {Number(provider.distanceKm).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} km</span>
+            <span className="inline-flex items-center gap-1"><MapPin aria-hidden="true" className="h-4 w-4" />{Number(provider.distanceKm).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} km</span>
             {provider.hourlyRate && (
-              <span>💰 {Number(provider.hourlyRate).toLocaleString('fr-FR')} XOF/h</span>
+              <span className="inline-flex items-center gap-1"><Wallet aria-hidden="true" className="h-4 w-4" />{Number(provider.hourlyRate).toLocaleString('fr-FR')} XOF/h</span>
             )}
-            {provider.city && <span>🏙 {provider.city}</span>}
+            {provider.city && <span className="inline-flex items-center gap-1"><Building2 aria-hidden="true" className="h-4 w-4" />{provider.city}</span>}
           </div>
         </div>
       </div>

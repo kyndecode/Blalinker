@@ -5,6 +5,7 @@ import { Button } from '../../components/common/Button';
 import Logo from '../../components/common/Logo';
 import { useAuthStore } from '../../store/authStore';
 import api from '../../services/api';
+import { Mail } from 'lucide-react';
 
 const PAGE = 'min-h-screen bg-gray-50 dark:bg-gray-950 flex items-center justify-center p-4';
 const CARD = 'w-full max-w-sm bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 shadow-sm p-8';
@@ -111,8 +112,8 @@ export default function VerifyOTP() {
         </div>
 
         <div className="text-center mb-6">
-          <div className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-green-100 dark:bg-green-900/30 text-2xl mb-3" aria-hidden="true">
-            📱
+          <div className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300 mb-3" aria-hidden="true">
+            <Mail className="h-6 w-6" />
           </div>
           <h1 className="text-xl font-bold text-gray-900 dark:text-white">{t('auth.otp_title')}</h1>
           <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">

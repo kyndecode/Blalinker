@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
+import { AlertTriangle, CheckCircle2, Info } from 'lucide-react';
 
 const TONES = {
   error: 'bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800 text-red-700 dark:text-red-400',
@@ -6,7 +7,7 @@ const TONES = {
   info: 'bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-800 text-blue-800 dark:text-blue-300',
 } as const;
 
-const ICONS = { error: '⚠', success: '✓', info: 'ℹ' } as const;
+const ICONS = { error: AlertTriangle, success: CheckCircle2, info: Info } as const;
 
 /**
  * Message général d'un formulaire (erreur, confirmation, information).
@@ -35,6 +36,7 @@ export function FormMessage({ tone, children, className = '' }: {
   }, [visible, children]);
 
   if (!visible) return null;
+  const Icon = ICONS[tone];
   return (
     <div
       ref={ref}
@@ -42,7 +44,7 @@ export function FormMessage({ tone, children, className = '' }: {
       role={tone === 'error' ? 'alert' : 'status'}
       className={`flex items-start gap-2 rounded-xl border p-3 text-sm outline-none ${TONES[tone]} ${className}`}
     >
-      <span aria-hidden="true" className="font-bold leading-5">{ICONS[tone]}</span>
+      <Icon aria-hidden="true" className="mt-0.5 h-4 w-4 flex-shrink-0" />
       <div className="min-w-0 flex-1">{children}</div>
     </div>
   );

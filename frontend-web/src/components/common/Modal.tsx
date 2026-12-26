@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { X } from 'lucide-react';
 
 interface ModalProps {
   open: boolean;
@@ -74,7 +75,7 @@ export function Modal({ open, title, onClose, children, description }: ModalProp
             className="rounded-lg p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-500"
             aria-label="Fermer"
           >
-            ✕
+            <X aria-hidden="true" className="h-5 w-5" />
           </button>
         </div>
         {description && <p id={descId} className="text-sm text-gray-600 dark:text-gray-300 mb-4">{description}</p>}

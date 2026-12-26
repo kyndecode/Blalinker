@@ -8,6 +8,8 @@ import { ProviderCard, type ProviderData } from '../../components/provider/Provi
 import { Button } from '../../components/common/Button';
 import api from '../../services/api';
 import TextSearch from './TextSearch';
+import { categoryLabel } from '../../utils/categories';
+import { formatLocale } from '../../utils/locale';
 
 interface Category {
   id: string;
@@ -64,7 +66,7 @@ function buildProviderIcon(isAvailable: boolean): L.DivIcon {
 }
 
 function MapSearch() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const categorySlug = params.get('category') ?? '';
@@ -167,14 +169,14 @@ function MapSearch() {
           </button>
           <span>/</span>
           <span className="font-medium text-gray-900 dark:text-white">
-            {activeParent.iconUrl} {activeParent.name}
+            {categoryLabel(t, activeParent.slug, activeParent.name)}
           </span>
         </div>
       )}
 
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
-          {activeParent ? activeParent.name : t('search.title')}
+          {activeParent ? categoryLabel(t, activeParent.slug, activeParent.name) : t('search.title')}
         </h1>
         <button onClick={() => navigate(categorySlug ? `/search?category=${encodeURIComponent(categorySlug)}` : '/search')} className="text-sm font-medium text-green-700 dark:text-green-400 hover:underline">
           Recherche par mot-clé et par ville
@@ -239,9 +241,9 @@ function MapSearch() {
                   className="input"
                 >
                   <option value={0}>{t('search.all_ratings')}</option>
-                  <option value={3}>3+ ⭐</option>
-                  <option value={4}>4+ ⭐</option>
-                  <option value={4.5}>4.5+ ⭐</option>
+                  {[3, 4, 4.5].map((rating) => (
+                    <option key={rating} value={rating}>{t('search.rating_min', { rating: rating.toLocaleString(formatLocale(i18n.language)) })}</option>
+                  ))}
                 </select>
               </div>
 
@@ -280,7 +282,7 @@ function MapSearch() {
                     <option value="">{t('search.all_categories')}</option>
                     {allCategories.map((category) => (
                       <option key={category.id} value={category.slug}>
-                        {category.iconUrl} {category.name}
+                        {categoryLabel(t, category.slug, category.name)}
                       </option>
                     ))}
                   </select>

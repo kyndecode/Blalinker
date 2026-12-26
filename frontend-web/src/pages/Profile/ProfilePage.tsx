@@ -11,6 +11,7 @@ import { useAuthStore } from '../../store/authStore';
 import { Input } from '../../components/common/Input';
 import { Button } from '../../components/common/Button';
 import api from '../../services/api';
+import { BadgeCheck, MapPin } from 'lucide-react';
 
 const schema = z.object({
   firstName: z.string().trim().min(1, 'Indiquez votre prénom.'),
@@ -541,7 +542,7 @@ export default function ProfilePage() {
               <div>
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">Position (GPS)</label>
                 <div className="flex gap-2">
-                  <button type="button" onClick={useMyGPS} className="btn-secondary text-sm px-3 py-2">📍 Utiliser ma position</button>
+                  <button type="button" onClick={useMyGPS} className="btn-secondary inline-flex items-center gap-1.5 text-sm px-3 py-2"><MapPin aria-hidden="true" className="h-4 w-4" />Utiliser ma position</button>
                   <span className="text-xs text-gray-500 dark:text-gray-400 self-center">
                     {providerLocation.latitude != null && providerLocation.longitude != null
                       ? `${providerLocation.latitude.toFixed(4)}, ${providerLocation.longitude.toFixed(4)}`
@@ -569,7 +570,7 @@ export default function ProfilePage() {
                   disabled={kycUploading}
                   onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) uploadKyc(f); }}
                 />
-                {kycUploading ? 'Envoi…' : '🪪 Envoyer ma pièce d\'identité (KYC)'}
+                {kycUploading ? 'Envoi…' : <span className="inline-flex items-center gap-1.5"><BadgeCheck aria-hidden="true" className="h-4 w-4" />Envoyer ma pièce d'identité (KYC)</span>}
               </label>
               {profile?.isVerified && <span className="badge badge-blue">Identité vérifiée</span>}
             </div>
