@@ -1,63 +1,59 @@
+/**
+ * Données de DÉMONSTRATION pour une base LOCALE uniquement : un client, un prestataire, un
+ * service et une demande de prestation.
+ * Garde-fous (`seed-guard.ts`) : refus en production, chez un hébergeur ou sur une base
+ * distante. Aucun mot de passe dans le dépôt : DEMO_PASSWORD (variable locale) ou mot de passe
+ * aléatoire jamais affiché. Aucun compte d'administration ; la double authentification n'est
+ * jamais désactivée. Adresses en .invalid : aucun e-mail ne peut partir.
+ *
+ * Usage (depuis backend/) : DEMO_PASSWORD='…' npx tsx prisma/seed.demo.ts
+ */
 import { Prisma, PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
+import { assertLocalSeedTarget, demoPassword } from './seed-guard';
 
 const prisma = new PrismaClient();
 const DEMO_BOOKING_MARKER = 'DEMO_BOOKING_CLIENT_PROVIDER_V1';
 
 const demoAccounts = {
   client: {
-    email: 'client.demo@blalinker.com',
+    email: 'client@demo.blalinker.invalid',
     phone: '+221770001001',
-    password: 'ClientDemo123!',
     firstName: 'Awa',
     lastName: 'Diop',
     city: 'Dakar',
     address: 'Mermoz, Dakar',
   },
   provider: {
-    email: 'prestataire.demo@blalinker.com',
+    email: 'prestataire@demo.blalinker.invalid',
     phone: '+221770001002',
-    password: 'ProviderDemo123!',
     firstName: 'Moussa',
     lastName: 'Ndiaye',
     city: 'Dakar',
     address: 'Point E, Dakar',
     businessName: 'Ndiaye Plomberie Express',
   },
-  admin: {
-    email: 'admin.demo@blalinker.com',
-    phone: '+221770001003',
-    password: 'AdminDemo123!',
-    firstName: 'Fatou',
-    lastName: 'Sarr',
-    city: 'Dakar',
-    address: 'Plateau, Dakar',
-  },
 };
 
 async function upsertUser(params: {
   email: string;
   phone: string;
-  password: string;
-  role: 'client' | 'provider' | 'admin';
+  role: 'client' | 'provider';
   firstName: string;
   lastName: string;
   city: string;
   address: string;
-}) {
-  const passwordHash = await bcrypt.hash(params.password, 12);
+}, secret: { value: string; fromEnv: boolean }) {
+  const passwordHash = await bcrypt.hash(secret.value, 12);
 
+  // Compte existant : seul DEMO_PASSWORD remplace son mot de passe ; son statut (suspendu,
+  // supprimé) et sa double authentification ne sont jamais modifiés.
   const user = await prisma.user.upsert({
     where: { email: params.email },
     update: {
       phone: params.phone,
-      passwordHash,
       role: params.role,
-      status: 'active',
-      mfaEnabled: false,
-      loginAttempts: 0,
-      lockedUntil: null,
-      deletedAt: null,
+      ...(secret.fromEnv ? { passwordHash } : {}),
     },
     create: {
       email: params.email,
@@ -65,7 +61,6 @@ async function upsertUser(params: {
       passwordHash,
       role: params.role,
       status: 'active',
-      mfaEnabled: false,
     },
   });
 
@@ -119,17 +114,20 @@ async function getOrCreateCategory() {
 }
 
 async function main() {
-  console.log('=== Seed DEMO comptes + demande de prestation ===');
+  // Avant toute lecture ou écriture : base locale uniquement.
+  assertLocalSeedTarget(process.env);
+  const secret = demoPassword(process.env);
+  console.log('=== Données de démonstration LOCALES : comptes + demande de prestation ===');
 
   const client = await upsertUser({
     ...demoAccounts.client,
     role: 'client',
-  });
+  }, secret);
 
   const provider = await upsertUser({
     ...demoAccounts.provider,
     role: 'provider',
-  });
+  }, secret);
 
   // Géolocalisation du prestataire à Abidjan (centre de recherche par défaut du site)
   // — INDISPENSABLE pour qu'il apparaisse dans la recherche géo.
@@ -141,11 +139,6 @@ async function main() {
       latitude: new Prisma.Decimal('5.3600'),
       longitude: new Prisma.Decimal('-4.0083'),
     },
-  });
-
-  const admin = await upsertUser({
-    ...demoAccounts.admin,
-    role: 'admin',
   });
 
   await prisma.providerProfile.upsert({
@@ -236,10 +229,12 @@ async function main() {
   }
 
   console.log('');
-  console.log('Comptes DEMO prêts:');
-  console.log(`- CLIENT      ${demoAccounts.client.email} / ${demoAccounts.client.password}`);
-  console.log(`- PRESTATAIRE ${demoAccounts.provider.email} / ${demoAccounts.provider.password}`);
-  console.log(`- ADMIN       ${demoAccounts.admin.email} / ${demoAccounts.admin.password}`);
+  console.log('Comptes de démonstration prêts :');
+  console.log(`- CLIENT      ${demoAccounts.client.email}`);
+  console.log(`- PRESTATAIRE ${demoAccounts.provider.email}`);
+  console.log(secret.fromEnv
+    ? 'Mot de passe : celui de DEMO_PASSWORD (jamais affiché).'
+    : 'Mot de passe aléatoire, non affiché : relancez avec DEMO_PASSWORD pour pouvoir vous connecter.');
   console.log('');
   console.log(`Demande de prestation créée: ${booking.id} (status: ${booking.status})`);
   console.log(`Service associé: ${service.title}`);
