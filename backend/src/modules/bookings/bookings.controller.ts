@@ -31,12 +31,12 @@ type BookingNotificationContext = {
 
 const STATUS_LABELS: Record<BookingStatus, string> = {
   pending: 'En attente',
-  accepted: 'Acceptee',
-  rejected: 'Refusee',
+  accepted: 'Acceptée',
+  rejected: 'Refusée',
   in_progress: 'En cours',
-  completed: 'Terminee',
-  validated: 'Validee',
-  cancelled: 'Annulee',
+  completed: 'Terminée',
+  validated: 'Validée',
+  cancelled: 'Annulée',
   disputed: 'En litige',
 };
 
@@ -122,16 +122,16 @@ async function notifyBookingCreated(bookingId: string): Promise<void> {
   if (booking.client.email) {
     await safeSendEmail({
       to: booking.client.email,
-      subject: `BLA - Reservation envoyee #${ref}`,
+      subject: `Réservation envoyée #${ref} | BLA`,
       html: `
         <p>Bonjour <strong>${clientName}</strong>,</p>
-        <p>Votre demande de reservation a bien ete enregistree.</p>
-        <p><strong>Reference:</strong> ${ref}</p>
-        <p><strong>Prestataire:</strong> ${providerName}</p>
-        <p><strong>Service:</strong> ${serviceTitle}</p>
-        <p><strong>Date souhaitee:</strong> ${scheduledAt}</p>
-        <p><strong>Montant estime:</strong> ${amount}</p>
-        <p>Vous recevrez un email des que le prestataire repondra.</p>
+        <p>Votre demande de réservation a bien été enregistrée.</p>
+        <p><strong>Référence :</strong> ${ref}</p>
+        <p><strong>Prestataire :</strong> ${providerName}</p>
+        <p><strong>Service :</strong> ${serviceTitle}</p>
+        <p><strong>Date souhaitée :</strong> ${scheduledAt}</p>
+        <p><strong>Montant estimé :</strong> ${amount}</p>
+        <p>Vous recevrez un e-mail dès que le prestataire aura répondu.</p>
       `,
     }, 'create-client');
   }
@@ -139,15 +139,15 @@ async function notifyBookingCreated(bookingId: string): Promise<void> {
   if (booking.provider.email) {
     await safeSendEmail({
       to: booking.provider.email,
-      subject: `BLA - Nouvelle reservation #${ref}`,
+      subject: `Nouvelle réservation #${ref} | BLA`,
       html: `
         <p>Bonjour <strong>${providerName}</strong>,</p>
-        <p>Vous avez recu une nouvelle demande de reservation.</p>
-        <p><strong>Reference:</strong> ${ref}</p>
-        <p><strong>Client:</strong> ${clientName}</p>
-        <p><strong>Service:</strong> ${serviceTitle}</p>
-        <p><strong>Date souhaitee:</strong> ${scheduledAt}</p>
-        <p><strong>Montant estime:</strong> ${amount}</p>
+        <p>Vous avez reçu une nouvelle demande de réservation.</p>
+        <p><strong>Référence :</strong> ${ref}</p>
+        <p><strong>Client :</strong> ${clientName}</p>
+        <p><strong>Service :</strong> ${serviceTitle}</p>
+        <p><strong>Date souhaitée :</strong> ${scheduledAt}</p>
+        <p><strong>Montant estimé :</strong> ${amount}</p>
         <p>Connectez-vous pour accepter ou refuser la demande.</p>
       `,
     }, 'create-provider');
@@ -172,15 +172,15 @@ async function notifyBookingStatusChanged(bookingId: string, status: BookingStat
   if (booking.client.email && notifyClientStatuses.includes(status)) {
     await safeSendEmail({
       to: booking.client.email,
-      subject: `BLA - Reservation ${statusLabel.toLowerCase()} #${ref}`,
+      subject: `Réservation ${statusLabel.toLowerCase()} #${ref} | BLA`,
       html: `
         <p>Bonjour <strong>${clientName}</strong>,</p>
-        <p>Le statut de votre reservation est passe a: <strong>${statusLabel}</strong>.</p>
-        <p><strong>Reference:</strong> ${ref}</p>
-        <p><strong>Prestataire:</strong> ${providerName}</p>
-        <p><strong>Service:</strong> ${serviceTitle}</p>
-        <p><strong>Date:</strong> ${scheduledAt}</p>
-        <p><strong>Montant:</strong> ${amount}</p>
+        <p>Le statut de votre réservation est passé à : <strong>${statusLabel}</strong>.</p>
+        <p><strong>Référence :</strong> ${ref}</p>
+        <p><strong>Prestataire :</strong> ${providerName}</p>
+        <p><strong>Service :</strong> ${serviceTitle}</p>
+        <p><strong>Date :</strong> ${scheduledAt}</p>
+        <p><strong>Montant :</strong> ${amount}</p>
       `,
     }, `status-client-${status}`);
   }
@@ -188,15 +188,15 @@ async function notifyBookingStatusChanged(bookingId: string, status: BookingStat
   if (booking.provider.email && notifyProviderStatuses.includes(status)) {
     await safeSendEmail({
       to: booking.provider.email,
-      subject: `BLA - Reservation ${statusLabel.toLowerCase()} #${ref}`,
+      subject: `Réservation ${statusLabel.toLowerCase()} #${ref} | BLA`,
       html: `
         <p>Bonjour <strong>${providerName}</strong>,</p>
-        <p>Le statut de la reservation est passe a: <strong>${statusLabel}</strong>.</p>
-        <p><strong>Reference:</strong> ${ref}</p>
-        <p><strong>Client:</strong> ${clientName}</p>
-        <p><strong>Service:</strong> ${serviceTitle}</p>
-        <p><strong>Date:</strong> ${scheduledAt}</p>
-        <p><strong>Montant:</strong> ${amount}</p>
+        <p>Le statut de la réservation est passé à : <strong>${statusLabel}</strong>.</p>
+        <p><strong>Référence :</strong> ${ref}</p>
+        <p><strong>Client :</strong> ${clientName}</p>
+        <p><strong>Service :</strong> ${serviceTitle}</p>
+        <p><strong>Date :</strong> ${scheduledAt}</p>
+        <p><strong>Montant :</strong> ${amount}</p>
       `,
     }, `status-provider-${status}`);
   }

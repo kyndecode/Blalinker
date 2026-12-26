@@ -315,7 +315,7 @@ export default function Contacts() {
                            rounded-lg py-2.5 transition-colors"
               >
                 <Send className="w-4 h-4" />
-                {updateStatus.isPending ? 'Mise a jour...' : 'Mettre a jour et notifier'}
+                {updateStatus.isPending ? 'Mise à jour…' : 'Mettre à jour et notifier'}
               </button>
 
               {nextStatus === 'closed' && (

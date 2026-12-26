@@ -976,14 +976,14 @@ export const adminController = {
 
       const subjectLabel = contactLabels.subject(updated.subject);
       const statusLabel = getContactStatusLabel(updated.status);
-      const message = `Votre demande "${subjectLabel}" est maintenant: ${statusLabel}.`;
+      const message = `Votre demande « ${subjectLabel} » est maintenant : ${statusLabel}.`;
 
       if (updated.userId) {
         await prisma.notification.create({
           data: {
             userId: updated.userId,
             type: 'contact_status',
-            title: 'Mise a jour de votre demande',
+            title: 'Mise à jour de votre demande',
             body: message,
             data: {
               requestId: updated.id,
@@ -996,18 +996,18 @@ export const adminController = {
 
       await sendEmail({
         to: updated.email,
-        subject: `BLA Services - Mise a jour de votre demande (${subjectLabel})`,
+        subject: `Mise à jour de votre demande (${subjectLabel}) | BLA Services`,
         html: `
           <p>Bonjour <strong>${escapeHtml(updated.firstName)}</strong>,</p>
           <p>${escapeHtml(message)}</p>
-          ${updated.adminResponse ? `<p><strong>Message de notre equipe:</strong><br/>${escapeHtmlMultiline(updated.adminResponse)}</p>` : ''}
-          <p><strong>Reference:</strong> ${escapeHtml(updated.id)}</p>
-          <p>Merci de votre confiance,<br/>L'equipe BLA Services</p>
+          ${updated.adminResponse ? `<p><strong>Message de notre équipe :</strong><br/>${escapeHtmlMultiline(updated.adminResponse)}</p>` : ''}
+          <p><strong>Référence :</strong> ${escapeHtml(updated.id)}</p>
+          <p>Merci de votre confiance,<br/>L’équipe BLA Services</p>
         `,
       });
 
       return res.json({
-        message: 'Statut de la demande mis a jour',
+        message: 'Statut de la demande mis à jour',
         data: {
           ...updated,
           subjectLabel,

@@ -150,11 +150,11 @@ export class AuthService {
     if (user.email) {
       void sendEmail({
         to: user.email,
-        subject: 'BLA - Compte active avec succes',
+        subject: 'Votre compte est activé | BLA',
         html: `
           <p>Bonjour,</p>
           <p>Votre compte BLA est maintenant actif.</p>
-          <p>Vous pouvez vous connecter et commencer a utiliser la marketplace.</p>
+          <p>Vous pouvez vous connecter et commencer à utiliser la place de marché.</p>
         `,
       }).catch((err) => {
         logger.error('Echec email activation compte', {
