@@ -329,7 +329,8 @@
     "categories_loading": "Chargement des catégories",
     "categories_error": "Les catégories n’ont pas pu être chargées. Vérifiez votre connexion puis réessayez.",
     "categories_retry": "Réessayer",
-    "categories_empty": "Les catégories de services arrivent bientôt. Utilisez la recherche pour trouver un prestataire."
+    "categories_empty": "Les catégories de services arrivent bientôt. Utilisez la recherche pour trouver un prestataire.",
+    "quick_aria": "Raccourcis vers les services"
   },
   "footer": {
     "company": "Entreprise",
@@ -609,7 +610,11 @@
     "price_on_quote": "Prix sur devis",
     "view_profile": "Voir le profil",
     "pagination": "Pagination",
-    "page_of": "Page {{page}} / {{total}}"
+    "page_of": "Page {{page}} / {{total}}",
+    "empty_help": "Dites-nous ce que vous cherchez : notre équipe vous aide à trouver un professionnel. Vous êtes du métier ? Proposez vos services.",
+    "empty_contact": "Nous contacter",
+    "empty_become_provider": "Devenir prestataire",
+    "unknown_category": "Cette catégorie n’existe pas ou n’est plus proposée."
   },
   "provider_page": {
     "not_found": "Prestataire introuvable.",

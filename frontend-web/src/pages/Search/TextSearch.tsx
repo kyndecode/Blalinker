@@ -6,7 +6,7 @@ import api from '../../services/api';
 import { getApiErrorMessage } from '../../utils/apiError';
 import { formatLocale } from '../../utils/locale';
 import { categoryLabel } from '../../utils/categories';
-import { MapPin } from 'lucide-react';
+import { MapPin, MessageCircle, UserPlus } from 'lucide-react';
 
 interface SearchItem {
   id: string; title: string; description: string | null; price: number | null; priceType: string | null;
@@ -16,7 +16,7 @@ interface SearchItem {
 }
 interface SearchResponse { data: SearchItem[]; meta: { total: number; page: number; totalPages: number }; didYouMean: string | null }
 interface Suggestions { categories: Array<{ name: string; slug: string }>; services: Array<{ title: string; providers: number }>; cities: Array<{ city: string; providers: number }> }
-interface Category { id: string; name: string; slug: string }
+interface Category { id: string; name: string; slug: string; children?: Array<{ slug: string }> }
 
 const SORTS = ['relevance', 'rating', 'price_asc', 'price_desc', 'distance'] as const;
 
@@ -108,6 +108,9 @@ export default function TextSearch() {
   };
 
   const s = suggestions.data;
+  // Catégorie de l'adresse absente des catégories publiées (ancien lien, faute de frappe) : signalée.
+  const unknownCategory = Boolean(category) && categories.length > 0
+    && !categories.some((c) => c.slug === category || (c.children ?? []).some((child) => child.slug === category));
   const hasSuggestions = Boolean(s && (s.categories.length || s.services.length || s.cities.length));
 
   return (
@@ -188,6 +191,12 @@ export default function TextSearch() {
         <Link to={`/search?mode=map${category ? `&category=${encodeURIComponent(category)}` : ''}`} className="ml-auto text-green-700 dark:text-green-400 hover:underline">{t('text_search.map')}</Link>
       </div>
       {geoError && <p role="alert" className="mt-2 text-sm text-red-600">{geoError}</p>}
+      {unknownCategory && (
+        <p role="status" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-100">
+          {t('text_search.unknown_category')}{' '}
+          <button type="button" onClick={() => update({ category: null })} className="font-semibold underline">{t('text_search.category_all')}</button>
+        </p>
+      )}
 
       <section aria-live="polite" aria-busy={isLoading} className="mt-6">
         {isLoading && <p className="text-sm text-gray-500 dark:text-gray-400">{t('text_search.loading')}</p>}
@@ -198,11 +207,23 @@ export default function TextSearch() {
           </p>
         )}
         {data && data.data.length === 0 && (
-          <div className="rounded-2xl border border-dashed border-gray-300 dark:border-gray-700 p-6 text-center text-sm text-gray-600 dark:text-gray-300">
+          <div data-testid="search-empty" className="rounded-2xl border border-dashed border-gray-300 dark:border-gray-700 p-6 text-center text-sm text-gray-600 dark:text-gray-300">
             {data.didYouMean
               ? <p>{t('text_search.did_you_mean')} <button type="button" onClick={() => update({ q: data.didYouMean })} className="font-semibold text-green-700 dark:text-green-400 underline">{data.didYouMean}</button>{t('text_search.question_mark')}</p>
               : <p>{t('text_search.no_match')}</p>}
             <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">{t('text_search.no_match_tip')}</p>
+            <p className="mt-3">{t('text_search.empty_help')}</p>
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
+              <Link to="/contact?subject=other" className="btn-primary inline-flex items-center gap-2">
+                <MessageCircle aria-hidden="true" className="h-4 w-4" />{t('text_search.empty_contact')}
+              </Link>
+              <Link to="/register?role=provider" className="btn-secondary inline-flex items-center gap-2">
+                <UserPlus aria-hidden="true" className="h-4 w-4" />{t('text_search.empty_become_provider')}
+              </Link>
+              {(q || city || category) && (
+                <button type="button" onClick={() => setParams(new URLSearchParams())} className="font-medium text-green-700 underline dark:text-green-400">{t('text_search.clear')}</button>
+              )}
+            </div>
           </div>
         )}
         <ul className="grid gap-3 sm:grid-cols-2">

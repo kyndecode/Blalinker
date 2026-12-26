@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
@@ -11,6 +11,7 @@ vi.mock('react-leaflet', () => ({ MapContainer: () => null, TileLayer: () => nul
 
 import SearchPage from '../../pages/Search/SearchPage';
 import SimilarProviders from '../../components/provider/SimilarProviders';
+import { tr } from '../tr';
 
 const ITEM = {
   id: 's1', title: 'Plomberie sanitaire', description: null, price: 15000, priceType: 'fixed',
@@ -102,5 +103,22 @@ describe('catégories dans la recherche', () => {
     renderAt('/search?mode=map&category=batiment');
     expect(await screen.findByRole('heading', { level: 1, name: 'Bâtiment' })).toBeInTheDocument();
     expect(screen.queryByText(/building/)).not.toBeInTheDocument();
+  });
+});
+
+describe('recherche sans résultat : des issues utiles (UX-05)', () => {
+  it('liens « Nous contacter » et « Devenir prestataire », effacer les filtres', async () => {
+    getMock.mockImplementation((url: string) => Promise.resolve({ data: url === '/search' ? { data: [], meta: { total: 0, page: 1, totalPages: 0 }, didYouMean: null } : [] }));
+    renderAt('/search?q=Climatisation');
+    const empty = await screen.findByTestId('search-empty');
+    expect(within(empty).getByRole('link', { name: tr('text_search.empty_contact') })).toHaveAttribute('href', '/contact?subject=other');
+    expect(within(empty).getByRole('link', { name: tr('text_search.empty_become_provider') })).toHaveAttribute('href', '/register?role=provider');
+    expect(within(empty).getByRole('button', { name: tr('text_search.clear') })).toBeInTheDocument();
+  });
+
+  it('catégorie inconnue dans l’adresse : signalée, lien vers toutes les catégories', async () => {
+    getMock.mockImplementation((url: string) => Promise.resolve({ data: url === '/search' ? { data: [], meta: { total: 0, page: 1, totalPages: 0 }, didYouMean: null } : url === '/categories' ? [{ id: 'c1', name: 'Transport', slug: 'transport', children: [] }] : [] }));
+    renderAt('/search?category=education');
+    expect(await screen.findByText(tr('text_search.unknown_category'))).toBeInTheDocument();
   });
 });

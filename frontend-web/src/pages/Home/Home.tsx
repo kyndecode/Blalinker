@@ -1,5 +1,5 @@
 ﻿import { type FormEvent, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { fetchSiteStats, fetchTestimonials, type PublicStat } from '../../services/site';
@@ -51,12 +51,6 @@ const STEPS = [
   },
 ];
 
-const QUICK_CHIPS = [
-  { labelKey: 'home.quick.plumber', query: 'Plombier' },
-  { labelKey: 'home.quick.electrician', query: 'Électricien' },
-  { labelKey: 'home.quick.carpenter', query: 'Menuisier' },
-  { labelKey: 'home.quick.ac', query: 'Climatisation' },
-];
 
 export default function Home() {
   const { t, i18n } = useTranslation();
@@ -86,6 +80,9 @@ export default function Home() {
     subs: (c.children ?? []).slice(0, 3).map((child) => child.name),
   }));
   const categoriesLoading = categoriesPending || (categoriesError && categoriesFetching);
+  // Raccourcis : sous-catégories réellement publiées (aucun raccourci vers une catégorie absente,
+  // ni requête figée dans une langue) ; masqués s'il n'y en a pas.
+  const quickLinks = apiCategories.flatMap((c) => c.children ?? []).slice(0, 4);
   const { data: stats = [] } = useQuery({
     queryKey: ['site-stats'],
     queryFn: fetchSiteStats,
@@ -172,20 +169,19 @@ export default function Home() {
             </button>
           </form>
 
-          <div className="mt-4 flex flex-wrap justify-center gap-2">
-            {QUICK_CHIPS.map((chip) => {
-              const queryValue = t(chip.labelKey);
-              return (
-                <button
-                  key={chip.labelKey}
-                  onClick={() => navigate(`/search?q=${encodeURIComponent(chip.query)}`)}
-                  className="rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs text-white/70 backdrop-blur-sm transition-colors hover:bg-white/20 hover:text-white"
+          {quickLinks.length > 0 && (
+            <nav aria-label={t('home.quick_aria')} className="mt-4 flex flex-wrap justify-center gap-2">
+              {quickLinks.map((sub) => (
+                <Link
+                  key={sub.id}
+                  to={`/search?category=${encodeURIComponent(sub.slug)}`}
+                  className="rounded-full border border-white/30 bg-white/10 px-3 py-1 text-xs text-white/70 backdrop-blur-sm transition-colors hover:bg-white/20 hover:text-white"
                 >
-                  {queryValue}
-                </button>
-              );
-            })}
-          </div>
+                  {sub.name}
+                </Link>
+              ))}
+            </nav>
+          )}
         </div>
       </section>
 
@@ -246,9 +242,9 @@ export default function Home() {
           ) : (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
               {homeCategories.map((category) => (
-                <button
+                <Link
                   key={category.slug}
-                  onClick={() => navigate(`/search?category=${encodeURIComponent(category.slug)}`)}
+                  to={`/search?category=${encodeURIComponent(category.slug)}`}
                   className={`group flex min-h-28 flex-col items-start gap-2 rounded-2xl border p-4 sm:p-5 text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-500 ${category.style.card}`}
                 >
                   <span className={`transition-transform duration-200 group-hover:scale-110 ${category.style.icon}`}>
@@ -264,7 +260,7 @@ export default function Home() {
                       ))}
                     </div>
                   )}
-                </button>
+                </Link>
               ))}
             </div>
           )}
@@ -311,15 +307,15 @@ export default function Home() {
             </div>
             <h2 className="mb-3 text-2xl font-extrabold text-white sm:text-3xl">{t('home.cta_title')}</h2>
             <p className="mx-auto mb-8 max-w-md text-base text-green-100">{t('home.cta_desc')}</p>
-            <button
-              onClick={() => navigate('/register?role=provider')}
+            <Link
+              to="/register?role=provider"
               className="inline-flex items-center gap-2 rounded-xl bg-orange-700 px-8 py-3.5 text-sm font-bold text-white shadow-lg transition-colors hover:bg-orange-800 active:bg-orange-900"
             >
               {t('home.cta_btn')}
               <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 8l4 4m0 0l-4 4m4-4H3" />
               </svg>
-            </button>
+            </Link>
           </div>
         </div>
       </section>

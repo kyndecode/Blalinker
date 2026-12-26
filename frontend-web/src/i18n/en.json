@@ -329,7 +329,8 @@
     "categories_loading": "Loading categories",
     "categories_error": "Categories could not be loaded. Check your connection and try again.",
     "categories_retry": "Try again",
-    "categories_empty": "Service categories are coming soon. Use the search to find a provider."
+    "categories_empty": "Service categories are coming soon. Use the search to find a provider.",
+    "quick_aria": "Service shortcuts"
   },
   "footer": {
     "company": "Company",
@@ -609,7 +610,11 @@
     "price_on_quote": "Price on request",
     "view_profile": "View profile",
     "pagination": "Pagination",
-    "page_of": "Page {{page}} of {{total}}"
+    "page_of": "Page {{page}} of {{total}}",
+    "empty_help": "Tell us what you are looking for: our team will help you find a professional. Are you a professional yourself? Offer your services.",
+    "empty_contact": "Contact us",
+    "empty_become_provider": "Become a provider",
+    "unknown_category": "This category does not exist or is no longer offered."
   },
   "provider_page": {
     "not_found": "Provider not found.",

@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
@@ -106,9 +106,9 @@ describe('Accueil — contenus administrables', () => {
       '/site/settings': { values: { 'home.heroTitle': { fr: 'Des pros vérifiés près de chez vous' } } },
     });
     renderHome();
-    expect(await screen.findByRole('button', { name: /Électricité/ })).toBeInTheDocument();
-    // Les catégories intégrées contiennent aussi « Électricité » : attendre celles de l'API.
-    expect(await screen.findByText('Dépannage')).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: /Électricité/ })).toHaveAttribute('href', '/search?category=electricite');
+    // Sous-catégorie : sur la carte et en raccourci du bandeau.
+    expect((await screen.findAllByText('Dépannage')).length).toBeGreaterThan(0);
     expect(screen.queryByText(tr('home.categories.batiment.label'))).not.toBeInTheDocument();
     expect(await screen.findByRole('heading', { level: 1, name: 'Des pros vérifiés près de chez vous' })).toBeInTheDocument();
   });
@@ -154,5 +154,27 @@ describe('Accueil : catégories (icônes vectorielles, libellés traduits, aucun
     renderHome();
     expect(await screen.findByTestId('home-categories-loading')).toHaveAttribute('aria-busy', 'true');
     expect(screen.queryByText(tr('home.categories.education.label'))).not.toBeInTheDocument();
+  });
+});
+
+describe('Accueil : raccourcis alignés sur les vraies catégories, liens (E2E-04, E2E-19, UX-05)', () => {
+  it('raccourcis = sous-catégories publiées, en liens vers leur catégorie ; cartes en liens', async () => {
+    mockApi([], [], { '/categories': [{ id: 'c1', name: 'Batiment & Travaux', slug: 'batiment', iconUrl: 'building', children: [
+      { id: 'c2', name: 'Plomberie', slug: 'plomberie' }, { id: 'c3', name: 'Électricité', slug: 'electricite' },
+    ] }] });
+    renderHome();
+    const chips = await screen.findByRole('navigation', { name: tr('home.quick_aria') });
+    expect(within(chips).getByRole('link', { name: 'Plomberie' })).toHaveAttribute('href', '/search?category=plomberie');
+    expect(within(chips).getByRole('link', { name: 'Électricité' })).toHaveAttribute('href', '/search?category=electricite');
+    expect(screen.queryByText(tr('home.quick.ac'))).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: new RegExp(tr('home.categories.batiment.label')) })).toHaveAttribute('href', '/search?category=batiment');
+  });
+
+  it('aucune sous-catégorie publiée : aucun raccourci (plus de « Climatisation » qui mène à 0 résultat)', async () => {
+    mockApi([], [], { '/categories': [{ id: 'c1', name: 'Transport', slug: 'transport', iconUrl: 'transport', children: [] }] });
+    renderHome();
+    await screen.findByText(tr('home.categories.transport.label'));
+    expect(screen.queryByRole('navigation', { name: tr('home.quick_aria') })).not.toBeInTheDocument();
+    for (const k of ['plumber', 'electrician', 'carpenter', 'ac']) expect(screen.queryByText(tr(`home.quick.${k}`))).not.toBeInTheDocument();
   });
 });
