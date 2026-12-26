@@ -93,7 +93,13 @@
     "google_error_timeout": "Google sign-in took too long. Please try again.",
     "google_error_cancelled": "Google sign-in was cancelled.",
     "google_error_no_credential": "No Google account was received. Please try again.",
-    "email_required": "Enter your email address."
+    "email_required": "Enter your email address.",
+    "otp_sent_email": "Code sent by email to {{email}}. Remember to check your spam folder.",
+    "otp_sent_sms": "Code sent by SMS to {{phone}}.",
+    "otp_sent_both": "Code sent by SMS to {{phone}} and by email to {{email}}.",
+    "otp_sent_unknown": "Enter the 6-digit code we sent you. Remember to check your spam folder.",
+    "otp_incomplete": "Enter all 6 digits of the code.",
+    "otp_resent": "New code sent."
   },
   "search": {
     "title": "Find a provider",

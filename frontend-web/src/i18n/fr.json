@@ -93,7 +93,13 @@
     "google_error_timeout": "La connexion Google a pris trop de temps. Réessayez.",
     "google_error_cancelled": "Connexion Google annulée.",
     "google_error_no_credential": "Aucun compte Google n’a été transmis. Réessayez.",
-    "email_required": "Saisissez votre adresse e-mail."
+    "email_required": "Saisissez votre adresse e-mail.",
+    "otp_sent_email": "Code envoyé par e-mail à {{email}}. Pensez à vérifier vos courriers indésirables.",
+    "otp_sent_sms": "Code envoyé par SMS au {{phone}}.",
+    "otp_sent_both": "Code envoyé par SMS au {{phone}} et par e-mail à {{email}}.",
+    "otp_sent_unknown": "Saisissez le code à 6 chiffres que nous vous avons envoyé. Pensez à vérifier vos courriers indésirables.",
+    "otp_incomplete": "Saisissez les 6 chiffres du code.",
+    "otp_resent": "Nouveau code envoyé."
   },
   "search": {
     "title": "Trouver un prestataire",

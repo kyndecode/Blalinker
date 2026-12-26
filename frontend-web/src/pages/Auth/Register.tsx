@@ -154,7 +154,7 @@ export default function Register() {
     }
 
     try {
-      await api.post('/auth/register', {
+      const res = await api.post('/auth/register', {
         firstName: data.firstName,
         lastName: data.lastName,
         phone: internationalPhone,
@@ -164,8 +164,10 @@ export default function Register() {
         role: data.role,
       });
 
+      // Canal réellement utilisé pour le code (e-mail, SMS), affiché par la page suivante.
       navigate(
-        `/verify?phone=${encodeURIComponent(internationalPhone)}&email=${encodeURIComponent(data.email)}`
+        `/verify?phone=${encodeURIComponent(internationalPhone)}&email=${encodeURIComponent(data.email)}`,
+        { state: { delivery: res?.data?.delivery } },
       );
     } catch (err: unknown) {
       // Erreurs du serveur rattachées à un champ (validation, adresse ou numéro déjà utilisés) :
