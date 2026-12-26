@@ -5,6 +5,7 @@ import { validate } from '../../middlewares/validate.middleware';
 import { authenticate, requireAdmin } from '../../middlewares/auth.middleware';
 import { captchaGuard } from '../../middlewares/captcha.middleware';
 import { dedicatedLimiter } from '../../middlewares/security.middleware';
+import { honeypot } from '../../middlewares/honeypot.middleware';
 import {
   registerSchema,
   verifyOtpSchema,
@@ -71,6 +72,10 @@ const mfaEmailLimits = [
 // POST /api/v1/auth/register
 router.post('/register',
   ...registerLimits,
+  // Champ piège rempli : réponse identique à une inscription réussie, rien n'est créé.
+  honeypot((_req, res) => res.status(201).json({
+    message: 'Compte créé. Saisissez le code de vérification reçu pour l’activer.',
+  })),
   captchaGuard(),
   validate(registerSchema),
   authController.register
