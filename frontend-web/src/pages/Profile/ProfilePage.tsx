@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import ServiceEditDialog from '../../components/provider/ServiceEditDialog';
 import { ConfirmDialog } from '../../components/booking/BookingDialogs';
-import { getApiErrorMessage } from '../../utils/apiError';
+import { classifyApiError, getApiErrorMessage } from '../../utils/apiError';
 import { applyServerFieldErrors } from '../../utils/formErrors';
 import { FormMessage } from '../../components/common/FormMessage';
 import { useForm } from 'react-hook-form';
@@ -12,15 +12,25 @@ import { Input } from '../../components/common/Input';
 import { Button } from '../../components/common/Button';
 import api from '../../services/api';
 import { BadgeCheck, MapPin } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 
-const schema = z.object({
-  firstName: z.string().trim().min(1, 'Indiquez votre prénom.'),
-  lastName: z.string().trim().min(1, 'Indiquez votre nom.'),
-  email: z.string().email('Veuillez saisir une adresse e-mail valide.').optional().or(z.literal('')),
-  phone: z.string().optional(),
-  bio: z.string().max(500, 'La présentation ne doit pas dépasser 500 caractères.').optional().or(z.literal('')),
-  city: z.string().optional().or(z.literal('')),
-});
+function buildSchema(t: TFunction) {
+  return z.object({
+    firstName: z.string().trim().min(1, t('profile.first_name_required')),
+    lastName: z.string().trim().min(1, t('profile.last_name_required')),
+    email: z.string().email(t('errors.invalid_email')).optional().or(z.literal('')),
+    phone: z.string().optional(),
+    bio: z.string().max(500, t('profile.bio_too_long')).optional().or(z.literal('')),
+    city: z.string().optional().or(z.literal('')),
+    // Exigé par le serveur pour un VRAI changement d'adresse (SEC-08) ; jamais envoyé sinon.
+    currentPassword: z.string().optional(),
+  });
+}
+
+/** Adresse comparée comme le serveur (minuscules, sans espaces autour). */
+const normalizeEmail = (value: string | undefined | null) => (value ?? '').trim().toLowerCase();
 
 /** Message d'une action de la page (sens indiqué par une icône, pas seulement la couleur). */
 type Notice = { tone: 'success' | 'error' | 'info'; text: string } | null;
@@ -33,7 +43,7 @@ function tooLarge(file: File): string | null {
     : null;
 }
 
-type FormData = z.infer<typeof schema>;
+type FormData = z.infer<ReturnType<typeof buildSchema>>;
 
 interface ProfileData {
   firstName?: string;
@@ -90,6 +100,7 @@ function normalizeCurrency(value: string): string {
 }
 
 export default function ProfilePage() {
+  const { t } = useTranslation();
   const user = useAuthStore((s) => s.user);
   const isProvider = user?.role === 'provider';
   const [profile, setProfile] = useState<ProfileData | null>(null);
@@ -143,9 +154,11 @@ export default function ProfilePage() {
     priceType: 'fixed',
   });
 
-  const { register, handleSubmit, reset, setError, formState: { errors } } = useForm<FormData>({
+  const schema = useMemo(() => buildSchema(t), [t]);
+  const { register, handleSubmit, reset, setError, watch, setValue, formState: { errors } } = useForm<FormData>({
     resolver: zodResolver(schema),
   });
+  const emailChanged = normalizeEmail(watch('email')) !== normalizeEmail(profile?.email);
 
   const categoryOptions = useMemo(() => {
     return categories.flatMap((parent) => {
@@ -245,18 +258,28 @@ export default function ProfilePage() {
   }, [loadProviderData]);
 
   const onSubmit = async (data: FormData) => {
+    const { currentPassword, ...fields } = data;
+    // Changement d'adresse : mot de passe actuel exigé (motif sous le champ, focus, rien envoyé).
+    if (emailChanged && !currentPassword) {
+      setError('currentPassword', { type: 'required', message: t('profile.current_password_required') }, { shouldFocus: true });
+      return;
+    }
     setSaving(true);
     setApiError('');
     setSuccess(false);
     try {
-      await api.patch('/users/me', data);
+      await api.patch('/users/me', emailChanged ? { ...fields, currentPassword } : fields);
       setSuccess(true);
       setTimeout(() => setSuccess(false), 6000);
-      setProfile((prev) => ({ ...(prev || {}), ...data }));
+      setProfile((prev) => ({ ...(prev || {}), ...fields }));
+      setValue('currentPassword', '');
     } catch (err: unknown) {
-      // Erreurs de validation du serveur : sous le champ ; sinon message général précis.
-      if (applyServerFieldErrors(err, setError, ['firstName', 'lastName', 'email', 'phone', 'bio', 'city']) === 0) {
-        setApiError(getApiErrorMessage(err, 'Le profil n’a pas pu être mis à jour. Réessayez.'));
+      const { code, message } = classifyApiError(err);
+      if (code === 'CURRENT_PASSWORD_REQUIRED' || code === 'INVALID_CURRENT_PASSWORD') {
+        setError('currentPassword', { type: 'server', message }, { shouldFocus: true });
+      } else if (applyServerFieldErrors(err, setError, ['firstName', 'lastName', 'email', 'phone', 'bio', 'city']) === 0) {
+        // Erreurs de validation du serveur : sous le champ ; sinon message général précis.
+        setApiError(getApiErrorMessage(err, t('profile.update_error')));
       }
     } finally {
       setSaving(false);
@@ -501,29 +524,48 @@ export default function ProfilePage() {
       <FormMessage tone={avatarMsg?.tone ?? 'info'} className="mb-4">{avatarMsg?.text}</FormMessage>
 
       <div className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-2xl p-6">
-        <h2 className="text-base font-semibold text-gray-900 dark:text-white mb-5">Informations personnelles</h2>
+        <h2 className="text-base font-semibold text-gray-900 dark:text-white mb-5">{t('profile.personal_info')}</h2>
 
-        <FormMessage tone="success" className="mb-5">{success ? 'Votre profil a été mis à jour.' : null}</FormMessage>
+        <FormMessage tone="success" className="mb-5">{success ? t('profile.updated') : null}</FormMessage>
         <FormMessage tone="error" className="mb-5">{apiError}</FormMessage>
 
         <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4" noValidate>
           <div className="grid grid-cols-2 gap-4">
-            <Input label="Prénom" error={errors.firstName?.message} {...register('firstName')} />
-            <Input label="Nom" error={errors.lastName?.message} {...register('lastName')} />
+            <Input id="profile-first-name" label={t('auth.first_name')} autoComplete="given-name" error={errors.firstName?.message} {...register('firstName')} />
+            <Input id="profile-last-name" label={t('auth.last_name')} autoComplete="family-name" error={errors.lastName?.message} {...register('lastName')} />
           </div>
-          <Input label="Email" type="email" error={errors.email?.message} {...register('email')} />
-          <Input label="Téléphone" type="tel" {...register('phone')} disabled />
-          <Input label="Ville" placeholder="Dakar, Abidjan..." {...register('city')} />
+          <Input id="profile-email" label={t('profile.email')} type="email" autoComplete="email" error={errors.email?.message} {...register('email')} />
+          {emailChanged && (
+            <div className="flex flex-col gap-1.5">
+              <Input
+                id="profile-current-password"
+                label={t('profile.current_password')}
+                type="password"
+                autoComplete="current-password"
+                helperText={t('profile.current_password_help')}
+                error={errors.currentPassword?.message}
+                {...register('currentPassword')}
+              />
+              <p className="text-xs text-gray-500 dark:text-gray-400">
+                {t('profile.current_password_google')}{' '}
+                <Link to="/forgot-password" className="font-medium text-green-700 underline hover:text-green-800 dark:text-green-400">
+                  {t('auth.forgot_password')}
+                </Link>
+              </p>
+            </div>
+          )}
+          <Input id="profile-phone" label={t('profile.phone')} type="tel" {...register('phone')} disabled />
+          <Input id="profile-city" label={t('profile.city')} placeholder={t('profile.city_placeholder')} autoComplete="address-level2" {...register('city')} />
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
-              Bio <span className="text-gray-500 dark:text-gray-400 font-normal">(optionnel)</span>
+            <label htmlFor="profile-bio" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
+              {t('profile.bio')}
             </label>
-            <textarea {...register('bio')} rows={3} placeholder="Décrivez votre profil..." className="input resize-none" />
-            {errors.bio && <p className="text-red-500 text-xs mt-1">{errors.bio.message}</p>}
+            <textarea id="profile-bio" {...register('bio')} rows={3} placeholder={t('profile.bio_placeholder')} className="input resize-none" aria-invalid={!!errors.bio} aria-describedby={errors.bio ? 'profile-bio-error' : undefined} />
+            {errors.bio && <p id="profile-bio-error" role="alert" className="text-red-600 dark:text-red-400 text-xs mt-1">{errors.bio.message}</p>}
           </div>
 
           <Button type="submit" loading={saving} className="w-full mt-1">
-            Enregistrer les modifications
+            {t('profile.save_changes')}
           </Button>
         </form>
       </div>
