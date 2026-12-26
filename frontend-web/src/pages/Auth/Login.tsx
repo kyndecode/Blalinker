@@ -184,7 +184,7 @@ export default function Login() {
               {...register('password')}
             />
             <div className="flex justify-end mt-1.5">
-              <Link to="/forgot-password" className="text-xs text-green-700 dark:text-green-400 hover:underline">
+              <Link to="/forgot-password" className="tap text-xs text-green-700 dark:text-green-400 hover:underline">
                 {t('auth.forgot_password')}
               </Link>
             </div>

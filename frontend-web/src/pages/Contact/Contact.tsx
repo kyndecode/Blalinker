@@ -335,7 +335,7 @@ export default function Contact() {
           <div className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-2xl p-5">
             <p className="text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">{t('contact.direct_title')}</p>
             <p className="mt-2 text-sm text-gray-700 dark:text-gray-200">{t('contact.direct_phone_label')}</p>
-            <a href={`tel:${contact.phoneTel}`} className="text-lg font-bold text-green-700 dark:text-green-400">
+            <a href={`tel:${contact.phoneTel}`} className="tap text-lg font-bold text-green-700 dark:text-green-400">
               {contact.phoneDisplay}
             </a>
             <p className="mt-3 text-xs text-gray-500 dark:text-gray-400">{t('contact.available_markets')}</p>

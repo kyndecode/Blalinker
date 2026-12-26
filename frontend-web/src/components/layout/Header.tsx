@@ -123,7 +123,7 @@ export default function Header() {
         <div className="flex items-center justify-between h-16 gap-4">
 
           {/* Logo */}
-          <Link to="/" className="flex-shrink-0" onClick={() => setMenuOpen(false)}>
+          <Link to="/" className="tap flex-shrink-0" onClick={() => setMenuOpen(false)}>
             <Logo size="sm" variant="white" />
           </Link>
 
@@ -273,7 +273,7 @@ export default function Header() {
               }
             </button>
             {!isAuthenticated && (
-              <Link to="/register" className="px-3 py-1.5 bg-green-700 hover:bg-green-800 text-white text-sm font-semibold rounded-lg whitespace-nowrap">
+              <Link to="/register" className="tap px-3 py-1.5 bg-green-700 hover:bg-green-800 text-white text-sm font-semibold rounded-lg whitespace-nowrap">
                 {t('nav.register_short')}
               </Link>
             )}
@@ -318,7 +318,7 @@ export default function Header() {
               to={link.to}
               aria-current={isActive(link.to) ? 'page' : undefined}
               onClick={() => setMenuOpen(false)}
-              className={`block px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
+              className={`flex min-h-11 items-center px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
                 isActive(link.to)
                   ? 'bg-white/15 text-white'
                   : 'text-white/70 hover:bg-white/10 hover:text-white'
@@ -337,13 +337,13 @@ export default function Header() {
                   <p className="text-sm font-medium text-white truncate">{fullName || contactLine}</p>
                 </div>
               )}
-              <Link to="/profile" onClick={() => setMenuOpen(false)} className="block px-3 py-2 rounded-lg text-sm text-white/70 hover:bg-white/10 hover:text-white">{t('nav.profile')}</Link>
+              <Link to="/profile" onClick={() => setMenuOpen(false)} className="flex min-h-11 items-center px-3 py-2 rounded-lg text-sm text-white/70 hover:bg-white/10 hover:text-white">{t('nav.profile')}</Link>
               <button onClick={handleLogout} className="block w-full text-left px-3 py-2 rounded-lg text-sm text-red-400 hover:bg-red-500/10">{t('nav.logout')}</button>
             </>
           ) : (
             <div className="flex gap-2 pt-2">
-              <Link to="/login"    onClick={() => setMenuOpen(false)} className="flex-1 text-center py-2 border border-white/20 rounded-lg text-sm font-medium text-white/80">{t('auth.login')}</Link>
-              <Link to="/register" onClick={() => setMenuOpen(false)} className="flex-1 text-center py-2 bg-green-700 text-white rounded-lg text-sm font-semibold">{t('auth.register')}</Link>
+              <Link to="/login"    onClick={() => setMenuOpen(false)} className="flex flex-1 min-h-11 items-center justify-center py-2 border border-white/20 rounded-lg text-sm font-medium text-white/80">{t('auth.login')}</Link>
+              <Link to="/register" onClick={() => setMenuOpen(false)} className="flex flex-1 min-h-11 items-center justify-center py-2 bg-green-700 text-white rounded-lg text-sm font-semibold">{t('auth.register')}</Link>
             </div>
           )}
 

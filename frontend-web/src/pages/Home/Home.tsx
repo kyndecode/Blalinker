@@ -173,7 +173,7 @@ export default function Home() {
                 <Link
                   key={sub.id}
                   to={`/search?category=${encodeURIComponent(sub.slug)}`}
-                  className="rounded-full border border-white/30 px-3 py-1 text-xs text-white transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                  className="tap rounded-full border border-white/30 px-3 py-1 text-xs text-white transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                 >
                   {sub.name}
                 </Link>

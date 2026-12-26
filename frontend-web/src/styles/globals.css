@@ -132,3 +132,34 @@
 ::-webkit-scrollbar-track { background: #f1f5f9; }
 ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
 ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+/* Mobile (moins de 768 px) : confort tactile, sans changer les couleurs ni le thème.
+   - Champs à 16 px minimum : en dessous, Safari iOS zoome la page pendant la saisie.
+   - Zones cliquables d'au moins 44 x 44 px : boutons et listes déroulantes partout ; liens
+     d'action marqués .tap (menus, pied de page, raccourcis). Les liens placés dans une phrase
+     ne sont pas concernés. */
+@media (max-width: 767.98px) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='hidden']),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+  button,
+  select,
+  [role='button'] {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .btn-primary,
+  .btn-secondary,
+  .btn-ghost,
+  .btn-danger {
+    min-height: 44px;
+  }
+  .tap {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    min-width: 44px;
+  }
+}

@@ -89,7 +89,7 @@ export default function Footer() {
                     target="_blank"
                     rel="noopener noreferrer"
                     aria-label={social.name}
-                    className="w-9 h-9 rounded-lg bg-white/10 hover:bg-green-600 flex items-center justify-center text-white/60 hover:text-white transition-colors"
+                    className="w-11 h-11 md:w-9 md:h-9 rounded-lg bg-white/10 hover:bg-green-600 flex items-center justify-center text-white/60 hover:text-white transition-colors"
                   >
                     {social.icon}
                   </a>
@@ -103,10 +103,10 @@ export default function Footer() {
             <h4 className="text-xs font-semibold text-white/60 uppercase tracking-widest mb-5">
               {t('footer.navigation')}
             </h4>
-            <ul className="space-y-3">
+            <ul className="space-y-0 md:space-y-3">
               {navigationLinks.map((item) => (
                 <li key={item.to}>
-                  <Link to={item.to} className="text-sm text-white/50 hover:text-white transition-colors">
+                  <Link to={item.to} className="tap text-sm text-white/50 hover:text-white transition-colors">
                     {item.label}
                   </Link>
                 </li>
@@ -118,10 +118,10 @@ export default function Footer() {
             <h4 className="text-xs font-semibold text-white/60 uppercase tracking-widest mb-5">
               {t('footer.legal')}
             </h4>
-            <ul className="space-y-3">
+            <ul className="space-y-0 md:space-y-3">
               {legalLinks.map((item) => (
                 <li key={item.label}>
-                  <Link to={item.to} className="text-sm text-white/50 hover:text-white transition-colors">
+                  <Link to={item.to} className="tap text-sm text-white/50 hover:text-white transition-colors">
                     {item.label}
                   </Link>
                 </li>
@@ -148,13 +148,13 @@ export default function Footer() {
             <ul className="space-y-4">
               <li>
                 <p className="text-xs text-white/60 mb-0.5">{t('footer.email_label')}</p>
-                <a href={`mailto:${contact.email}`} className="text-sm text-white/70 hover:text-white transition-colors">
+                <a href={`mailto:${contact.email}`} className="tap text-sm text-white/70 hover:text-white transition-colors">
                   {contact.email}
                 </a>
               </li>
               <li>
                 <p className="text-xs text-white/60 mb-0.5">{t('footer.phone_label')}</p>
-                <a href={`tel:${contact.phoneTel}`} className="text-sm text-white/70 hover:text-white transition-colors">
+                <a href={`tel:${contact.phoneTel}`} className="tap text-sm text-white/70 hover:text-white transition-colors">
                   {contact.phoneDisplay}
                 </a>
               </li>

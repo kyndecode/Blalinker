@@ -188,7 +188,7 @@ export default function TextSearch() {
           ? <button type="button" onClick={() => update({ lat: null, lng: null, sort: sort === 'distance' ? 'relevance' : sort })} className="text-green-700 dark:text-green-400 hover:underline">{t('text_search.around_me_stop')}</button>
           : <button type="button" onClick={aroundMe} className="inline-flex items-center gap-1 text-green-700 dark:text-green-400 hover:underline"><MapPin aria-hidden="true" className="h-4 w-4" />{t('text_search.around_me')}</button>}
         {(q || city || category) && <button type="button" onClick={() => setParams(new URLSearchParams())} className="text-gray-600 dark:text-gray-400 hover:underline">{t('text_search.clear')}</button>}
-        <Link to={`/search?mode=map${category ? `&category=${encodeURIComponent(category)}` : ''}`} className="ml-auto text-green-700 dark:text-green-400 hover:underline">{t('text_search.map')}</Link>
+        <Link to={`/search?mode=map${category ? `&category=${encodeURIComponent(category)}` : ''}`} className="tap ml-auto text-green-700 dark:text-green-400 hover:underline">{t('text_search.map')}</Link>
       </div>
       {geoError && <p role="alert" className="mt-2 text-sm text-red-600">{geoError}</p>}
       {unknownCategory && (
