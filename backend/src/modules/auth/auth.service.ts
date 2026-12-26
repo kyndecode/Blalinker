@@ -18,6 +18,7 @@ import {
   generateTokenFamily,
 } from '../../utils/jwt.util';
 import { generateOTP, hashOTP, verifyOTP, otpExpiresAt } from '../../utils/otp.util';
+import { encrypt, decrypt } from '../../utils/encryption.util';
 import { sendSMS, isSmsConfigured } from '../../utils/sms.util';
 import { sendEmail, emailTemplates } from '../../config/email';
 import { maskEmail, maskPhone } from '../../utils/mask.util';
@@ -51,6 +52,19 @@ function lockedError(minutes: number) {
   );
 }
 type OtpFlowPurpose = 'registration' | 'login' | 'password_reset' | 'payment_confirm';
+
+/**
+ * Fenêtre de tolérance du renouvellement (secondes) : si la réponse d'un renouvellement est
+ * perdue (page rechargée, coupure réseau), l'ancien jeton renvoyé par le MÊME navigateur
+ * obtient la MÊME paire de jetons. Hors fenêtre, la règle de détection de vol s'applique.
+ */
+export const REFRESH_REUSE_GRACE_SEC = 30;
+/** Attente maximale du résultat d'un renouvellement concurrent encore en cours (ms). */
+const REFRESH_REPLAY_WAIT_MS = 1500;
+
+function userAgentHash(userAgent?: string): string {
+  return crypto.createHash('sha256').update(userAgent ?? '').digest('hex');
+}
 
 /** Délai minimal entre deux envois de code au même compte pour le même usage. */
 export const OTP_RESEND_COOLDOWN_SEC = 45;
@@ -591,7 +605,7 @@ export class AuthService {
   }
 
   /** Rotation du refresh token */
-  async refreshTokens(refreshToken: string) {
+  async refreshTokens(refreshToken: string, ctx: { userAgent?: string } = {}) {
     let payload;
     try {
       payload = verifyRefreshToken(refreshToken);
@@ -604,6 +618,18 @@ export class AuthService {
     });
 
     if (!session) {
+      // Session fermée volontairement (déconnexion) : refus simple, sans fermer les autres appareils.
+      // Contrôlé en premier : une session déconnectée n'obtient jamais de jetons, même dans la
+      // fenêtre de tolérance ci-dessous.
+      let closedByLogout = false;
+      try {
+        closedByLogout = Boolean(await redis.get(`session:closed:${payload.sessionId}`));
+      } catch {
+        // Redis indisponible : règle de sécurité ci-dessous.
+      }
+      if (closedByLogout) {
+        throw Object.assign(new Error('Session terminée. Reconnectez-vous.'), { status: 401, code: 'SESSION_CLOSED' });
+      }
       // Session renouvelée il y a moins d'une minute par une requête concurrente (deux onglets,
       // démarrage de page) : simple course, pas un vol → refus sans fermer les autres sessions.
       let recentlyRotated = false;
@@ -613,17 +639,10 @@ export class AuthService {
         // Redis indisponible : on applique la règle de sécurité ci-dessous.
       }
       if (recentlyRotated) {
+        // Réponse perdue ou requête concurrente : même paire de jetons pour le même navigateur.
+        const replay = await this._replayRotation(payload.sessionId, payload.userId, ctx.userAgent);
+        if (replay) return replay;
         throw Object.assign(new Error('Session déjà renouvelée par une autre requête.'), { status: 409, code: 'REFRESH_RACE' });
-      }
-      // Session fermée volontairement (déconnexion) : refus simple, sans fermer les autres appareils.
-      let closedByLogout = false;
-      try {
-        closedByLogout = Boolean(await redis.get(`session:closed:${payload.sessionId}`));
-      } catch {
-        // Redis indisponible : règle de sécurité ci-dessous.
-      }
-      if (closedByLogout) {
-        throw Object.assign(new Error('Session terminée. Reconnectez-vous.'), { status: 401, code: 'SESSION_CLOSED' });
       }
       // Jeton déjà utilisé hors de cette fenêtre : possible vol — révoquer toute la famille.
       await prisma.userSession.deleteMany({ where: { userId: payload.userId } });
@@ -658,9 +677,74 @@ export class AuthService {
     // supprime et obtient de nouveaux jetons ; l'autre reçoit un simple refus « course » (409).
     const { count } = await prisma.userSession.deleteMany({ where: { id: session.id } });
     if (count === 0) {
+      const replay = await this._replayRotation(session.id, user.id, ctx.userAgent);
+      if (replay) return replay;
       throw Object.assign(new Error('Session déjà renouvelée par une autre requête.'), { status: 409, code: 'REFRESH_RACE' });
     }
-    return this._generateTokens(user.id, user.role, { method: 'refresh', ip: session.ipAddress ?? undefined, silent: true });
+    const tokens = await this._generateTokens(user.id, user.role, { method: 'refresh', ip: session.ipAddress ?? undefined, silent: true });
+    // Résultat mémorisé 30 s, CHIFFRÉ (jamais de jeton en clair dans Redis), lié au navigateur.
+    try {
+      await redis.setex(
+        `refresh:replay:${session.id}`,
+        REFRESH_REUSE_GRACE_SEC,
+        encrypt(JSON.stringify({ ua: userAgentHash(ctx.userAgent), tokens })),
+      );
+    } catch {
+      // Redis indisponible : pas de tolérance (comportement strict).
+    }
+    return tokens;
+  }
+
+  /** Session issue de la rotation récente (< 30 s) de `sessionId`, ou null. */
+  private async _rotationSuccessor(sessionId: string, userId: string): Promise<string | null> {
+    try {
+      const stored = await redis.get(`refresh:replay:${sessionId}`);
+      if (!stored) return null;
+      const entry = JSON.parse(decrypt(stored)) as { tokens: { refreshToken: string } };
+      const successor = verifyRefreshToken(entry.tokens.refreshToken);
+      return successor.userId === userId ? successor.sessionId : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Fenêtre de tolérance : renvoie la paire de jetons issue de la rotation de `oldSessionId`
+   * si (1) elle date de moins de REFRESH_REUSE_GRACE_SEC, (2) la demande vient du même
+   * navigateur (empreinte du User-Agent), (3) la session issue de cette rotation existe encore
+   * (ni déconnectée, ni tournée à nouveau). Attend brièvement une rotation concurrente.
+   */
+  private async _replayRotation(oldSessionId: string, userId: string, userAgent?: string) {
+    const key = `refresh:replay:${oldSessionId}`;
+    const deadline = Date.now() + REFRESH_REPLAY_WAIT_MS;
+    for (;;) {
+      let stored: string | null = null;
+      try {
+        stored = await redis.get(key);
+      } catch {
+        return null;
+      }
+      if (stored) {
+        let entry: { ua: string; tokens: { accessToken: string; refreshToken: string } };
+        try {
+          entry = JSON.parse(decrypt(stored));
+        } catch {
+          return null;
+        }
+        if (entry.ua !== userAgentHash(userAgent)) return null;
+        let successor;
+        try {
+          successor = verifyRefreshToken(entry.tokens.refreshToken);
+        } catch {
+          return null;
+        }
+        if (successor.userId !== userId) return null;
+        const alive = await prisma.userSession.findFirst({ where: { id: successor.sessionId, userId }, select: { id: true } });
+        return alive ? entry.tokens : null;
+      }
+      if (Date.now() >= deadline) return null;
+      await new Promise((r) => setTimeout(r, 100));
+    }
   }
 
   /** Déconnexion — révoque le token */
@@ -694,8 +778,20 @@ export class AuthService {
       }
     }
 
+    // Session tournée dans les 30 dernières secondes (renouvellement en vol au moment de la
+    // déconnexion) : la session qui la remplace est fermée aussi, et la tolérance est retirée.
+    for (const t of [...targets]) {
+      const successor = await this._rotationSuccessor(t.sessionId, t.userId);
+      if (successor && !targets.some((x) => x.sessionId === successor)) targets.push({ userId: t.userId, sessionId: successor });
+    }
+
     const nowSec = Math.floor(Date.now() / 1000);
     for (const t of targets) {
+      try {
+        await redis.del(`refresh:replay:${t.sessionId}`);
+      } catch {
+        // Redis indisponible : la session est tout de même supprimée en base.
+      }
       await prisma.userSession.deleteMany({ where: { id: t.sessionId, userId: t.userId } });
       disconnectSession(t.sessionId);
       const ttl = Math.max(60, (t.exp ?? nowSec + 30 * 24 * 3600) - nowSec);

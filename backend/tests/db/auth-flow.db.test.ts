@@ -185,11 +185,16 @@ describeDb('PostgreSQL réel — authentification et données de bout en bout', 
       expect((await request(app).get(api('/admin/dashboard')).set('Authorization', `Bearer ${accessToken}`)).status).toBe(403);
     });
 
-    it('renouvellement : rotation ; requête concurrente avec l’ancien jeton → 409 (plus de déconnexion générale)', async () => {
+    it('renouvellement : rotation ; ancien jeton renvoyé aussitôt → même paire (fenêtre de 30 s), jamais de déconnexion générale', async () => {
       const r1 = await request(app).post(api('/auth/refresh-token')).send({ refreshToken });
       expect(r1.status).toBe(200);
       const race = await request(app).post(api('/auth/refresh-token')).send({ refreshToken });
-      expect(race.status).toBe(409);
+      // Avant : 409 (la réponse perdue d'un rechargement déconnectait l'utilisateur).
+      expect(race.status).toBe(200);
+      expect(race.body.refreshToken).toBe(r1.body.refreshToken);
+      // Depuis un autre navigateur : simple refus « course ».
+      const other = await request(app).post(api('/auth/refresh-token')).set('User-Agent', 'autre-navigateur/1.0').send({ refreshToken });
+      expect(other.status).toBe(409);
       // La nouvelle session reste valable (avant : toutes les sessions étaient fermées).
       const r2 = await request(app).post(api('/auth/refresh-token')).send({ refreshToken: r1.body.refreshToken });
       expect(r2.status).toBe(200);
@@ -197,13 +202,15 @@ describeDb('PostgreSQL réel — authentification et données de bout en bout', 
       refreshToken = r2.body.refreshToken;
     });
 
-    it('renouvellements SIMULTANÉS (rechargement, deux onglets) : un seul gagne, aucune session fermée', async () => {
+    it('renouvellements SIMULTANÉS (rechargement, deux onglets) : une seule rotation, même paire pour tous, aucune session fermée', async () => {
       const other = await newSession();
       const results = await Promise.all([1, 2, 3].map(() => request(app).post(api('/auth/refresh-token')).send({ refreshToken })));
       const statuses = results.map((r) => r.status).sort();
-      // Un seul renouvellement réussi ; les autres : simple refus « course » (jamais 401 ni 500).
-      expect(statuses).toEqual([200, 409, 409]);
-      const winner = results.find((r) => r.status === 200)!;
+      // Une seule rotation ; les requêtes concurrentes du même navigateur reçoivent la même paire
+      // (jamais 401 ni 500).
+      expect(statuses).toEqual([200, 200, 200]);
+      expect(new Set(results.map((r) => r.body.refreshToken)).size).toBe(1);
+      const winner = results[0];
       // La session du gagnant et celle de l'autre appareil restent valables (avant : vol présumé,
       // toutes les sessions de l'utilisateur étaient fermées).
       const next = await request(app).post(api('/auth/refresh-token')).send({ refreshToken: winner.body.refreshToken });

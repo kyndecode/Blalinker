@@ -202,7 +202,7 @@ export const authController = {
       if (!token) {
         return res.status(401).json({ error: 'Refresh token manquant' });
       }
-      const result = await authService.refreshTokens(token);
+      const result = await authService.refreshTokens(token, { userAgent: req.headers['user-agent'] });
       return sendAuthResult(req, res, result);
     } catch (err: unknown) {
       const e = err as { message: string; status?: number; code?: string };
