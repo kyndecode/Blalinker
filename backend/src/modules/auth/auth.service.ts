@@ -43,6 +43,13 @@ function isTotpUser(user: { role: string; mfaTotpEnabledAt: Date | null; mfaSecr
 
 const MAX_LOGIN_ATTEMPTS = 5;
 const LOCK_DURATION_MIN  = 30;
+
+function lockedError(minutes: number) {
+  return Object.assign(
+    new Error(`Compte temporairement verrouillé. Réessayez dans ${Math.max(1, minutes)} minutes.`),
+    { status: 423 }
+  );
+}
 type OtpFlowPurpose = 'registration' | 'login' | 'password_reset' | 'payment_confirm';
 
 /** Délai minimal entre deux envois de code au même compte pour le même usage. */
@@ -208,21 +215,22 @@ export class AuthService {
     if (!user || user.deletedAt) {
       // Délai constant pour éviter les énumérations de comptes
       await new Promise((r) => setTimeout(r, 200));
+      // Même verrouillage apparent qu'un compte existant : le 423 ne révèle plus qu'un compte existe.
+      const lockedMinutes = await this._unknownAddressFailure(data.phone, data.email);
+      if (lockedMinutes > 0) throw lockedError(lockedMinutes);
       throw Object.assign(new Error('Identifiants incorrects'), { status: 401 });
     }
 
     // Vérifier si le compte est verrouillé
     if (user.lockedUntil && user.lockedUntil > new Date()) {
-      const remaining = Math.ceil((user.lockedUntil.getTime() - Date.now()) / 60_000);
-      throw Object.assign(
-        new Error(`Compte temporairement verrouillé. Réessayez dans ${remaining} minutes.`),
-        { status: 423 }
-      );
+      throw lockedError(Math.ceil((user.lockedUntil.getTime() - Date.now()) / 60_000));
     }
 
     const passwordOk = await bcrypt.compare(data.password, user.passwordHash);
     if (!passwordOk) {
-      await this._handleFailedLogin(user.id, user.loginAttempts);
+      // Verrou expiré : le compteur repart de zéro (un seul échec ne reverrouille pas 30 minutes).
+      const lockExpired = Boolean(user.lockedUntil && user.lockedUntil <= new Date());
+      await this._handleFailedLogin(user.id, lockExpired ? 0 : user.loginAttempts);
       throw Object.assign(new Error('Identifiants incorrects'), { status: 401 });
     }
 
@@ -1006,6 +1014,29 @@ export class AuthService {
       where: { id: otp.id },
       data:  { usedAt: new Date() },
     });
+  }
+
+  /**
+   * Échec sur une adresse sans compte : compteur Redis (adresse hachée, 30 min). Au-delà de
+   * MAX_LOGIN_ATTEMPTS, renvoie les minutes restantes, comme pour un compte verrouillé.
+   * Redis indisponible : 0 (simple refus 401).
+   */
+  private async _unknownAddressFailure(phone?: string, email?: string): Promise<number> {
+    const target = email?.trim().toLowerCase() || phone?.trim();
+    if (!target) return 0;
+    const key = `login:fail:unknown:${crypto.createHash('sha256').update(target).digest('hex')}`;
+    try {
+      const count = Number(await redis.get(key) ?? 0);
+      if (count >= MAX_LOGIN_ATTEMPTS) {
+        const ttl = await redis.ttl(key);
+        return Math.ceil((typeof ttl === 'number' && ttl > 0 ? ttl : LOCK_DURATION_MIN * 60) / 60);
+      }
+      const next = await redis.incr(key);
+      if (next === 1) await redis.expire(key, LOCK_DURATION_MIN * 60);
+    } catch {
+      // Redis indisponible : pas de verrou apparent.
+    }
+    return 0;
   }
 
   private async _handleFailedLogin(userId: string, currentAttempts: number) {

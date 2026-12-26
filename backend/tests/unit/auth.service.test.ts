@@ -414,3 +414,51 @@ describe('AuthService : un compte banni ou suspendu ne se réactive jamais par u
     expect(mockSession.create).not.toHaveBeenCalled();
   });
 });
+
+describe('AuthService : verrouillage sans révéler l\'existence d\'un compte (SEC-09)', () => {
+  const store = new Map<string, { n: number; exp: number }>();
+  const r = redis as unknown as Record<string, jest.Mock>;
+  beforeEach(() => {
+    jest.clearAllMocks();
+    store.clear();
+    r.incr = jest.fn(async (k: string) => { const e = store.get(k) ?? { n: 0, exp: 0 }; e.n += 1; store.set(k, e); return e.n; });
+    r.expire = jest.fn(async (k: string, s: number) => { const e = store.get(k); if (e) e.exp = Date.now() + s * 1000; return 1; });
+    r.get = jest.fn(async (k: string) => (store.has(k) ? String(store.get(k)!.n) : null));
+    r.ttl = jest.fn(async (k: string) => { const e = store.get(k); return e ? Math.ceil((e.exp - Date.now()) / 1000) : -2; });
+  });
+
+  async function attempts(n: number, email: string) {
+    const out: Array<{ status?: number; message?: string }> = [];
+    for (let i = 0; i < n; i += 1) {
+      try { await authService.login({ email, password: 'Faux-Mot2Passe' }, '127.0.0.1'); out.push({ status: 200 }); }
+      catch (e) { out.push(e as { status?: number; message?: string }); }
+    }
+    return out;
+  }
+
+  it('adresse inconnue : 5 refus 401 puis la même réponse 423 qu\'un compte verrouillé', async () => {
+    (mockUser.findFirst as jest.Mock).mockResolvedValue(null);
+    const out = await attempts(6, 'inconnu@example.com');
+    expect(out.slice(0, 5).map((e) => e.status)).toEqual([401, 401, 401, 401, 401]);
+    expect(out[5].status).toBe(423);
+    expect(out[5].message).toMatch(/^Compte temporairement verrouillé\. Réessayez dans \d+ minutes\.$/);
+
+    (mockUser.findFirst as jest.Mock).mockResolvedValue({ ...fakeUser, lockedUntil: new Date(Date.now() + 30 * 60_000), loginAttempts: 5 });
+    const [locked] = await attempts(1, fakeUser.email);
+    expect(locked.status).toBe(423);
+    expect(locked.message).toMatch(/^Compte temporairement verrouillé\. Réessayez dans \d+ minutes\.$/);
+  }, 15_000);
+
+  it('verrou expiré : un seul échec ne reverrouille pas le compte pour 30 minutes', async () => {
+    const bcrypt = jest.requireMock('bcryptjs') as { compare: jest.Mock };
+    bcrypt.compare.mockResolvedValueOnce(false);
+    (mockUser.findFirst as jest.Mock).mockResolvedValue({ ...fakeUser, lockedUntil: new Date(Date.now() - 60_000), loginAttempts: 5 });
+    (mockUser.update as jest.Mock).mockResolvedValue(fakeUser);
+
+    await expect(authService.login({ email: fakeUser.email, password: 'Faux' }, '127.0.0.1')).rejects.toMatchObject({ status: 401 });
+
+    const data = (mockUser.update as jest.Mock).mock.calls[0][0].data as { loginAttempts: number; lockedUntil?: Date };
+    expect(data.loginAttempts).toBe(1);
+    expect(data.lockedUntil).toBeUndefined();
+  });
+});
