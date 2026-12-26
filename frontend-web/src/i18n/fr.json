@@ -2,7 +2,8 @@
   "app": {
     "name": "BLA",
     "tagline": "Trouvez le bon professionnel,",
-    "tagline2": "en quelques secondes"
+    "tagline2": "en quelques secondes",
+    "session_loading": "Chargement de votre session…"
   },
   "nav": {
     "home": "Accueil",

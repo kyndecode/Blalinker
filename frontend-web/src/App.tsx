@@ -7,6 +7,7 @@ import api, { refreshAccessToken, shouldLogoutAfterRefreshError, useServerStatus
 import { clearLocalSession, endLocalSession, subscribeAuthSync } from './services/session';
 import { flushPendingLogout } from './services/logout';
 import RequireAuth from './components/auth/RequireAuth';
+import { SessionReadyContext } from './components/auth/SessionReady';
 
 // Layout (chargé immédiatement : présent sur toutes les pages)
 import Header from './components/layout/Header';
@@ -17,8 +18,11 @@ import MetaManager from './components/layout/MetaManager';
 import PageErrorBoundary from './components/common/PageErrorBoundary';
 import { WifiOff } from 'lucide-react';
 
-// Pages : chargées à la demande (code-splitting) pour alléger le bundle initial.
-const Home            = lazy(() => import('./pages/Home/Home'));
+// Accueil (page d'atterrissage) : importé directement. Chargé à la demande, il laissait le pied
+// de page sous un repli de 50 vh puis le repoussait à son arrivée (CLS 0,46).
+import Home from './pages/Home/Home';
+
+// Autres pages : chargées à la demande (code-splitting) pour alléger le bundle initial.
 const Contact         = lazy(() => import('./pages/Contact/Contact'));
 const AboutPage       = lazy(() => import('./pages/About/AboutPage'));
 const FaqPage         = lazy(() => import('./pages/Help/FaqPage'));
@@ -41,10 +45,12 @@ const NotificationsPage = lazy(() => import('./pages/Notifications/Notifications
 const NotFound        = lazy(() => import('./pages/NotFound/NotFound'));
 const ContentPage     = lazy(() => import('./pages/Content/ContentPage'));
 
+/** Repli pendant le chargement d'une page : pleine hauteur, le pied de page ne remonte pas. */
 function PageFallback() {
+  const { t } = useTranslation();
   return (
-    <div className="min-h-[50vh] flex items-center justify-center">
-      <div className="h-8 w-8 animate-spin rounded-full border-2 border-green-600 border-t-transparent" aria-label="Chargement" />
+    <div className="min-h-screen flex items-start justify-center pt-24">
+      <div role="status" aria-label={t('common.loading')} className="h-8 w-8 animate-spin rounded-full border-2 border-green-700 border-t-transparent" />
     </div>
   );
 }
@@ -105,15 +111,10 @@ export default function App() {
     };
   }, [accessToken, user, setTokens, setUser]);
 
-  if (!authReady) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-white dark:bg-gray-950">
-        <p className="text-sm text-gray-500 dark:text-gray-400">Chargement de votre session...</p>
-      </div>
-    );
-  }
-
+  // Plus d'écran bloquant pendant la restauration de la session : en-tête et pages publiques
+  // affichés tout de suite ; seules les routes protégées attendent (RequireAuth).
   return (
+    <SessionReadyContext.Provider value={authReady}>
     <div className="min-h-screen flex flex-col bg-white dark:bg-gray-950 transition-colors duration-200">
       {/* Bannière hors-ligne */}
       {!isOnline && (
@@ -170,5 +171,6 @@ export default function App() {
 
       <Footer />
     </div>
+    </SessionReadyContext.Provider>
   );
 }

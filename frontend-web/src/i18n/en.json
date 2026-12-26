@@ -2,7 +2,8 @@
   "app": {
     "name": "BLA",
     "tagline": "Find the right professional,",
-    "tagline2": "in seconds"
+    "tagline2": "in seconds",
+    "session_loading": "Loading your session…"
   },
   "nav": {
     "home": "Home",
