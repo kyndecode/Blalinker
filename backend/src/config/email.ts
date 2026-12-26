@@ -86,6 +86,25 @@ export function isEmailConfigured(): boolean {
   return Boolean(env.BREVO_API_KEY);
 }
 
+/** Domaines de premier niveau réservés aux tests et réseaux locaux (RFC 2606, 6761, 6762). */
+const RESERVED_TLDS = new Set(['test', 'invalid', 'local', 'example', 'localhost']);
+/** Domaines d'exemple réservés (RFC 2606), sous-domaines compris. */
+const RESERVED_DOMAINS = ['example.com', 'example.net', 'example.org'];
+
+/** Domaine de l'adresse, en minuscules, sans point final ('' si illisible). */
+function emailDomain(address: string): string {
+  const at = address.lastIndexOf('@');
+  return at < 0 ? '' : address.slice(at + 1).trim().toLowerCase().replace(/\.+$/, '');
+}
+
+/** Adresse de test : jamais transmise au fournisseur d'envoi (quota et réputation préservés). */
+export function isReservedEmailDomain(address: string): boolean {
+  const domain = emailDomain(address);
+  if (!domain) return false;
+  const tld = domain.slice(domain.lastIndexOf('.') + 1);
+  return RESERVED_TLDS.has(tld) || RESERVED_DOMAINS.some((d) => domain === d || domain.endsWith(`.${d}`));
+}
+
 export async function sendEmail(payload: EmailPayload): Promise<boolean> {
   if (!env.BREVO_API_KEY) {
     const isTestRuntime = process.env.NODE_ENV === 'test' || typeof process.env.JEST_WORKER_ID !== 'undefined';
@@ -98,6 +117,15 @@ export async function sendEmail(payload: EmailPayload): Promise<boolean> {
     }
     logger.debug(`[EMAIL DEV] À: ${maskEmail(payload.to)} | Sujet: ${payload.subject}`);
     return true;
+  }
+
+  if (isReservedEmailDomain(payload.to)) {
+    // Domaine seul dans le journal : jamais l'adresse complète.
+    logger.warn('[EMAIL] Adresse de domaine réservé (test) : e-mail non envoyé', {
+      domain: emailDomain(payload.to),
+      subject: payload.subject,
+    });
+    return false;
   }
 
   const startedAt = Date.now();
