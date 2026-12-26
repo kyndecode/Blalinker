@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -7,6 +7,7 @@ import type { TFunction } from 'i18next';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Input } from '../../components/common/Input';
 import { Button } from '../../components/common/Button';
+import { HoneypotField } from '../../components/common/HoneypotField';
 import PhoneCountrySelect from '../../components/common/PhoneCountrySelect';
 import api from '../../services/api';
 import { useContactInfo } from '../../hooks/useContactInfo';
@@ -98,6 +99,7 @@ export default function Contact() {
     : 'support_account';
 
   const formSchema = useMemo(() => buildFormSchema(t), [t]);
+  const trapRef = useRef<HTMLInputElement>(null);
   const {
     register,
     handleSubmit,
@@ -183,6 +185,7 @@ export default function Contact() {
         countryCode: values.countryCode.toUpperCase(),
         subject: values.subject,
         message: values.message.trim(),
+        website: trapRef.current?.value ?? '',
       });
 
       setSuccessPayload(response.data as ContactResponsePayload);
@@ -214,6 +217,7 @@ export default function Contact() {
           </FormMessage>
 
           <form onSubmit={handleSubmit(onSubmit)} className="mt-5 space-y-4" noValidate>
+            <HoneypotField ref={trapRef} />
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <Input
                 label={t('auth.first_name')}

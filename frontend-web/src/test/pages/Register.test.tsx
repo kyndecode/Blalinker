@@ -59,6 +59,7 @@ describe('Register page', () => {
         email: 'new-user@example.com',
         password: 'Secret123',
         role: 'client',
+        website: '',
       });
     });
   });

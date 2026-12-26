@@ -1,4 +1,4 @@
-﻿import { useEffect, useMemo, useState } from 'react';
+﻿import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -25,6 +25,7 @@ import { FormMessage } from '../../components/common/FormMessage';
 import { classifyApiError, getApiErrorMessage } from '../../utils/apiError';
 import { applyServerFieldErrors } from '../../utils/formErrors';
 import { User, Wrench } from 'lucide-react';
+import { HoneypotField } from '../../components/common/HoneypotField';
 
 const E164_PHONE_REGEX = /^\+[1-9]\d{7,14}$/;
 
@@ -76,6 +77,7 @@ const CARD = 'w-full max-w-sm bg-white dark:bg-gray-900 rounded-2xl border borde
 export default function Register() {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
+  const trapRef = useRef<HTMLInputElement>(null);
   const { setTokens, setUser } = useAuthStore();
   const [params] = useSearchParams();
   const [apiError, setApiError] = useState('');
@@ -162,6 +164,7 @@ export default function Register() {
         email: data.email,
         password: data.password,
         role: data.role,
+        website: trapRef.current?.value ?? '',
       });
 
       // Canal réellement utilisé pour le code (e-mail, SMS), affiché par la page suivante.
@@ -247,6 +250,7 @@ export default function Register() {
         <FormMessage tone="error" className="mb-4">{apiError}</FormMessage>
 
         <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4" noValidate>
+          <HoneypotField ref={trapRef} />
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Input
               label={t('auth.first_name')}
