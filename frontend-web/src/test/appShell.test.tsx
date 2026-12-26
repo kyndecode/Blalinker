@@ -17,7 +17,7 @@ vi.mock('../services/api', () => ({
   api: { get: getMock },
   refreshAccessToken: refreshMock,
   shouldLogoutAfterRefreshError: () => false,
-  useServerStatus: create(() => ({ slowRequests: 0, add: () => undefined, remove: () => undefined })),
+  useServerStatus: create(() => ({ slowRequests: 0, waking: false, wakingSince: null, failed: false, awake: true, add: () => undefined, remove: () => undefined, fail: () => undefined, markAwake: () => undefined })),
 }));
 vi.mock('../components/notifications/NotificationBell', () => ({ default: () => null }));
 

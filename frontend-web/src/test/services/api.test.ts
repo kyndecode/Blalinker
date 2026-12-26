@@ -6,7 +6,8 @@
  */
 import axios, { AxiosError, type AxiosAdapter, type InternalAxiosRequestConfig } from 'axios';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import api, { READ_TIMEOUT_MS, WRITE_TIMEOUT_MS, isIdempotentRequest, shouldLogoutAfterRefreshError } from '../../services/api';
+import api, { READ_TIMEOUT_MS, WAKE_TIMEOUT_MS, WRITE_TIMEOUT_MS, isIdempotentRequest, shouldLogoutAfterRefreshError, useServerStatus } from '../../services/api';
+import { queryClient } from '../../services/queryClient';
 import { useAuthStore } from '../../store/authStore';
 
 function server(status: number) {
@@ -44,11 +45,47 @@ describe('client API du site', () => {
     expect(calls[0].timeout).toBe(WRITE_TIMEOUT_MS);
   });
 
-  it('lecture en erreur 5xx : rejouée (serveur en réveil), délai court', async () => {
+  it('lecture en erreur 5xx : rejouée UNE fois (une seule couche de réessais)', async () => {
+    useServerStatus.getState().markAwake();
     const calls = server(503);
     await expect(api.get('/categories')).rejects.toBeTruthy();
-    expect(calls).toHaveLength(3);
+    expect(calls).toHaveLength(2);
     expect(calls[0].timeout).toBe(READ_TIMEOUT_MS);
+  });
+
+  it('lecture tant que le serveur n’a pas répondu : délai de réveil (30 à 40 s chez Render), puis délai court', async () => {
+    useServerStatus.setState({ awake: false });
+    const calls = server(200);
+    await api.get('/categories');
+    expect(calls[0].timeout).toBe(WAKE_TIMEOUT_MS);
+    expect(WAKE_TIMEOUT_MS).toBeGreaterThanOrEqual(45_000);
+    expect(useServerStatus.getState().awake).toBe(true);
+    await api.get('/categories');
+    expect(calls[1].timeout).toBe(READ_TIMEOUT_MS);
+  });
+
+  it('erreur 4xx : jamais rejouée, ni par axios ni par React Query', async () => {
+    useServerStatus.getState().markAwake();
+    const calls = server(404);
+    const error = await api.get('/providers/x').catch((e) => e);
+    expect(calls).toHaveLength(1);
+    const retry = queryClient.getDefaultOptions().queries?.retry as (n: number, e: unknown) => boolean;
+    expect(retry(0, error)).toBe(false);
+    // Panne réseau : déjà rejouée par axios, React Query n'ajoute pas ses propres essais.
+    expect(retry(0, new AxiosError('Network Error', 'ERR_NETWORK'))).toBe(false);
+  });
+
+  it('en-têtes : aucune pré-vérification CORS pour une lecture publique (PERF-03)', async () => {
+    const calls = server(200);
+    await api.get('/categories');
+    expect(calls[0].headers['X-Auth-Mode']).toBeUndefined();
+    expect(calls[0].headers['Content-Type'] ?? calls[0].headers['content-type']).toBeUndefined();
+    await api.post('/auth/login', { email: 'x@example.test', password: 'x' });
+    expect(calls[1].headers['X-Auth-Mode']).toBe('cookie');
+    expect(String(calls[1].headers['Content-Type'])).toMatch(/application\/json/);
+    await api.post('/bookings', { serviceId: 's1' });
+    expect(calls[2].headers['X-Auth-Mode']).toBeUndefined();
+    expect(String(calls[2].headers['Content-Type'])).toMatch(/application\/json/);
   });
 
   it('renouvellement impossible (serveur en réveil) : la session est conservée', async () => {

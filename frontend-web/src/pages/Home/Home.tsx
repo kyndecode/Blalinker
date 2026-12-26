@@ -87,13 +87,11 @@ export default function Home() {
     queryKey: ['site-stats'],
     queryFn: fetchSiteStats,
     staleTime: 5 * 60_000,
-    retry: 1,
   });
   const { data: testimonials = [] } = useQuery({
     queryKey: ['site-testimonials'],
     queryFn: fetchTestimonials,
     staleTime: 5 * 60_000,
-    retry: 1,
   });
 
   const formatStat = (stat: PublicStat) => {

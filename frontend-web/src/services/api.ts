@@ -14,17 +14,21 @@ type RetryableRequestConfig = InternalAxiosRequestConfig & {
 };
 
 /**
- * Délais : le serveur (offre gratuite Render) peut mettre 30 à 60 s à se réveiller.
- * - Lectures : 15 s, rejouées jusqu'à 2 fois (sans effet de bord).
+ * Délais : le serveur (offre gratuite Render) met 30 à 40 s à se réveiller.
+ * - Lectures, tant que le serveur n'a pas encore répondu pendant la visite : 60 s (un réveil
+ *   complet tient dans un seul essai ; avant, l'essai était abandonné à 15 s puis rejoué) ;
+ *   ensuite 15 s. Rejouées UNE fois sur panne réseau ou 5xx : c'est la seule couche de
+ *   réessais (React Query ne rejoue plus rien), et une erreur 4xx n'est jamais rejouée.
  * - Écritures (connexion, envoi de code, réservation…) : 75 s, JAMAIS rejouées
  *   automatiquement : une connexion rejouée créait plusieurs codes OTP d'affilée.
  */
 export const READ_TIMEOUT_MS = 15_000;
+export const WAKE_TIMEOUT_MS = 60_000;
 export const WRITE_TIMEOUT_MS = 75_000;
 /** Au-delà de ce délai, l'interface indique que le serveur démarre. */
 export const SLOW_REQUEST_NOTICE_MS = 6_000;
 
-const NETWORK_RETRY_LIMIT = 2;
+const NETWORK_RETRY_LIMIT = 1;
 const NETWORK_RETRY_BASE_DELAY_MS = 800;
 const ONLINE_WAIT_TIMEOUT_MS = 15_000;
 
@@ -43,11 +47,39 @@ export function shouldLogoutAfterRefreshError(error: unknown): boolean {
   return status === 401 || status === 403;
 }
 
-/** Requêtes lentes en cours (affiche « le serveur démarre… »). */
-export const useServerStatus = create<{ slowRequests: number; add: () => void; remove: () => void }>((set) => ({
+/**
+ * État du serveur pendant la visite (avis « le serveur se réveille », ServerWakeNotice) :
+ * - waking : une requête a dépassé 6 s ; l'avis reste affiché jusqu'à la PREMIÈRE réponse du
+ *   serveur (plus de clignotement à chaque essai abandonné puis rejoué) ;
+ * - failed : les essais ont échoué sans réponse (bouton « Réessayer ») ;
+ * - awake : le serveur a répondu au moins une fois (délai de lecture court ensuite).
+ */
+interface ServerStatus {
+  slowRequests: number;
+  waking: boolean;
+  wakingSince: number | null;
+  failed: boolean;
+  awake: boolean;
+  add: () => void;
+  remove: () => void;
+  fail: () => void;
+  markAwake: () => void;
+}
+export const useServerStatus = create<ServerStatus>((set) => ({
   slowRequests: 0,
-  add: () => set((s) => ({ slowRequests: s.slowRequests + 1 })),
+  waking: false,
+  wakingSince: null,
+  failed: false,
+  awake: false,
+  add: () => set((s) => ({
+    slowRequests: s.slowRequests + 1,
+    waking: true,
+    failed: false,
+    wakingSince: s.waking && s.wakingSince ? s.wakingSince : Date.now(),
+  })),
   remove: () => set((s) => ({ slowRequests: Math.max(0, s.slowRequests - 1) })),
+  fail: () => set((s) => (s.waking ? { failed: true } : {})),
+  markAwake: () => set({ awake: true, waking: false, wakingSince: null, failed: false, slowRequests: 0 }),
 }));
 
 function clearSlowTracking(config: RetryableRequestConfig | undefined) {
@@ -145,22 +177,27 @@ function isTransientNetworkError(error: AxiosError): boolean {
   return error.response.status >= 500;
 }
 
+/**
+ * En-têtes minimaux (PERF-03) : aucun en-tête personnalisé ni Content-Type sur une lecture
+ * publique, pour une requête « simple » sans pré-vérification CORS (un aller-retour de moins
+ * par appel). Content-Type est posé par axios quand la requête a un corps ; X-Auth-Mode
+ * (cookie HttpOnly du renouvellement) n'est utile qu'aux routes /auth.
+ */
 export const api = axios.create({
   baseURL: getActiveApiBaseUrl(),
   timeout: READ_TIMEOUT_MS,
   withCredentials: true, // envoie/reçoit le cookie HttpOnly du refresh token
-  headers: {
-    'Content-Type': 'application/json',
-    'X-Auth-Mode': 'cookie', // demande au serveur de gérer le refresh token via cookie
-  },
 });
 
 api.interceptors.request.use((config: RetryableRequestConfig) => {
   const token = useAuthStore.getState().accessToken;
   if (token) config.headers.Authorization = `Bearer ${token}`;
+  if (/(^|\/)auth\//.test(config.url ?? '')) config.headers['X-Auth-Mode'] = 'cookie';
   config.baseURL = getActiveApiBaseUrl();
   if (!isIdempotentRequest(config.method) && config.timeout === READ_TIMEOUT_MS) {
     config.timeout = WRITE_TIMEOUT_MS;
+  } else if (config.timeout === READ_TIMEOUT_MS && !useServerStatus.getState().awake) {
+    config.timeout = WAKE_TIMEOUT_MS;
   }
   clearSlowTracking(config);
   config._slowTimer = setTimeout(() => {
@@ -240,14 +277,23 @@ function endExpiredSession() {
   endLocalSession();
 }
 
+/** Le serveur a répondu (succès ou erreur HTTP hors passerelle) : il est réveillé. */
+function noteServerAnswer(status: number | undefined) {
+  if (status !== undefined && status !== 502 && status !== 503 && status !== 504) useServerStatus.getState().markAwake();
+}
+
 api.interceptors.response.use(
   (response) => {
     clearSlowTracking(response.config as RetryableRequestConfig);
+    noteServerAnswer(response.status);
     return response;
   },
   async (error: AxiosError) => {
     const originalRequest = (error.config ?? {}) as RetryableRequestConfig;
     clearSlowTracking(originalRequest);
+    // Requête annulée par l'interface (page quittée) : ni nouvel essai, ni avis d'échec.
+    if (axios.isCancel(error)) return Promise.reject(error);
+    noteServerAnswer(error.response?.status);
     const requestUrl = originalRequest.url ?? '';
     const isRefreshRequest = requestUrl.includes('/auth/refresh-token');
 
@@ -282,6 +328,7 @@ api.interceptors.response.use(
 
     // Une écriture n'est jamais rejouée automatiquement (risque de doublon : codes, réservations…).
     if (!isTransientNetworkError(error) || isRefreshRequest || !isIdempotentRequest(originalRequest.method)) {
+      if (isTransientNetworkError(error)) useServerStatus.getState().fail();
       return Promise.reject(error);
     }
 
@@ -308,6 +355,8 @@ api.interceptors.response.use(
       return api(originalRequest);
     }
 
+    // Essais épuisés sans réponse du serveur : l'avis de réveil propose « Réessayer ».
+    useServerStatus.getState().fail();
     return Promise.reject(error);
   }
 );

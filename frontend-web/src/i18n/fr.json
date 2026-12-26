@@ -4,7 +4,10 @@
     "tagline": "Trouvez le bon professionnel,",
     "tagline2": "en quelques secondes",
     "session_loading": "Chargement de votre session…",
-    "server_waking": "Le serveur démarre, la réponse peut prendre jusqu’à une minute. Merci de ne pas recliquer."
+    "server_waking": "Le serveur se réveille après une période d’inactivité : comptez 30 à 40 secondes. Inutile de recliquer.",
+    "wake_connecting": "Connexion au serveur en cours…",
+    "wake_failed": "Le serveur ne répond pas pour le moment. Vérifiez votre connexion, puis réessayez.",
+    "wake_retry": "Réessayer"
   },
   "nav": {
     "home": "Accueil",

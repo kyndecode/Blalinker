@@ -24,7 +24,6 @@ export function useSiteSettings() {
     queryKey: ['site-settings'],
     queryFn: () => api.get('/site/settings').then((r) => (r.data?.values && typeof r.data.values === 'object' ? r.data.values : {})),
     staleTime: 5 * 60_000,
-    retry: 1,
   });
 }
 
@@ -48,7 +47,6 @@ export function useActiveCountries() {
     queryKey: ['site-countries'],
     queryFn: () => api.get('/site/countries').then((r) => (Array.isArray(r.data?.items) ? r.data.items : [])),
     staleTime: 10 * 60_000,
-    retry: 1,
   });
 }
 

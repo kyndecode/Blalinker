@@ -4,7 +4,10 @@
     "tagline": "Find the right professional,",
     "tagline2": "in seconds",
     "session_loading": "Loading your session…",
-    "server_waking": "The server is starting up and may take up to a minute to respond. Please don't click again."
+    "server_waking": "The server is waking up after a period of inactivity: allow 30 to 40 seconds. No need to click again.",
+    "wake_connecting": "Connecting to the server…",
+    "wake_failed": "The server is not responding right now. Check your connection, then try again.",
+    "wake_retry": "Try again"
   },
   "nav": {
     "home": "Home",
