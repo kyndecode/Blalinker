@@ -8,6 +8,7 @@ const { apiMock } = vi.hoisted(() => ({ apiMock: { get: vi.fn(), put: vi.fn(), p
 vi.mock('../../services/api', () => ({ default: apiMock }));
 
 import BookingDetail from '../../pages/Booking/BookingDetail';
+import { tr } from '../tr';
 import { useAuthStore } from '../../store/authStore';
 
 const CLIENT = 'c0000000-0000-0000-0000-000000000001';
@@ -107,7 +108,7 @@ describe('détail de réservation — actions selon le rôle et l’état', () =
 
   it('avis déjà laissé : statut de modération affiché, plus de bouton', async () => {
     setup('client', booking({ status: 'validated', review: { id: 'r1', rating: 5, status: 'pending' } }));
-    expect(await screen.findByText(/en attente de vérification/)).toBeInTheDocument();
+    expect(await screen.findByText(new RegExp(tr('reviews.status_pending')))).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Noter la prestation' })).not.toBeInTheDocument();
   });
 

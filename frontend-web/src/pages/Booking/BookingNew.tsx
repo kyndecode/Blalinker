@@ -7,6 +7,7 @@ import { useForm } from 'react-hook-form';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Calendar, Clock, MapPin, FileText, ArrowLeft, Loader2, Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { formatLocale } from '../../utils/locale';
 import api from '../../services/api';
 import { Input } from '../../components/common/Input';
 
@@ -42,7 +43,8 @@ function toLocalDateTimeInput(date: Date): string {
 }
 
 export default function BookingNew() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const locale = formatLocale(i18n.language);
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const providerId = params.get('provider');
@@ -109,7 +111,7 @@ export default function BookingNew() {
       const bookingId = data?.data?.id ?? data?.id;
       // Confirmation affichée sur la page suivante, uniquement après la réponse du serveur.
       navigate(bookingId ? `/bookings/${bookingId}` : '/dashboard', {
-        state: { notice: 'Votre demande de réservation a été envoyée. Le prestataire va l’accepter ou la refuser : vous serez prévenu.' },
+        state: { notice: t('booking_new.sent_notice') },
       });
     },
     onError: (error) => {
@@ -150,26 +152,23 @@ export default function BookingNew() {
         onClick={() => navigate(providerId ? `/provider/${providerId}` : '/search')}
         className="flex items-center gap-1.5 text-sm text-gray-500 dark:text-gray-400 hover:text-green-700 dark:hover:text-green-400 transition-colors mb-6"
       >
-        <ArrowLeft className="w-4 h-4" />
-        Retour
+        <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+        {t('common.back')}
       </button>
 
       <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 p-6">
         <h1 className="text-xl font-bold text-gray-900 dark:text-white mb-1">
-          Nouvelle réservation
+          {t('booking.new')}
         </h1>
         {(firstName || lastName) && (
           <p className="text-sm text-gray-500 dark:text-gray-400 mb-6">
-            avec{' '}
-            <span className="font-medium text-gray-700 dark:text-gray-300">
-              {firstName} {lastName}
-            </span>
+            {t('booking_new.with', { name: `${firstName} ${lastName}`.trim() })}
           </p>
         )}
 
         {providerServices.length === 0 && (
           <div className="mb-4 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-xl p-3 text-sm text-yellow-800 dark:text-yellow-300">
-            Aucun service actif disponible pour ce prestataire.
+            {t('booking_new.no_services')}
           </div>
         )}
 
@@ -177,7 +176,7 @@ export default function BookingNew() {
           {/* Service */}
           <div className="flex flex-col gap-1.5">
             <label htmlFor="booking-service" className="text-sm font-medium text-gray-700 dark:text-gray-300">
-              Service
+              {t('common.service')}
               <span className="text-red-500 ml-0.5" aria-hidden="true">*</span>
             </label>
             <select
@@ -185,12 +184,12 @@ export default function BookingNew() {
               aria-invalid={Boolean(errors.serviceId)}
               aria-describedby={errors.serviceId ? 'booking-service-error' : undefined}
               className={`input ${errors.serviceId ? 'input-error' : ''}`}
-              {...register('serviceId', { required: 'Le service est obligatoire' })}
+              {...register('serviceId', { required: t('booking_new.service_required') })}
             >
-              <option value="">Choisir un service</option>
+              <option value="">{t('booking_new.choose_service')}</option>
               {providerServices.map((service) => (
                 <option key={service.id} value={service.id}>
-                  {service.title} - {service.price ? `${Number(service.price).toLocaleString('fr-FR')} XOF` : 'Prix à définir'}
+                  {service.title} - {service.price ? `${Number(service.price).toLocaleString(locale)} XOF` : t('booking.price_tbd')}
                 </option>
               ))}
             </select>
@@ -202,7 +201,7 @@ export default function BookingNew() {
             {activeService && (
               <p className="text-xs text-gray-500 dark:text-gray-400">
                 {activeService.category?.name ? `${activeService.category.name} • ` : ''}
-                {activeServicePrice ? `${activeServicePrice.toLocaleString('fr-FR')} XOF` : 'Prix à définir'}
+                {activeServicePrice ? `${activeServicePrice.toLocaleString(locale)} XOF` : t('booking.price_tbd')}
               </p>
             )}
           </div>
@@ -211,7 +210,7 @@ export default function BookingNew() {
           <div className="flex flex-col gap-1.5">
             <label htmlFor="booking-date" className="flex items-center gap-1.5 text-sm font-medium text-gray-700 dark:text-gray-300">
               <Calendar className="w-4 h-4 text-green-700 dark:text-green-400" aria-hidden="true" />
-              Date et heure
+              {t('booking.scheduled_at')}
               <span className="text-red-500 ml-0.5" aria-hidden="true">*</span>
             </label>
             <input
@@ -222,12 +221,12 @@ export default function BookingNew() {
               aria-describedby={errors.scheduledAt ? 'booking-date-error booking-date-help' : 'booking-date-help'}
               className={`input ${errors.scheduledAt ? 'input-error' : ''}`}
               {...register('scheduledAt', {
-                required: 'Choisissez une date et une heure.',
-                validate: (v) => !v || new Date(v).getTime() > Date.now() || 'La date doit être dans le futur.',
+                required: t('booking_new.date_required'),
+                validate: (v) => !v || new Date(v).getTime() > Date.now() || t('booking_new.date_future'),
               })}
             />
             <p id="booking-date-help" className="text-xs text-gray-500 dark:text-gray-400">
-              Proposez un créneau : le prestataire l’accepte ou le refuse, vous êtes prévenu dans tous les cas.
+              {t('booking_new.date_help')}
             </p>
             {errors.scheduledAt && (
               <p id="booking-date-error" className="text-xs text-red-600 dark:text-red-400" role="alert">
@@ -239,40 +238,41 @@ export default function BookingNew() {
           {/* Address */}
           <div className="relative">
             <Input
-              label="Adresse d'intervention"
-              placeholder="Quartier, rue, point de repère…"
-              helperText="Visible uniquement par le prestataire que vous réservez."
+              id="booking-address"
+              label={t('booking.address')}
+              placeholder={t('booking_new.address_placeholder')}
+              helperText={t('booking_new.address_help')}
               error={errors.address?.message}
               {...register('address', {
-                required: "Indiquez le lieu de l'intervention.",
-                minLength: { value: 5, message: 'Adresse trop courte (5 caractères minimum).' },
+                required: t('booking_new.address_required'),
+                minLength: { value: 5, message: t('booking_new.address_too_short') },
               })}
             />
-            <MapPin className="absolute right-3 top-[34px] w-4 h-4 text-gray-400 pointer-events-none" />
+            <MapPin aria-hidden="true" className="absolute right-3 top-[34px] w-4 h-4 text-gray-400 pointer-events-none" />
           </div>
 
           {/* Description */}
           <div className="flex flex-col gap-1.5">
             <label htmlFor="booking-description" className="flex items-center gap-1.5 text-sm font-medium text-gray-700 dark:text-gray-300">
               <FileText className="w-4 h-4 text-green-700 dark:text-green-400" aria-hidden="true" />
-              Description
+              {t('booking_new.description_label')}
               <span className="text-red-500 ml-0.5" aria-hidden="true">*</span>
             </label>
             <textarea
               id="booking-description"
               rows={4}
               maxLength={1000}
-              placeholder="Ex. : fuite sous l’évier de la cuisine depuis hier, accès par la cour."
+              placeholder={t('booking_new.description_placeholder')}
               aria-invalid={Boolean(errors.description)}
               aria-describedby={errors.description ? 'booking-description-error booking-description-help' : 'booking-description-help'}
               className={`input resize-none ${errors.description ? 'input-error' : ''}`}
               {...register('description', {
-                required: 'Décrivez votre besoin.',
-                minLength: { value: 10, message: 'Ajoutez quelques détails (10 caractères minimum).' },
+                required: t('booking_new.description_required'),
+                minLength: { value: 10, message: t('booking_new.description_too_short') },
               })}
             />
             <p id="booking-description-help" className="flex justify-between text-xs text-gray-500 dark:text-gray-400">
-              <span>Précisez le problème, l’accès et le matériel éventuel : le prestataire répond plus vite.</span>
+              <span>{t('booking_new.description_help')}</span>
               <span aria-live="polite">{descriptionLength}/1000</span>
             </p>
             {errors.description && (
@@ -286,9 +286,9 @@ export default function BookingNew() {
           <FormMessage tone="error">
             {generalError ? (
               <>
-                <p>{getApiErrorMessage(generalError, 'La demande n’a pas pu être envoyée. Réessayez.')}</p>
+                <p>{getApiErrorMessage(generalError, t('booking_new.send_error'))}</p>
                 {getApiErrorCode(generalError) === 'BOOKING_DUPLICATE' && duplicateId(generalError) && (
-                  <Link to={`/bookings/${duplicateId(generalError)}`} className="mt-1 inline-block font-medium underline">Voir ma demande en cours</Link>
+                  <Link to={`/bookings/${duplicateId(generalError)}`} className="mt-1 inline-block font-medium underline">{t('booking_new.see_pending')}</Link>
                 )}
               </>
             ) : null}
@@ -302,13 +302,13 @@ export default function BookingNew() {
           >
             {mutation.isPending ? (
               <>
-                <Loader2 className="w-4 h-4 animate-spin" />
-                Envoi en cours…
+                <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                {t('common.sending')}
               </>
             ) : (
               <>
-                <Clock className="w-4 h-4" />
-                Confirmer la réservation
+                <Clock className="w-4 h-4" aria-hidden="true" />
+                {t('booking.confirm')}
               </>
             )}
           </button>

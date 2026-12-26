@@ -165,7 +165,9 @@
       "validated": "Validated",
       "cancelled": "Cancelled",
       "disputed": "Disputed"
-    }
+    },
+    "date_tbd": "Date to be confirmed",
+    "price_tbd": "Price to be agreed"
   },
   "payment": {
     "title": "Payment",
@@ -176,7 +178,14 @@
     "free_money": "Free Money",
     "confirm": "Confirm payment",
     "success": "Payment successful!",
-    "error": "Payment failed"
+    "error": "Payment failed",
+    "status": {
+      "pending": "Pending",
+      "processing": "Processing",
+      "completed": "Paid",
+      "failed": "Failed",
+      "refunded": "Refunded"
+    }
   },
   "errors": {
     "network": "Cannot connect. Check your network and try again.",
@@ -391,7 +400,12 @@
     "sending": "Sending…",
     "save": "Save",
     "saving": "Saving…",
-    "out_of_5": "{{rating}} out of 5"
+    "out_of_5": "{{rating}} out of 5",
+    "not_provided": "Not provided",
+    "service": "Service",
+    "optional": "(optional)",
+    "edit": "Edit",
+    "delete": "Delete"
   },
   "contact": {
     "title": "Contact and support",
@@ -848,7 +862,26 @@
   "booking_new": {
     "no_provider_title": "Choose a provider first",
     "no_provider_text": "Bookings are made from a provider’s profile: find the right one, then click “Book”.",
-    "find_provider": "Find a provider"
+    "find_provider": "Find a provider",
+    "sent_notice": "Your booking request has been sent. The provider will accept or decline it, and you will be notified.",
+    "with": "with {{name}}",
+    "no_services": "This provider has no active services available.",
+    "service_required": "Please choose a service.",
+    "choose_service": "Choose a service",
+    "date_required": "Choose a date and time.",
+    "date_future": "The date must be in the future.",
+    "date_help": "Suggest a time slot: the provider accepts or declines it, and you are notified either way.",
+    "address_placeholder": "Neighbourhood, street, landmark…",
+    "address_help": "Only visible to the provider you book.",
+    "address_required": "Enter where the job will take place.",
+    "address_too_short": "Address too short (at least 5 characters).",
+    "description_label": "Description",
+    "description_placeholder": "E.g. leak under the kitchen sink since yesterday, access through the yard.",
+    "description_required": "Describe what you need.",
+    "description_too_short": "Add a few details (at least 10 characters).",
+    "description_help": "Describe the problem, how to get in and any equipment needed: the provider will reply faster.",
+    "send_error": "Your request could not be sent. Please try again.",
+    "see_pending": "View my pending request"
   },
   "booking_dialogs": {
     "dispute_reasons": {
@@ -857,6 +890,90 @@
       "harassment": "Harassment",
       "inappropriate": "Inappropriate behaviour",
       "other": "Other problem (work not as agreed, unfinished…)"
-    }
+    },
+    "cancel_title": "Cancel the booking",
+    "cancel_description": "The other party will be notified. This cannot be undone.",
+    "cancel_reason": "Reason (optional)",
+    "dispute_required": "Describe what happened (at least 10 characters).",
+    "dispute_remaining_one": "{{count}} more character needed (minimum 10).",
+    "dispute_remaining_other": "{{count}} more characters needed (minimum 10).",
+    "dispute_description": "The job will be marked as disputed: the {{brand}} team reviews the situation before anything is approved. Any funds stay on hold.",
+    "dispute_reason": "Type of problem",
+    "dispute_what": "What happened?",
+    "dispute_help": "Describe the facts (at least 10 characters).",
+    "dispute_submit": "Send the report",
+    "rating_required": "Choose a rating from 1 to 5 stars.",
+    "review_description": "Your review will be published once our team has checked it.",
+    "your_rating": "Your rating",
+    "rating_out_of_5": "Rating out of 5",
+    "comment": "Comment (optional)",
+    "review_submit": "Submit my review"
+  },
+  "dashboard": {
+    "find_provider": "Find a provider",
+    "my_jobs": "My jobs",
+    "explore_services": "Browse services",
+    "greeting_morning": "Good morning",
+    "greeting_afternoon": "Good afternoon",
+    "greeting_evening": "Good evening",
+    "subtitle_provider": "Manage your jobs and grow your business",
+    "subtitle_client": "Welcome to your {{brand}} account",
+    "quick_actions": "Quick actions",
+    "recent_jobs": "Recent jobs",
+    "recent_bookings": "Recent bookings",
+    "see_all": "See all →",
+    "no_jobs": "No jobs yet",
+    "no_bookings": "No bookings yet"
+  },
+  "booking_list": {
+    "filter_status": "Filter by status",
+    "all_statuses": "All statuses",
+    "load_error": "Your bookings could not be loaded.",
+    "empty": "No bookings found."
+  },
+  "booking_detail": {
+    "step_request": "Request",
+    "accept_title": "Accept the request",
+    "accept_message": "The client will be told that you accept this job.",
+    "accept": "Accept",
+    "reject_title": "Decline the request",
+    "reject_message": "The client will be told that you are not available.",
+    "reject": "Decline",
+    "start_title": "Start the job",
+    "start_message": "Confirm that you are starting the work.",
+    "start": "Start",
+    "complete_title": "Job completed",
+    "complete_message": "The client will be asked to confirm that the work was done.",
+    "complete": "Confirm",
+    "validate_title": "Confirm completion",
+    "validate_message": "You confirm that the service was carried out. This cannot be undone.",
+    "validate": "I confirm",
+    "dispute_sent": "Problem reported: our team will get back to you.",
+    "updated": "Booking updated.",
+    "review_thanks": "Thank you for your review.",
+    "not_found": "Booking not found.",
+    "mark_completed": "Mark as completed",
+    "counterpart": "{{role}}:",
+    "view_profile": "view profile",
+    "progress": "Job progress",
+    "step_done": " (done)",
+    "dispute_pending": "The {{brand}} team is reviewing this dispute. Both parties will be informed of the decision.",
+    "reason": "Reason:",
+    "date": "Date",
+    "location": "Job location",
+    "description": "Description",
+    "redirecting": "Redirecting…",
+    "pay_online": "Pay online",
+    "payment_simulated": "Test environment: simulated payment, no money is collected.",
+    "payment_error": "The payment could not be started.",
+    "payment_unavailable": "Online payment is not available yet. Your booking goes ahead as normal; no payment is requested on the platform.",
+    "your_review": "Your review:",
+    "rate_service": "Rate the service",
+    "report_problem": "Report a problem",
+    "report_provider": "Report this provider",
+    "report_client": "Report this client",
+    "paid_cancel_before": "This booking is paid: to cancel it,",
+    "paid_cancel_link": "contact support",
+    "paid_cancel_after": "(refund)."
   }
 }

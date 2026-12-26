@@ -41,10 +41,14 @@ describe('nouvelle réservation', () => {
     const date = screen.getByLabelText(/Date et heure/);
     await user.clear(date);
     await user.type(date, '2030-06-15T10:30');
-    await user.type(screen.getByLabelText(/Adresse d'intervention/), 'Cocody, rue des Jardins');
-    await user.type(screen.getByLabelText(/Description/), 'Fuite sous l’évier de la cuisine.');
+    // Collage plutôt que frappe touche par touche : même résultat, sans dépasser le délai
+    // quand toute la suite tourne en parallèle.
+    await user.click(screen.getByLabelText(/Adresse d'intervention/));
+    await user.paste('Cocody, rue des Jardins');
+    await user.click(screen.getByLabelText(/Description/));
+    await user.paste('Fuite sous l’évier de la cuisine.');
     await user.click(screen.getByRole('button', { name: /Confirmer la réservation/ }));
-    await waitFor(() => expect(apiMock.post).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(apiMock.post).toHaveBeenCalledTimes(1), { timeout: 5000 });
     const [, body] = apiMock.post.mock.calls[0];
     expect(body.scheduledAt).toBe(new Date('2030-06-15T10:30').toISOString());
     expect(body.scheduledAt).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
@@ -56,10 +60,14 @@ describe('nouvelle réservation', () => {
     renderPage();
     await screen.findByRole('option', { name: /Plomberie/ });
     await user.type(screen.getByLabelText(/Date et heure/), '2030-06-15T10:30');
-    await user.type(screen.getByLabelText(/Adresse d'intervention/), 'Cocody, rue des Jardins');
-    await user.type(screen.getByLabelText(/Description/), 'Fuite sous l’évier de la cuisine.');
+    // Collage plutôt que frappe touche par touche : même résultat, sans dépasser le délai
+    // quand toute la suite tourne en parallèle.
+    await user.click(screen.getByLabelText(/Adresse d'intervention/));
+    await user.paste('Cocody, rue des Jardins');
+    await user.click(screen.getByLabelText(/Description/));
+    await user.paste('Fuite sous l’évier de la cuisine.');
     await user.click(screen.getByRole('button', { name: /Confirmer la réservation/ }));
-    expect(await screen.findByText('La date doit être dans le futur.')).toBeInTheDocument();
+    expect(await screen.findByText('La date doit être dans le futur.', {}, { timeout: 5000 })).toBeInTheDocument();
     expect(screen.getByLabelText(/Date et heure/)).toHaveAttribute('aria-invalid', 'true');
     expect(screen.queryByText(/a été envoyée/)).not.toBeInTheDocument();
   });

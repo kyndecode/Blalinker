@@ -1,7 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Modal } from '../common/Modal';
-import { BRAND_NAME } from '../../config/site';
 
 const fieldClass =
   'w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-green-500';
@@ -19,10 +18,11 @@ function DialogError({ error }: { error?: string | null }) {
 }
 
 function DialogButtons({ onClose, busy, disabled, submitLabel, danger }: { onClose: () => void; busy?: boolean; disabled?: boolean; submitLabel: string; danger?: boolean }) {
+  const { t } = useTranslation();
   return (
     <div className="flex gap-3 pt-2">
       <button type="button" onClick={onClose} className="flex-1 rounded-xl border border-gray-300 dark:border-gray-600 py-2.5 text-sm font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700">
-        Retour
+        {t('common.back')}
       </button>
       <button
         type="submit"
@@ -30,7 +30,7 @@ function DialogButtons({ onClose, busy, disabled, submitLabel, danger }: { onClo
         aria-busy={busy}
         className={`flex-1 rounded-xl py-2.5 text-sm font-semibold text-white disabled:opacity-60 ${danger ? 'bg-red-600 hover:bg-red-700' : 'bg-green-700 hover:bg-green-800'}`}
       >
-        {busy ? 'Envoi…' : submitLabel}
+        {busy ? t('common.sending') : submitLabel}
       </button>
     </div>
   );
@@ -52,17 +52,18 @@ export function ConfirmDialog({
 
 /** Annulation avec motif facultatif (transmis à l'autre partie). */
 export function CancelDialog({ open, onClose, busy, error, onSubmit }: BaseDialogProps & { onSubmit: (reason: string) => void }) {
+  const { t } = useTranslation();
   const [reason, setReason] = useState('');
   return (
-    <Modal open={open} onClose={onClose} title="Annuler la réservation" description="L'autre partie sera prévenue. Cette action est définitive.">
+    <Modal open={open} onClose={onClose} title={t('booking_dialogs.cancel_title')} description={t('booking_dialogs.cancel_description')}>
       <form onSubmit={(e) => { e.preventDefault(); onSubmit(reason.trim()); }} className="space-y-3">
         <div>
-          <label htmlFor="cancel-reason" className={labelClass}>Motif (facultatif)</label>
+          <label htmlFor="cancel-reason" className={labelClass}>{t('booking_dialogs.cancel_reason')}</label>
           <textarea id="cancel-reason" rows={3} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} className={fieldClass} />
           <p className="mt-1 text-xs text-gray-500">{reason.length}/500</p>
         </div>
         <DialogError error={error} />
-        <DialogButtons onClose={onClose} busy={busy} submitLabel="Annuler la réservation" danger />
+        <DialogButtons onClose={onClose} busy={busy} submitLabel={t('booking_dialogs.cancel_title')} danger />
       </form>
     </Modal>
   );
@@ -84,7 +85,7 @@ export function DisputeDialog({ open, onClose, busy, error, onSubmit }: BaseDial
   const length = description.trim().length;
   // Bouton toujours actif : un envoi incomplet explique quoi faire et place le focus sur le champ.
   const descriptionError = (tried || length > 0) && length < 10
-    ? (length === 0 ? 'Décrivez ce qui s’est passé (10 caractères minimum).' : `Encore ${10 - length} caractère(s) : 10 caractères minimum.`)
+    ? (length === 0 ? t('booking_dialogs.dispute_required') : t('booking_dialogs.dispute_remaining', { count: 10 - length }))
     : null;
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -95,18 +96,18 @@ export function DisputeDialog({ open, onClose, busy, error, onSubmit }: BaseDial
     <Modal
       open={open}
       onClose={onClose}
-      title="Signaler un problème"
-      description={`La mission sera mise en litige : l'équipe ${BRAND_NAME} examine la situation avant toute validation. Les fonds éventuels restent bloqués.`}
+      title={t('booking_detail.report_problem')}
+      description={t('booking_dialogs.dispute_description')}
     >
       <form onSubmit={submit} className="space-y-3" noValidate>
         <div>
-          <label htmlFor="dispute-reason" className={labelClass}>Nature du problème</label>
+          <label htmlFor="dispute-reason" className={labelClass}>{t('booking_dialogs.dispute_reason')}</label>
           <select id="dispute-reason" value={reason} onChange={(e) => setReason(e.target.value)} className={fieldClass}>
             {DISPUTE_REASONS.map((code) => <option key={code} value={code}>{t(`booking_dialogs.dispute_reasons.${code}`)}</option>)}
           </select>
         </div>
         <div>
-          <label htmlFor="dispute-description" className={labelClass}>Que s’est-il passé ?</label>
+          <label htmlFor="dispute-description" className={labelClass}>{t('booking_dialogs.dispute_what')}</label>
           <textarea
             id="dispute-description"
             rows={4}
@@ -120,11 +121,11 @@ export function DisputeDialog({ open, onClose, busy, error, onSubmit }: BaseDial
             className={fieldClass}
           />
           <p id="dispute-help" role={descriptionError ? 'alert' : undefined} className={`mt-1 text-xs ${descriptionError ? 'text-red-600 dark:text-red-400' : 'text-gray-500 dark:text-gray-400'}`}>
-            {descriptionError ?? 'Décrivez les faits (10 caractères minimum).'}
+            {descriptionError ?? t('booking_dialogs.dispute_help')}
           </p>
         </div>
         <DialogError error={error} />
-        <DialogButtons onClose={onClose} busy={busy} submitLabel="Envoyer le signalement" danger />
+        <DialogButtons onClose={onClose} busy={busy} submitLabel={t('booking_dialogs.dispute_submit')} danger />
       </form>
     </Modal>
   );
@@ -132,13 +133,14 @@ export function DisputeDialog({ open, onClose, busy, error, onSubmit }: BaseDial
 
 /** Note de 1 à 5 et commentaire facultatif ; publié après modération. */
 export function ReviewDialog({ open, onClose, busy, error, onSubmit }: BaseDialogProps & { onSubmit: (v: { rating: number; comment: string }) => void }) {
+  const { t } = useTranslation();
   const [rating, setRating] = useState(0);
   const [comment, setComment] = useState('');
   const [tried, setTried] = useState(false);
   const firstStarRef = useRef<HTMLButtonElement>(null);
-  const ratingError = tried && rating === 0 ? 'Choisissez une note de 1 à 5 étoiles.' : null;
+  const ratingError = tried && rating === 0 ? t('booking_dialogs.rating_required') : null;
   return (
-    <Modal open={open} onClose={onClose} title="Noter la prestation" description="Votre avis sera publié après vérification par notre équipe.">
+    <Modal open={open} onClose={onClose} title={t('booking_detail.rate_service')} description={t('booking_dialogs.review_description')}>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -148,8 +150,8 @@ export function ReviewDialog({ open, onClose, busy, error, onSubmit }: BaseDialo
         className="space-y-3"
       >
         <fieldset>
-          <legend className={labelClass}>Votre note</legend>
-          <div className="flex gap-1" role="radiogroup" aria-label="Note sur 5" aria-invalid={Boolean(ratingError)} aria-describedby={ratingError ? 'review-rating-error' : undefined}>
+          <legend className={labelClass}>{t('booking_dialogs.your_rating')}</legend>
+          <div className="flex gap-1" role="radiogroup" aria-label={t('booking_dialogs.rating_out_of_5')} aria-invalid={Boolean(ratingError)} aria-describedby={ratingError ? 'review-rating-error' : undefined}>
             {[1, 2, 3, 4, 5].map((n) => (
               <button
                 key={n}
@@ -157,7 +159,7 @@ export function ReviewDialog({ open, onClose, busy, error, onSubmit }: BaseDialo
                 type="button"
                 role="radio"
                 aria-checked={rating === n}
-                aria-label={`${n} sur 5`}
+                aria-label={t('common.out_of_5', { rating: n })}
                 onClick={() => setRating(n)}
                 className={`text-3xl leading-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-500 rounded ${n <= rating ? 'text-yellow-400' : 'text-gray-300 dark:text-gray-600'}`}
               >
@@ -168,12 +170,12 @@ export function ReviewDialog({ open, onClose, busy, error, onSubmit }: BaseDialo
           {ratingError && <p id="review-rating-error" role="alert" className="mt-1 text-xs text-red-600 dark:text-red-400">{ratingError}</p>}
         </fieldset>
         <div>
-          <label htmlFor="review-comment" className={labelClass}>Commentaire (facultatif)</label>
+          <label htmlFor="review-comment" className={labelClass}>{t('booking_dialogs.comment')}</label>
           <textarea id="review-comment" rows={4} maxLength={1000} value={comment} onChange={(e) => setComment(e.target.value)} className={fieldClass} />
           <p className="mt-1 text-xs text-gray-500">{comment.length}/1000</p>
         </div>
         <DialogError error={error} />
-        <DialogButtons onClose={onClose} busy={busy} submitLabel="Envoyer mon avis" />
+        <DialogButtons onClose={onClose} busy={busy} submitLabel={t('booking_dialogs.review_submit')} />
       </form>
     </Modal>
   );

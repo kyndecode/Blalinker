@@ -165,7 +165,9 @@
       "validated": "Validée",
       "cancelled": "Annulée",
       "disputed": "En litige"
-    }
+    },
+    "date_tbd": "Date à définir",
+    "price_tbd": "Prix à définir"
   },
   "payment": {
     "title": "Paiement",
@@ -176,7 +178,14 @@
     "free_money": "Free Money",
     "confirm": "Confirmer le paiement",
     "success": "Paiement réussi !",
-    "error": "Échec du paiement"
+    "error": "Échec du paiement",
+    "status": {
+      "pending": "En attente",
+      "processing": "En cours de traitement",
+      "completed": "Payé",
+      "failed": "Échec",
+      "refunded": "Remboursé"
+    }
   },
   "errors": {
     "network": "Connexion impossible. Vérifiez votre réseau puis réessayez.",
@@ -391,7 +400,12 @@
     "sending": "Envoi…",
     "save": "Enregistrer",
     "saving": "Enregistrement…",
-    "out_of_5": "{{rating}} sur 5"
+    "out_of_5": "{{rating}} sur 5",
+    "not_provided": "Non renseigné",
+    "service": "Service",
+    "optional": "(facultatif)",
+    "edit": "Modifier",
+    "delete": "Supprimer"
   },
   "contact": {
     "title": "Contact et assistance",
@@ -848,7 +862,26 @@
   "booking_new": {
     "no_provider_title": "Choisissez d’abord un prestataire",
     "no_provider_text": "Une réservation se fait depuis la fiche d’un prestataire : trouvez celui qui vous convient, puis cliquez sur « Réserver ».",
-    "find_provider": "Trouver un prestataire"
+    "find_provider": "Trouver un prestataire",
+    "sent_notice": "Votre demande de réservation a été envoyée. Le prestataire va l’accepter ou la refuser : vous serez prévenu.",
+    "with": "avec {{name}}",
+    "no_services": "Aucun service actif disponible pour ce prestataire.",
+    "service_required": "Choisissez un service.",
+    "choose_service": "Choisir un service",
+    "date_required": "Choisissez une date et une heure.",
+    "date_future": "La date doit être dans le futur.",
+    "date_help": "Proposez un créneau : le prestataire l’accepte ou le refuse, vous êtes prévenu dans tous les cas.",
+    "address_placeholder": "Quartier, rue, point de repère…",
+    "address_help": "Visible uniquement par le prestataire que vous réservez.",
+    "address_required": "Indiquez le lieu de l’intervention.",
+    "address_too_short": "Adresse trop courte (5 caractères minimum).",
+    "description_label": "Description",
+    "description_placeholder": "Ex. : fuite sous l’évier de la cuisine depuis hier, accès par la cour.",
+    "description_required": "Décrivez votre besoin.",
+    "description_too_short": "Ajoutez quelques détails (10 caractères minimum).",
+    "description_help": "Précisez le problème, l’accès et le matériel éventuel : le prestataire répond plus vite.",
+    "send_error": "La demande n’a pas pu être envoyée. Réessayez.",
+    "see_pending": "Voir ma demande en cours"
   },
   "booking_dialogs": {
     "dispute_reasons": {
@@ -857,6 +890,90 @@
       "harassment": "Harcèlement",
       "inappropriate": "Comportement inapproprié",
       "other": "Autre problème (travail non conforme, inachevé…)"
-    }
+    },
+    "cancel_title": "Annuler la réservation",
+    "cancel_description": "L’autre partie sera prévenue. Cette action est définitive.",
+    "cancel_reason": "Motif (facultatif)",
+    "dispute_required": "Décrivez ce qui s’est passé (10 caractères minimum).",
+    "dispute_remaining_one": "Encore {{count}} caractère : 10 caractères minimum.",
+    "dispute_remaining_other": "Encore {{count}} caractères : 10 caractères minimum.",
+    "dispute_description": "La mission sera mise en litige : l’équipe {{brand}} examine la situation avant toute validation. Les fonds éventuels restent bloqués.",
+    "dispute_reason": "Nature du problème",
+    "dispute_what": "Que s’est-il passé ?",
+    "dispute_help": "Décrivez les faits (10 caractères minimum).",
+    "dispute_submit": "Envoyer le signalement",
+    "rating_required": "Choisissez une note de 1 à 5 étoiles.",
+    "review_description": "Votre avis sera publié après vérification par notre équipe.",
+    "your_rating": "Votre note",
+    "rating_out_of_5": "Note sur 5",
+    "comment": "Commentaire (facultatif)",
+    "review_submit": "Envoyer mon avis"
+  },
+  "dashboard": {
+    "find_provider": "Trouver un prestataire",
+    "my_jobs": "Mes missions",
+    "explore_services": "Explorer les services",
+    "greeting_morning": "Bonjour",
+    "greeting_afternoon": "Bon après-midi",
+    "greeting_evening": "Bonsoir",
+    "subtitle_provider": "Gérez vos missions et développez votre activité",
+    "subtitle_client": "Bienvenue sur votre espace {{brand}}",
+    "quick_actions": "Actions rapides",
+    "recent_jobs": "Dernières missions",
+    "recent_bookings": "Dernières réservations",
+    "see_all": "Voir tout →",
+    "no_jobs": "Aucune mission pour le moment",
+    "no_bookings": "Aucune réservation pour le moment"
+  },
+  "booking_list": {
+    "filter_status": "Filtrer par statut",
+    "all_statuses": "Tous les statuts",
+    "load_error": "Les réservations n’ont pas pu être chargées.",
+    "empty": "Aucune réservation trouvée."
+  },
+  "booking_detail": {
+    "step_request": "Demande",
+    "accept_title": "Accepter la demande",
+    "accept_message": "Le client sera prévenu que vous acceptez cette mission.",
+    "accept": "Accepter",
+    "reject_title": "Refuser la demande",
+    "reject_message": "Le client sera prévenu que vous n’êtes pas disponible.",
+    "reject": "Refuser",
+    "start_title": "Démarrer la mission",
+    "start_message": "Confirmez que vous commencez l’intervention.",
+    "start": "Démarrer",
+    "complete_title": "Mission terminée",
+    "complete_message": "Le client sera invité à confirmer la réalisation.",
+    "complete": "Confirmer",
+    "validate_title": "Confirmer la réalisation",
+    "validate_message": "Vous confirmez que la prestation a bien été réalisée. Cette action est définitive.",
+    "validate": "Je confirme",
+    "dispute_sent": "Problème signalé : notre équipe vous recontactera.",
+    "updated": "Réservation mise à jour.",
+    "review_thanks": "Merci pour votre avis.",
+    "not_found": "Réservation introuvable.",
+    "mark_completed": "Marquer comme terminée",
+    "counterpart": "{{role}} :",
+    "view_profile": "voir le profil",
+    "progress": "Progression de la mission",
+    "step_done": " (fait)",
+    "dispute_pending": "Litige en cours d’examen par l’équipe {{brand}}. Les deux parties seront informées de la décision.",
+    "reason": "Motif :",
+    "date": "Date",
+    "location": "Lieu de la mission",
+    "description": "Description",
+    "redirecting": "Redirection…",
+    "pay_online": "Payer en ligne",
+    "payment_simulated": "Environnement de test : paiement simulé, aucun encaissement.",
+    "payment_error": "Impossible de lancer le paiement.",
+    "payment_unavailable": "Le paiement en ligne n’est pas encore disponible. Votre réservation suit son cours ; aucun paiement n’est demandé sur la plateforme.",
+    "your_review": "Votre avis :",
+    "rate_service": "Noter la prestation",
+    "report_problem": "Signaler un problème",
+    "report_provider": "Signaler ce prestataire",
+    "report_client": "Signaler ce client",
+    "paid_cancel_before": "Réservation payée : pour l’annuler,",
+    "paid_cancel_link": "contactez le support",
+    "paid_cancel_after": "(remboursement)."
   }
 }

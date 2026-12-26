@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ServiceEditDialog from '../../components/provider/ServiceEditDialog';
 import { ConfirmDialog } from '../../components/booking/BookingDialogs';
 import { classifyApiError, getApiErrorMessage } from '../../utils/apiError';
@@ -15,6 +15,7 @@ import { BadgeCheck, MapPin } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
+import { formatLocale } from '../../utils/locale';
 
 function buildSchema(t: TFunction) {
   return z.object({
@@ -37,9 +38,9 @@ type Notice = { tone: 'success' | 'error' | 'info'; text: string } | null;
 
 /** Taille maximale acceptée par le serveur pour un fichier (photo, pièce d'identité). */
 const MAX_UPLOAD_MB = 6;
-function tooLarge(file: File): string | null {
+function tooLarge(file: File, t: TFunction, locale: string): string | null {
   return file.size > MAX_UPLOAD_MB * 1024 * 1024
-    ? `Ce fichier est trop volumineux (${(file.size / 1024 / 1024).toFixed(1).replace('.', ',')} Mo). La taille maximale autorisée est de ${MAX_UPLOAD_MB} Mo.`
+    ? t('profile.file_too_large', { size: (file.size / 1024 / 1024).toLocaleString(locale, { maximumFractionDigits: 1 }), max: MAX_UPLOAD_MB })
     : null;
 }
 
@@ -100,7 +101,12 @@ function normalizeCurrency(value: string): string {
 }
 
 export default function ProfilePage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  // Traduction lue au moment de l'erreur : changer de langue ne recharge pas les données
+  // (et n'efface pas une saisie en cours).
+  const tRef = useRef(t);
+  tRef.current = t;
+  const locale = formatLocale(i18n.language);
   const user = useAuthStore((s) => s.user);
   const isProvider = user?.role === 'provider';
   const [profile, setProfile] = useState<ProfileData | null>(null);
@@ -226,7 +232,7 @@ export default function ProfilePage() {
         categoryId: prev.categoryId || firstCategory,
       }));
     } catch (error: unknown) {
-      const message = getApiErrorMessage(error, 'Impossible de charger les données prestataire.');
+      const message = getApiErrorMessage(error, tRef.current('profile.provider_load_error'));
       setProviderError(message);
       setServiceError(message);
     } finally {
@@ -302,10 +308,10 @@ export default function ProfilePage() {
         isAvailable: Boolean(providerProfile.isAvailable),
         bioPro: providerProfile.bioPro || undefined,
       });
-      setProviderSuccess('Profil prestataire mis à jour.');
+      setProviderSuccess(t('profile.provider_updated'));
       await loadProviderData();
     } catch (error: unknown) {
-      setProviderError(getApiErrorMessage(error, 'Le profil prestataire n’a pas pu être mis à jour. Réessayez.'));
+      setProviderError(getApiErrorMessage(error, t('profile.provider_update_error')));
     } finally {
       setProviderSaving(false);
     }
@@ -313,17 +319,17 @@ export default function ProfilePage() {
 
   const useMyGPS = () => {
     setLocMsg(null);
-    if (!('geolocation' in navigator)) { setLocMsg({ tone: 'error', text: 'La géolocalisation n’est pas disponible sur cet appareil.' }); return; }
+    if (!('geolocation' in navigator)) { setLocMsg({ tone: 'error', text: t('profile.geo_unavailable') }); return; }
     navigator.geolocation.getCurrentPosition(
       (pos) => setProviderLocation((p) => ({ ...p, latitude: pos.coords.latitude, longitude: pos.coords.longitude })),
-      () => setLocMsg({ tone: 'error', text: 'Impossible d’obtenir votre position : autorisez la localisation dans votre navigateur, puis réessayez.' }),
+      () => setLocMsg({ tone: 'error', text: t('profile.geo_denied') }),
       { enableHighAccuracy: true, timeout: 10_000 },
     );
   };
 
   const saveLocation = async () => {
     if (providerLocation.latitude == null || providerLocation.longitude == null) {
-      setLocMsg({ tone: 'error', text: 'Définissez d’abord votre position avec le bouton GPS.' });
+      setLocMsg({ tone: 'error', text: t('profile.location_missing') });
       return;
     }
     setLocSaving(true);
@@ -334,9 +340,9 @@ export default function ProfilePage() {
         longitude: providerLocation.longitude,
         address: providerLocation.address || undefined,
       });
-      setLocMsg({ tone: 'success', text: 'Position enregistrée. Vous êtes désormais visible dans la recherche.' });
+      setLocMsg({ tone: 'success', text: t('profile.location_saved') });
     } catch (error: unknown) {
-      setLocMsg({ tone: 'error', text: getApiErrorMessage(error, 'La position n’a pas pu être enregistrée. Réessayez.') });
+      setLocMsg({ tone: 'error', text: getApiErrorMessage(error, t('profile.location_error')) });
     } finally {
       setLocSaving(false);
     }
@@ -344,31 +350,31 @@ export default function ProfilePage() {
 
   const uploadAvatar = async (file: File) => {
     // Avant : toute erreur était ignorée, le bouton semblait ne rien faire.
-    const sizeError = tooLarge(file);
+    const sizeError = tooLarge(file, t, locale);
     if (sizeError) { setAvatarMsg({ tone: 'error', text: sizeError }); return; }
     setAvatarMsg(null);
     setAvatarUploading(true);
     try {
       const r = await api.postForm('/uploads/avatar', { file });
       setProfile((prev) => ({ ...(prev || {}), avatarUrl: r.data.url }));
-      setAvatarMsg({ tone: 'success', text: 'Votre photo de profil a été mise à jour.' });
+      setAvatarMsg({ tone: 'success', text: t('profile.avatar_updated') });
     } catch (error: unknown) {
-      setAvatarMsg({ tone: 'error', text: getApiErrorMessage(error, 'La photo n’a pas pu être envoyée. Réessayez.') });
+      setAvatarMsg({ tone: 'error', text: getApiErrorMessage(error, t('profile.avatar_error')) });
     } finally {
       setAvatarUploading(false);
     }
   };
 
   const uploadKyc = async (file: File) => {
-    const sizeError = tooLarge(file);
+    const sizeError = tooLarge(file, t, locale);
     if (sizeError) { setKycMsg({ tone: 'error', text: sizeError }); return; }
     setKycUploading(true);
     setKycMsg(null);
     try {
       const r = await api.postForm('/uploads/id-card', { file });
-      setKycMsg({ tone: 'success', text: r.data.message || 'Votre document a été transmis. Il est en attente de vérification par notre équipe.' });
+      setKycMsg({ tone: 'success', text: r.data.message || t('profile.kyc_sent') });
     } catch (error: unknown) {
-      setKycMsg({ tone: 'error', text: getApiErrorMessage(error, 'Le document n’a pas pu être envoyé. Réessayez.') });
+      setKycMsg({ tone: 'error', text: getApiErrorMessage(error, t('profile.kyc_error')) });
     } finally {
       setKycUploading(false);
     }
@@ -379,10 +385,10 @@ export default function ProfilePage() {
     setPayoutMsg(null);
     try {
       await api.post('/payouts/me/request', {});
-      setPayoutMsg({ tone: 'success', text: 'Votre demande de retrait a été envoyée. Elle sera traitée par notre équipe.' });
+      setPayoutMsg({ tone: 'success', text: t('profile.payout_sent') });
       await loadProviderData();
     } catch (error: unknown) {
-      setPayoutMsg({ tone: 'error', text: getApiErrorMessage(error, 'La demande de retrait n’a pas pu être envoyée. Réessayez.') });
+      setPayoutMsg({ tone: 'error', text: getApiErrorMessage(error, t('profile.payout_error')) });
     } finally {
       setPayoutBusy(false);
     }
@@ -390,13 +396,13 @@ export default function ProfilePage() {
 
   const createService = async () => {
     if (!serviceForm.categoryId || !serviceForm.title.trim()) {
-      setServiceError('Choisissez une catégorie et indiquez un titre pour le service.');
+      setServiceError(t('profile.service_missing_fields'));
       return;
     }
 
     const numericPrice = Number(serviceForm.price);
     if (!Number.isFinite(numericPrice) || numericPrice <= 0) {
-      setServiceError('Indiquez un prix valide, supérieur à 0.');
+      setServiceError(t('service_edit.error_price'));
       return;
     }
 
@@ -419,7 +425,7 @@ export default function ProfilePage() {
       }));
       await loadProviderData();
     } catch (error: unknown) {
-      setServiceError(getApiErrorMessage(error, 'Le service n’a pas pu être créé. Réessayez.'));
+      setServiceError(getApiErrorMessage(error, t('profile.service_create_error')));
     } finally {
       setServiceSaving(false);
     }
@@ -432,7 +438,7 @@ export default function ProfilePage() {
       });
       await loadProviderData();
     } catch (error: unknown) {
-      setServiceError(getApiErrorMessage(error, 'Le statut du service n’a pas pu être modifié. Réessayez.'));
+      setServiceError(getApiErrorMessage(error, t('profile.service_toggle_error')));
     }
   };
 
@@ -448,7 +454,7 @@ export default function ProfilePage() {
       setEditingService(null);
       await loadProviderData();
     } catch (error: unknown) {
-      setServiceDialogError(getApiErrorMessage(error, 'Impossible de modifier le service'));
+      setServiceDialogError(getApiErrorMessage(error, t('profile.service_update_error')));
     } finally {
       setServiceDialogBusy(false);
     }
@@ -462,7 +468,7 @@ export default function ProfilePage() {
       setDeletingService(null);
       await loadProviderData();
     } catch (error: unknown) {
-      setServiceDialogError(getApiErrorMessage(error, 'Impossible de supprimer le service'));
+      setServiceDialogError(getApiErrorMessage(error, t('profile.service_delete_error')));
     } finally {
       setServiceDialogBusy(false);
     }
@@ -472,7 +478,7 @@ export default function ProfilePage() {
     ? `${profile.firstName[0]}${profile.lastName[0]}`.toUpperCase()
     : user?.email?.[0]?.toUpperCase() || '?';
 
-  const roleLabel = user?.role === 'provider' ? 'Prestataire' : user?.role === 'admin' ? 'Admin' : 'Client';
+  const roleLabel = user?.role === 'provider' ? t('auth.role_provider') : user?.role === 'admin' ? t('profile.role_admin') : t('auth.role_client');
 
   if (loading) {
     return (
@@ -487,11 +493,11 @@ export default function ProfilePage() {
 
   return (
     <div className="max-w-5xl mx-auto px-4 py-8 space-y-6">
-      <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Mon profil</h1>
+      <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{t('nav.profile')}</h1>
 
       <div className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-2xl p-4 sm:p-6 flex flex-wrap items-center gap-4">
         {profile?.avatarUrl ? (
-          <img src={profile.avatarUrl} alt="Avatar" className="w-20 h-20 rounded-full object-cover" />
+          <img src={profile.avatarUrl} alt={t('profile.avatar_alt')} className="w-20 h-20 rounded-full object-cover" />
         ) : (
           <div className="w-20 h-20 rounded-full bg-green-100 dark:bg-green-900/30 flex items-center justify-center text-green-700 dark:text-green-400 text-2xl font-bold">
             {initials}
@@ -503,7 +509,7 @@ export default function ProfilePage() {
           </p>
           <div className="flex items-center gap-2 mt-1">
             <span className="badge badge-green">{roleLabel}</span>
-            {profile?.isVerified && <span className="badge badge-blue">Vérifié</span>}
+            {profile?.isVerified && <span className="badge badge-blue">{t('profile.verified')}</span>}
           </div>
           <p className="text-sm text-gray-500 dark:text-gray-400 mt-1 break-all">
             {profile?.email || profile?.phone || ''}
@@ -518,7 +524,7 @@ export default function ProfilePage() {
             disabled={avatarUploading}
             onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) uploadAvatar(f); }}
           />
-          {avatarUploading ? 'Envoi…' : 'Changer la photo'}
+          {avatarUploading ? t('common.sending') : t('profile.change_photo')}
         </label>
       </div>
       <FormMessage tone={avatarMsg?.tone ?? 'info'} className="mb-4">{avatarMsg?.text}</FormMessage>
@@ -573,35 +579,35 @@ export default function ProfilePage() {
       {isProvider && (
         <>
           <div className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-2xl p-6">
-            <h2 className="text-base font-semibold text-gray-900 dark:text-white mb-1">Ma position & vérification</h2>
+            <h2 className="text-base font-semibold text-gray-900 dark:text-white mb-1">{t('profile.location_title')}</h2>
             <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">
-              Sans position, vous n'apparaissez pas dans la recherche. La pièce d'identité permet d'obtenir le badge « Vérifié ».
+              {t('profile.location_intro')}
             </p>
 
             <FormMessage tone={locMsg?.tone ?? 'info'} className="mb-4">{locMsg?.text}</FormMessage>
 
             <div className="grid md:grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">Position (GPS)</label>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">{t('profile.gps_label')}</label>
                 <div className="flex gap-2">
-                  <button type="button" onClick={useMyGPS} className="btn-secondary inline-flex items-center gap-1.5 text-sm px-3 py-2"><MapPin aria-hidden="true" className="h-4 w-4" />Utiliser ma position</button>
+                  <button type="button" onClick={useMyGPS} className="btn-secondary inline-flex items-center gap-1.5 text-sm px-3 py-2"><MapPin aria-hidden="true" className="h-4 w-4" />{t('profile.use_my_location')}</button>
                   <span className="text-xs text-gray-500 dark:text-gray-400 self-center">
                     {providerLocation.latitude != null && providerLocation.longitude != null
                       ? `${providerLocation.latitude.toFixed(4)}, ${providerLocation.longitude.toFixed(4)}`
-                      : 'Non définie'}
+                      : t('profile.location_unset')}
                   </span>
                 </div>
               </div>
               <Input
-                label="Adresse"
-                placeholder="Quartier, ville…"
+                label={t('profile.address')}
+                placeholder={t('profile.address_placeholder')}
                 value={providerLocation.address || ''}
                 onChange={(e) => setProviderLocation((p) => ({ ...p, address: e.target.value }))}
               />
             </div>
 
             <div className="mt-4 flex flex-wrap items-center gap-3">
-              <Button onClick={saveLocation} loading={locSaving}>Enregistrer ma position</Button>
+              <Button onClick={saveLocation} loading={locSaving}>{t('profile.save_location')}</Button>
 
               {/* Champ visuellement masqué mais atteignable au clavier (« hidden » le rendait inaccessible). */}
               <label className="cursor-pointer btn-secondary text-sm px-4 py-2 focus-within:ring-2 focus-within:ring-green-500">
@@ -612,48 +618,48 @@ export default function ProfilePage() {
                   disabled={kycUploading}
                   onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) uploadKyc(f); }}
                 />
-                {kycUploading ? 'Envoi…' : <span className="inline-flex items-center gap-1.5"><BadgeCheck aria-hidden="true" className="h-4 w-4" />Envoyer ma pièce d'identité (KYC)</span>}
+                {kycUploading ? t('common.sending') : <span className="inline-flex items-center gap-1.5"><BadgeCheck aria-hidden="true" className="h-4 w-4" />{t('profile.kyc_upload')}</span>}
               </label>
-              {profile?.isVerified && <span className="badge badge-blue">Identité vérifiée</span>}
+              {profile?.isVerified && <span className="badge badge-blue">{t('profile.identity_verified')}</span>}
             </div>
             <FormMessage tone={kycMsg?.tone ?? 'info'} className="mt-2">{kycMsg?.text}</FormMessage>
           </div>
 
           <div className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-2xl p-6">
-            <h2 className="text-base font-semibold text-gray-900 dark:text-white mb-1">Mes revenus</h2>
+            <h2 className="text-base font-semibold text-gray-900 dark:text-white mb-1">{t('profile.earnings_title')}</h2>
             <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">
-              Les fonds sont libérés dès que le client valide la prestation, puis retirables.
+              {t('profile.earnings_intro')}
             </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
               <div className="rounded-xl bg-green-50 dark:bg-green-900/20 p-4">
-                <p className="text-xs text-gray-500 dark:text-gray-400">Disponible au retrait</p>
-                <p className="text-xl font-bold text-green-700 dark:text-green-400">{(balance?.available ?? 0).toLocaleString('fr-FR')} XOF</p>
+                <p className="text-xs text-gray-500 dark:text-gray-400">{t('profile.balance_available')}</p>
+                <p className="text-xl font-bold text-green-700 dark:text-green-400">{(balance?.available ?? 0).toLocaleString(locale)} XOF</p>
               </div>
               <div className="rounded-xl bg-gray-50 dark:bg-gray-800/50 p-4">
-                <p className="text-xs text-gray-500 dark:text-gray-400">En attente (escrow)</p>
-                <p className="text-xl font-bold text-gray-700 dark:text-gray-200">{(balance?.held ?? 0).toLocaleString('fr-FR')} XOF</p>
+                <p className="text-xs text-gray-500 dark:text-gray-400">{t('profile.balance_held')}</p>
+                <p className="text-xl font-bold text-gray-700 dark:text-gray-200">{(balance?.held ?? 0).toLocaleString(locale)} XOF</p>
               </div>
               <div className="rounded-xl bg-yellow-50 dark:bg-yellow-900/20 p-4">
-                <p className="text-xs text-gray-500 dark:text-gray-400">Retrait en cours</p>
-                <p className="text-xl font-bold text-yellow-700 dark:text-yellow-400">{(balance?.pendingWithdrawal ?? 0).toLocaleString('fr-FR')} XOF</p>
+                <p className="text-xs text-gray-500 dark:text-gray-400">{t('profile.balance_pending')}</p>
+                <p className="text-xl font-bold text-yellow-700 dark:text-yellow-400">{(balance?.pendingWithdrawal ?? 0).toLocaleString(locale)} XOF</p>
               </div>
             </div>
 
             <FormMessage tone={payoutMsg?.tone ?? 'info'} className="mb-3">{payoutMsg?.text}</FormMessage>
 
             <Button onClick={requestPayout} loading={payoutBusy} disabled={!balance || balance.available <= 0}>
-              Demander un retrait
+              {t('profile.request_payout')}
             </Button>
 
             {payouts.length > 0 && (
               <div className="mt-5 space-y-2">
-                <p className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Historique des retraits</p>
+                <p className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">{t('profile.payout_history')}</p>
                 {payouts.map((p) => (
                   <div key={p.id} className="flex items-center justify-between text-sm border border-gray-100 dark:border-gray-800 rounded-lg px-3 py-2">
-                    <span className="text-gray-700 dark:text-gray-200">{Number(p.amount).toLocaleString('fr-FR')} {p.currency}</span>
-                    <span className="text-gray-500 dark:text-gray-400">{new Date(p.createdAt).toLocaleDateString('fr-FR')}</span>
-                    <span className={`badge ${p.status === 'paid' ? 'badge-green' : p.status === 'rejected' ? 'badge-red' : 'badge-orange'}`}>{p.status}</span>
+                    <span className="text-gray-700 dark:text-gray-200">{Number(p.amount).toLocaleString(locale)} {p.currency}</span>
+                    <span className="text-gray-500 dark:text-gray-400">{new Date(p.createdAt).toLocaleDateString(locale)}</span>
+                    <span className={`badge ${p.status === 'paid' ? 'badge-green' : p.status === 'rejected' ? 'badge-red' : 'badge-orange'}`}>{t(`profile.payout_status.${p.status}`, { defaultValue: p.status })}</span>
                   </div>
                 ))}
               </div>
@@ -661,42 +667,42 @@ export default function ProfilePage() {
           </div>
 
           <div className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-2xl p-6">
-            <h2 className="text-base font-semibold text-gray-900 dark:text-white mb-4">Profil prestataire</h2>
+            <h2 className="text-base font-semibold text-gray-900 dark:text-white mb-4">{t('profile.provider_title')}</h2>
 
             <FormMessage tone="error" className="mb-4">{providerError}</FormMessage>
             <FormMessage tone="success" className="mb-4">{providerSuccess}</FormMessage>
 
             <div className="grid md:grid-cols-2 gap-4">
               <Input
-                label="Nom commercial"
+                label={t('profile.business_name')}
                 value={providerProfile.businessName || ''}
                 onChange={(e) => setProviderProfile((prev) => ({ ...prev, businessName: e.target.value }))}
               />
               <Input
-                label="Devise"
+                label={t('profile.currency')}
                 value={providerProfile.currency || 'XOF'}
                 onChange={(e) => setProviderProfile((prev) => ({ ...prev, currency: e.target.value }))}
               />
               <Input
-                label="Expérience (années)"
+                label={t('profile.years_experience')}
                 type="number"
                 value={providerProfile.yearsExperience ?? 0}
                 onChange={(e) => setProviderProfile((prev) => ({ ...prev, yearsExperience: Number(e.target.value || 0) }))}
               />
               <Input
-                label="Rayon d'intervention (km)"
+                label={t('profile.radius')}
                 type="number"
                 value={providerProfile.radiusKm ?? 10}
                 onChange={(e) => setProviderProfile((prev) => ({ ...prev, radiusKm: Number(e.target.value || 10) }))}
               />
               <Input
-                label="Tarif horaire"
+                label={t('profile.hourly_rate')}
                 type="number"
                 value={providerProfile.hourlyRate ?? ''}
                 onChange={(e) => setProviderProfile((prev) => ({ ...prev, hourlyRate: e.target.value ? Number(e.target.value) : null }))}
               />
               <Input
-                label="Tarif journalier"
+                label={t('profile.daily_rate')}
                 type="number"
                 value={providerProfile.dailyRate ?? ''}
                 onChange={(e) => setProviderProfile((prev) => ({ ...prev, dailyRate: e.target.value ? Number(e.target.value) : null }))}
@@ -705,14 +711,14 @@ export default function ProfilePage() {
 
             <div className="mt-4">
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
-                Bio professionnelle
+                {t('profile.bio_pro')}
               </label>
               <textarea
                 rows={4}
                 className="input resize-none"
                 value={providerProfile.bioPro || ''}
                 onChange={(e) => setProviderProfile((prev) => ({ ...prev, bioPro: e.target.value }))}
-                placeholder="Décrivez vos spécialités, zones desservies, délais..."
+                placeholder={t('profile.bio_pro_placeholder')}
               />
             </div>
 
@@ -723,31 +729,31 @@ export default function ProfilePage() {
                 onChange={(e) => setProviderProfile((prev) => ({ ...prev, isAvailable: e.target.checked }))}
                 className="w-4 h-4 accent-green-600"
               />
-              Disponible pour de nouvelles réservations
+              {t('profile.available_for_bookings')}
             </label>
 
             <div className="mt-4">
               <Button onClick={saveProviderProfile} loading={providerSaving || providerLoading}>
-                Enregistrer le profil prestataire
+                {t('profile.save_provider')}
               </Button>
             </div>
           </div>
 
           <div className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-2xl p-6">
-            <h2 className="text-base font-semibold text-gray-900 dark:text-white mb-4">Mes services</h2>
+            <h2 className="text-base font-semibold text-gray-900 dark:text-white mb-4">{t('profile.services_title')}</h2>
 
             <FormMessage tone="error" className="mb-4">{serviceError}</FormMessage>
 
             <div className="grid md:grid-cols-2 gap-3">
               <div className="md:col-span-2">
-                <label htmlFor="service-category" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">Catégorie</label>
+                <label htmlFor="service-category" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">{t('profile.category')}</label>
                 <select
                   id="service-category"
                   value={serviceForm.categoryId}
                   onChange={(e) => setServiceForm((prev) => ({ ...prev, categoryId: e.target.value }))}
                   className="input"
                 >
-                  <option value="">Choisir une catégorie</option>
+                  <option value="">{t('profile.choose_category')}</option>
                   {categoryOptions.map((category) => (
                     <option key={category.id} value={category.id}>
                       {category.name}
@@ -757,14 +763,14 @@ export default function ProfilePage() {
               </div>
 
               <Input
-                label="Titre du service"
+                label={t('profile.service_title')}
                 value={serviceForm.title}
                 onChange={(e) => setServiceForm((prev) => ({ ...prev, title: e.target.value }))}
-                placeholder="Ex: Dépannage plomberie à domicile"
+                placeholder={t('profile.service_title_placeholder')}
               />
 
               <Input
-                label="Prix (XOF)"
+                label={t('service_edit.field_price')}
                 type="number"
                 value={serviceForm.price}
                 onChange={(e) => setServiceForm((prev) => ({ ...prev, price: e.target.value }))}
@@ -772,40 +778,40 @@ export default function ProfilePage() {
               />
 
               <div className="md:col-span-2">
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">Description</label>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">{t('service_edit.field_description')}</label>
                 <textarea
                   rows={3}
                   className="input resize-none"
                   value={serviceForm.description}
                   onChange={(e) => setServiceForm((prev) => ({ ...prev, description: e.target.value }))}
-                  placeholder="Expliquez précisément la prestation proposée..."
+                  placeholder={t('profile.service_description_placeholder')}
                 />
               </div>
 
               <div>
-                <label htmlFor="service-price-type" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">Type de prix</label>
+                <label htmlFor="service-price-type" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">{t('profile.price_type')}</label>
                 <select
                   id="service-price-type"
                   value={serviceForm.priceType}
                   onChange={(e) => setServiceForm((prev) => ({ ...prev, priceType: e.target.value as ProviderServiceCreateInput['priceType'] }))}
                   className="input"
                 >
-                  <option value="fixed">Forfait</option>
-                  <option value="hourly">Horaire</option>
-                  <option value="daily">Journalier</option>
+                  <option value="fixed">{t('profile.price_type_fixed')}</option>
+                  <option value="hourly">{t('profile.price_type_hourly')}</option>
+                  <option value="daily">{t('profile.price_type_daily')}</option>
                 </select>
               </div>
 
               <div className="flex items-end">
                 <Button onClick={createService} loading={serviceSaving || serviceLoading} className="w-full">
-                  Ajouter le service
+                  {t('profile.add_service')}
                 </Button>
               </div>
             </div>
 
             <div className="mt-6 space-y-3">
               {services.length === 0 && (
-                <p className="text-sm text-gray-500 dark:text-gray-400">Aucun service publié pour le moment.</p>
+                <p className="text-sm text-gray-500 dark:text-gray-400">{t('profile.no_services')}</p>
               )}
 
               {services.map((service) => (
@@ -817,11 +823,11 @@ export default function ProfilePage() {
                     <div>
                       <p className="font-semibold text-gray-900 dark:text-white">{service.title}</p>
                       <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-                        {service.category?.name || 'Sans catégorie'} • {service.price ? `${Number(service.price).toLocaleString('fr-FR')} XOF` : 'Prix non défini'}
+                        {service.category?.name || t('profile.no_category')} • {service.price ? `${Number(service.price).toLocaleString(locale)} XOF` : t('profile.no_price')}
                       </p>
                     </div>
                     <span className={`badge ${service.isActive ? 'badge-green' : 'badge-gray'}`}>
-                      {service.isActive ? 'Actif' : 'Inactif'}
+                      {service.isActive ? t('profile.service_active') : t('profile.service_inactive')}
                     </span>
                   </div>
 
@@ -831,16 +837,16 @@ export default function ProfilePage() {
 
                   <div className="flex flex-wrap gap-2">
                     <button onClick={() => editService(service)} className="btn-secondary text-xs px-3 py-1.5">
-                      Modifier
+                      {t('common.edit')}
                     </button>
                     <button onClick={() => toggleService(service)} className="btn-secondary text-xs px-3 py-1.5">
-                      {service.isActive ? 'Désactiver' : 'Activer'}
+                      {service.isActive ? t('profile.deactivate') : t('profile.activate')}
                     </button>
                     <button
                       onClick={() => removeService(service)}
                       className="text-xs px-3 py-1.5 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 dark:border-red-800 dark:text-red-400 dark:hover:bg-red-900/20"
                     >
-                      Supprimer
+                      {t('common.delete')}
                     </button>
                   </div>
                 </div>
@@ -852,8 +858,8 @@ export default function ProfilePage() {
       <ServiceEditDialog service={editingService} busy={serviceDialogBusy} error={serviceDialogError}
         onClose={() => setEditingService(null)} onSave={saveService} />
       <ConfirmDialog open={Boolean(deletingService)} onClose={() => setDeletingService(null)} busy={serviceDialogBusy} error={serviceDialogError}
-        title="Supprimer le service" message={`« ${deletingService?.title ?? ''} » ne sera plus proposé aux clients.`}
-        confirmLabel="Supprimer" danger onConfirm={confirmRemoveService} />
+        title={t('profile.delete_service_title')} message={t('profile.delete_service_message', { title: deletingService?.title ?? '' })}
+        confirmLabel={t('common.delete')} danger onConfirm={confirmRemoveService} />
     </div>
   );
 }

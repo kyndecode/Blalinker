@@ -9,7 +9,8 @@ import { getApiErrorMessage } from '../../utils/apiError';
 import { CancelDialog, ConfirmDialog, DisputeDialog, ReviewDialog } from '../../components/booking/BookingDialogs';
 import { ReportDialog } from '../../components/report/ReportDialog';
 import { FormMessage } from '../../components/common/FormMessage';
-import { BRAND_NAME } from '../../config/site';
+import { useTranslation } from 'react-i18next';
+import { formatLocale } from '../../utils/locale';
 
 type BookingStatus = 'pending' | 'accepted' | 'rejected' | 'in_progress' | 'completed' | 'validated' | 'cancelled' | 'disputed';
 
@@ -32,50 +33,44 @@ interface BookingData {
   review?: { id: string; rating: number; status: 'pending' | 'published' | 'rejected' } | null;
 }
 
-const STATUS_CONFIG: Record<BookingStatus, { label: string; color: string; bg: string }> = {
-  pending:     { label: 'En attente',  color: 'text-yellow-800 dark:text-yellow-300', bg: 'bg-yellow-50 dark:bg-yellow-900/20' },
-  accepted:    { label: 'Acceptée',    color: 'text-blue-800 dark:text-blue-300',     bg: 'bg-blue-50 dark:bg-blue-900/20' },
-  in_progress: { label: 'En cours',    color: 'text-blue-800 dark:text-blue-300',     bg: 'bg-blue-50 dark:bg-blue-900/20' },
-  completed:   { label: 'Terminée',    color: 'text-green-800 dark:text-green-300',   bg: 'bg-green-50 dark:bg-green-900/20' },
-  validated:   { label: 'Validée',     color: 'text-green-800 dark:text-green-300',   bg: 'bg-green-50 dark:bg-green-900/20' },
-  rejected:    { label: 'Refusée',     color: 'text-red-800 dark:text-red-300',       bg: 'bg-red-50 dark:bg-red-900/20' },
-  cancelled:   { label: 'Annulée',     color: 'text-red-800 dark:text-red-300',       bg: 'bg-red-50 dark:bg-red-900/20' },
-  disputed:    { label: 'En litige',   color: 'text-orange-800 dark:text-orange-300', bg: 'bg-orange-50 dark:bg-orange-900/20' },
+// Libellés : booking.status.<statut> (traduits à l'affichage).
+const STATUS_CONFIG: Record<BookingStatus, { color: string; bg: string }> = {
+  pending:     { color: 'text-yellow-800 dark:text-yellow-300', bg: 'bg-yellow-50 dark:bg-yellow-900/20' },
+  accepted:    { color: 'text-blue-800 dark:text-blue-300',     bg: 'bg-blue-50 dark:bg-blue-900/20' },
+  in_progress: { color: 'text-blue-800 dark:text-blue-300',     bg: 'bg-blue-50 dark:bg-blue-900/20' },
+  completed:   { color: 'text-green-800 dark:text-green-300',   bg: 'bg-green-50 dark:bg-green-900/20' },
+  validated:   { color: 'text-green-800 dark:text-green-300',   bg: 'bg-green-50 dark:bg-green-900/20' },
+  rejected:    { color: 'text-red-800 dark:text-red-300',       bg: 'bg-red-50 dark:bg-red-900/20' },
+  cancelled:   { color: 'text-red-800 dark:text-red-300',       bg: 'bg-red-50 dark:bg-red-900/20' },
+  disputed:    { color: 'text-orange-800 dark:text-orange-300', bg: 'bg-orange-50 dark:bg-orange-900/20' },
 };
 
-const TIMELINE: Array<{ status: BookingStatus; label: string }> = [
-  { status: 'pending', label: 'Demande' },
-  { status: 'accepted', label: 'Acceptée' },
-  { status: 'in_progress', label: 'En cours' },
-  { status: 'completed', label: 'Terminée' },
-  { status: 'validated', label: 'Validée' },
+const TIMELINE: Array<{ status: BookingStatus; labelKey: string }> = [
+  { status: 'pending', labelKey: 'booking_detail.step_request' },
+  { status: 'accepted', labelKey: 'booking.status.accepted' },
+  { status: 'in_progress', labelKey: 'booking.status.in_progress' },
+  { status: 'completed', labelKey: 'booking.status.completed' },
+  { status: 'validated', labelKey: 'booking.status.validated' },
 ];
 
-const PAYMENT_LABELS: Record<string, string> = {
-  pending: 'En attente', processing: 'En cours de traitement', completed: 'Payé', failed: 'Échec', refunded: 'Remboursé',
-};
-
-const REVIEW_LABELS = { pending: 'en attente de vérification', published: 'publié', rejected: 'non publié' } as const;
-
 type Transition = 'accept' | 'reject' | 'start' | 'complete' | 'validate';
-const CONFIRMATIONS: Record<Transition, { title: string; message: string; label: string; danger?: boolean }> = {
-  accept:   { title: 'Accepter la demande', message: 'Le client sera prévenu que vous acceptez cette mission.', label: 'Accepter' },
-  reject:   { title: 'Refuser la demande', message: 'Le client sera prévenu que vous n’êtes pas disponible.', label: 'Refuser', danger: true },
-  start:    { title: 'Démarrer la mission', message: 'Confirmez que vous commencez l’intervention.', label: 'Démarrer' },
-  complete: { title: 'Mission terminée', message: 'Le client sera invité à confirmer la réalisation.', label: 'Confirmer' },
-  validate: { title: 'Confirmer la réalisation', message: 'Vous confirmez que la prestation a bien été réalisée. Cette action est définitive.', label: 'Je confirme' },
+/** Fenêtres de confirmation : booking_detail.<action>_title, <action>_message, <action>. */
+const CONFIRMATIONS: Record<Transition, { danger?: boolean }> = {
+  accept: {}, reject: { danger: true }, start: {}, complete: {}, validate: {},
 };
 
 function SkeletonBlock({ className = '' }: { className?: string }) {
   return <div className={`bg-gray-200 dark:bg-gray-700 rounded animate-pulse ${className}`} />;
 }
 
-function fullName(person?: Person, fallback = 'Non renseigné') {
+function fullName(person: Person | undefined, fallback: string) {
   const name = `${person?.firstName ?? ''} ${person?.lastName ?? ''}`.trim();
   return name || fallback;
 }
 
 export default function BookingDetail() {
+  const { t, i18n } = useTranslation();
+  const locale = formatLocale(i18n.language);
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const qc = useQueryClient();
@@ -102,7 +97,7 @@ export default function BookingDetail() {
     mutationFn: ({ path, body }: { path: string; body?: object }) => api.put(`/bookings/${id}/${path}`, body ?? {}).then((r) => r.data),
     onSuccess: (_data, vars) => {
       setDialog(null);
-      setNotice(vars.path === 'dispute' ? 'Problème signalé : notre équipe vous recontactera.' : 'Réservation mise à jour.');
+      setNotice(vars.path === 'dispute' ? t('booking_detail.dispute_sent') : t('booking_detail.updated'));
       refresh();
     },
   });
@@ -112,7 +107,7 @@ export default function BookingDetail() {
       api.post('/reviews', { bookingId: id, rating: v.rating, ...(v.comment ? { comment: v.comment } : {}) }).then((r) => r.data),
     onSuccess: (data) => {
       setDialog(null);
-      setNotice(data?.message ?? 'Merci pour votre avis.');
+      setNotice(data?.message ?? t('booking_detail.review_thanks'));
       refresh();
     },
   });
@@ -157,9 +152,9 @@ export default function BookingDetail() {
   if (isError || !booking) {
     return (
       <div className="max-w-lg mx-auto px-4 py-16 text-center">
-        <p className="text-gray-600 dark:text-gray-300">{isError ? getApiErrorMessage(error, 'Réservation introuvable.') : 'Réservation introuvable.'}</p>
+        <p className="text-gray-600 dark:text-gray-300">{isError ? getApiErrorMessage(error, t('booking_detail.not_found')) : t('booking_detail.not_found')}</p>
         <button onClick={() => navigate('/bookings')} className="mt-4 text-green-700 dark:text-green-400 hover:underline text-sm font-medium">
-          ← Mes réservations
+          <span aria-hidden="true">← </span>{t('nav.bookings')}
         </button>
       </div>
     );
@@ -172,8 +167,8 @@ export default function BookingDetail() {
   const currentStep = TIMELINE.findIndex((s) => s.status === status);
   const counterpart = isClient ? booking.provider : booking.client;
   const counterpartName = isClient
-    ? booking.provider?.providerProfile?.businessName || fullName(booking.provider, 'Prestataire')
-    : fullName(booking.client, 'Client');
+    ? booking.provider?.providerProfile?.businessName || fullName(booking.provider, t('auth.role_provider'))
+    : fullName(booking.client, t('auth.role_client'));
   const paymentStatus = booking.transaction?.status ?? null;
   const paid = paymentStatus === 'completed' || paymentStatus === 'processing';
   const onlinePayment = siteConfig.data?.onlinePayment;
@@ -182,18 +177,18 @@ export default function BookingDetail() {
   const canReview = isClient && (status === 'completed' || status === 'validated') && !booking.review;
 
   const scheduledAt = booking.scheduledAt
-    ? new Date(booking.scheduledAt).toLocaleString('fr-FR', {
+    ? new Date(booking.scheduledAt).toLocaleString(locale, {
         weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit',
       })
     : null;
 
   const transitionButtons: Array<{ key: Transition; label: string; primary?: boolean; danger?: boolean }> = [];
   if (isProvider && status === 'pending') {
-    transitionButtons.push({ key: 'accept', label: 'Accepter', primary: true }, { key: 'reject', label: 'Refuser', danger: true });
+    transitionButtons.push({ key: 'accept', label: t('booking_detail.accept'), primary: true }, { key: 'reject', label: t('booking_detail.reject'), danger: true });
   }
-  if (isProvider && status === 'accepted') transitionButtons.push({ key: 'start', label: 'Démarrer la mission', primary: true });
-  if (isProvider && status === 'in_progress') transitionButtons.push({ key: 'complete', label: 'Marquer comme terminée', primary: true });
-  if (isClient && status === 'completed') transitionButtons.push({ key: 'validate', label: 'Confirmer la réalisation', primary: true });
+  if (isProvider && status === 'accepted') transitionButtons.push({ key: 'start', label: t('booking_detail.start_title'), primary: true });
+  if (isProvider && status === 'in_progress') transitionButtons.push({ key: 'complete', label: t('booking_detail.mark_completed'), primary: true });
+  if (isClient && status === 'completed') transitionButtons.push({ key: 'validate', label: t('booking_detail.validate_title'), primary: true });
 
   const actionError = action.isError ? getApiErrorMessage(action.error) : null;
 
@@ -204,41 +199,41 @@ export default function BookingDetail() {
         className="flex items-center gap-1.5 text-sm text-gray-600 dark:text-gray-300 hover:text-green-700 dark:hover:text-green-400 transition-colors mb-6"
       >
         <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-        Mes réservations
+        {t('nav.bookings')}
       </button>
 
       <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 p-5 sm:p-6 space-y-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h1 className="text-xl font-bold text-gray-900 dark:text-white">
-              {booking.service?.title ?? booking.service?.name ?? 'Réservation'}
+              {booking.service?.title ?? booking.service?.name ?? t('reviews.booking_fallback')}
             </h1>
             <p className="text-sm text-gray-600 dark:text-gray-300 mt-0.5">
-              {isClient ? 'Prestataire' : 'Client'} : <span className="font-medium text-gray-800 dark:text-gray-100">{counterpartName}</span>
+              {t('booking_detail.counterpart', { role: isClient ? t('auth.role_provider') : t('auth.role_client') })} <span className="font-medium text-gray-800 dark:text-gray-100">{counterpartName}</span>
               {isClient && (
-                <> · <Link to={`/provider/${booking.providerId}`} className="text-green-700 dark:text-green-400 underline underline-offset-2 hover:no-underline">voir le profil</Link></>
+                <> · <Link to={`/provider/${booking.providerId}`} className="text-green-700 dark:text-green-400 underline underline-offset-2 hover:no-underline">{t('booking_detail.view_profile')}</Link></>
               )}
             </p>
           </div>
           <span className={`px-3 py-1 rounded-full text-xs font-semibold ${statusCfg.color} ${statusCfg.bg}`} data-testid="booking-status">
-            {statusCfg.label}
+            {t(`booking.status.${status}`, { defaultValue: status })}
           </span>
         </div>
 
         <FormMessage tone="success">{notice}</FormMessage>
 
         {currentStep >= 0 && (
-          <ol className="flex items-center" aria-label="Progression de la mission">
+          <ol className="flex items-center" aria-label={t('booking_detail.progress')}>
             {TIMELINE.map((step, i) => {
               const done = i <= currentStep;
               return (
                 <li key={step.status} className="flex items-center flex-1 last:flex-none" aria-current={i === currentStep ? 'step' : undefined}>
                   <span
-                    title={step.label}
+                    title={t(step.labelKey)}
                     className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 text-xs font-bold ${done ? 'bg-green-700 text-white' : 'bg-gray-200 dark:bg-gray-700 text-gray-500'} ${i === currentStep ? 'ring-2 ring-green-400 ring-offset-2 dark:ring-offset-gray-800' : ''}`}
                   >
                     {done ? <CheckCircle className="w-4 h-4" aria-hidden="true" /> : i + 1}
-                    <span className="sr-only">{step.label}{done ? ' (fait)' : ''}</span>
+                    <span className="sr-only">{t(step.labelKey)}{done ? t('booking_detail.step_done') : ''}</span>
                   </span>
                   {i < TIMELINE.length - 1 && <span className={`flex-1 h-0.5 mx-1 ${i < currentStep ? 'bg-green-500' : 'bg-gray-200 dark:bg-gray-700'}`} aria-hidden="true" />}
                 </li>
@@ -250,11 +245,11 @@ export default function BookingDetail() {
         {status === 'disputed' && (
           <p className="flex gap-2 rounded-lg bg-orange-50 dark:bg-orange-900/20 px-3 py-2 text-sm text-orange-800 dark:text-orange-300">
             <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" />
-            Litige en cours d’examen par l’équipe {BRAND_NAME}. Les deux parties seront informées de la décision.
+            {t('booking_detail.dispute_pending')}
           </p>
         )}
         {(status === 'cancelled' || status === 'rejected') && booking.cancellationReason && (
-          <p className="text-sm text-gray-600 dark:text-gray-300"><span className="font-medium">Motif :</span> {booking.cancellationReason}</p>
+          <p className="text-sm text-gray-600 dark:text-gray-300"><span className="font-medium">{t('booking_detail.reason')}</span> {booking.cancellationReason}</p>
         )}
 
         <div className="h-px bg-gray-100 dark:bg-gray-700" />
@@ -262,28 +257,28 @@ export default function BookingDetail() {
         <dl className="space-y-3">
           {scheduledAt && (
             <div>
-              <dt className="flex items-center gap-3 text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide"><Calendar className="w-4 h-4 text-green-700 dark:text-green-400 shrink-0" aria-hidden="true" />Date</dt>
+              <dt className="flex items-center gap-3 text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide"><Calendar className="w-4 h-4 text-green-700 dark:text-green-400 shrink-0" aria-hidden="true" />{t('booking_detail.date')}</dt>
               <dd className="pl-7 text-sm text-gray-800 dark:text-gray-200 capitalize">{scheduledAt}</dd>
             </div>
           )}
           {booking.clientAddress && (
             <div>
-              <dt className="flex items-center gap-3 text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide"><MapPin className="w-4 h-4 text-green-700 dark:text-green-400 shrink-0" aria-hidden="true" />Lieu de la mission</dt>
+              <dt className="flex items-center gap-3 text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide"><MapPin className="w-4 h-4 text-green-700 dark:text-green-400 shrink-0" aria-hidden="true" />{t('booking_detail.location')}</dt>
               <dd className="pl-7 text-sm text-gray-800 dark:text-gray-200">{booking.clientAddress}</dd>
             </div>
           )}
           {booking.description && (
             <div>
-              <dt className="flex items-center gap-3 text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide"><FileText className="w-4 h-4 text-green-700 dark:text-green-400 shrink-0" aria-hidden="true" />Description</dt>
+              <dt className="flex items-center gap-3 text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide"><FileText className="w-4 h-4 text-green-700 dark:text-green-400 shrink-0" aria-hidden="true" />{t('booking_detail.description')}</dt>
               <dd className="pl-7 text-sm text-gray-800 dark:text-gray-200 leading-relaxed">{booking.description}</dd>
             </div>
           )}
           {booking.amount != null && (
             <div>
-              <dt className="flex items-center gap-3 text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide"><Wallet className="w-4 h-4 text-green-700 dark:text-green-400 shrink-0" aria-hidden="true" />Montant</dt>
+              <dt className="flex items-center gap-3 text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide"><Wallet className="w-4 h-4 text-green-700 dark:text-green-400 shrink-0" aria-hidden="true" />{t('payment.amount')}</dt>
               <dd className="pl-7 text-sm font-semibold text-gray-800 dark:text-gray-200">
-                  {Number(booking.amount).toLocaleString('fr-FR')} {booking.currency || 'XOF'}
-                  {paymentStatus && <span className="ml-2 font-normal text-gray-600 dark:text-gray-300">· {PAYMENT_LABELS[paymentStatus] ?? paymentStatus}</span>}
+                  {Number(booking.amount).toLocaleString(locale)} {booking.currency || 'XOF'}
+                  {paymentStatus && <span className="ml-2 font-normal text-gray-600 dark:text-gray-300">· {t(`payment.status.${paymentStatus}`, { defaultValue: paymentStatus })}</span>}
                 </dd>
             </div>
           )}
@@ -298,15 +293,15 @@ export default function BookingDetail() {
                   disabled={pay.isPending}
                   className="w-full rounded-xl bg-green-700 py-2.5 text-sm font-semibold text-white hover:bg-green-800 disabled:opacity-60"
                 >
-                  {pay.isPending ? 'Redirection…' : 'Payer en ligne'}
+                  {pay.isPending ? t('booking_detail.redirecting') : t('booking_detail.pay_online')}
                 </button>
-                {onlinePayment.simulated && <p className="mt-2 text-xs text-gray-500">Environnement de test : paiement simulé, aucun encaissement.</p>}
-                {pay.isError && <p role="alert" className="mt-2 text-sm text-red-600 dark:text-red-400">{getApiErrorMessage(pay.error, 'Impossible de lancer le paiement.')}</p>}
+                {onlinePayment.simulated && <p className="mt-2 text-xs text-gray-500">{t('booking_detail.payment_simulated')}</p>}
+                {pay.isError && <p role="alert" className="mt-2 text-sm text-red-600 dark:text-red-400">{getApiErrorMessage(pay.error, t('booking_detail.payment_error'))}</p>}
               </>
             ) : (
               <p className="flex gap-2 text-sm text-gray-700 dark:text-gray-300">
                 <Info className="w-4 h-4 mt-0.5 shrink-0 text-blue-600" aria-hidden="true" />
-                Le paiement en ligne n’est pas encore disponible. Votre réservation suit son cours ; aucun paiement n’est demandé sur la plateforme.
+                {t('booking_detail.payment_unavailable')}
               </p>
             )}
           </div>
@@ -314,7 +309,7 @@ export default function BookingDetail() {
 
         {booking.review && (
           <p className="text-sm text-gray-700 dark:text-gray-300">
-            Votre avis : <span className="text-yellow-500" aria-label={`${booking.review.rating} sur 5`}>{'★'.repeat(booking.review.rating)}</span> · {REVIEW_LABELS[booking.review.status]}
+            {t('booking_detail.your_review')} <span className="text-yellow-500" role="img" aria-label={t('common.out_of_5', { rating: booking.review.rating })}>{'★'.repeat(booking.review.rating)}</span> · {t(`reviews.status_${booking.review.status}`)}
           </p>
         )}
 
@@ -333,29 +328,29 @@ export default function BookingDetail() {
               ))}
               {canReview && (
                 <button onClick={() => openDialog('review')} className="flex-1 rounded-xl bg-green-700 py-2.5 text-sm font-semibold text-white hover:bg-green-800">
-                  Noter la prestation
+                  {t('booking_detail.rate_service')}
                 </button>
               )}
               {isClient && (status === 'in_progress' || status === 'completed') && (
                 <button onClick={() => openDialog('dispute')} className="flex-1 rounded-xl border border-orange-300 dark:border-orange-800 py-2.5 text-sm font-semibold text-orange-700 dark:text-orange-400 hover:bg-orange-50 dark:hover:bg-orange-900/20">
-                  Signaler un problème
+                  {t('booking_detail.report_problem')}
                 </button>
               )}
               {canCancel && (
                 <button onClick={() => openDialog('cancel')} className="flex-1 rounded-xl border border-red-300 dark:border-red-800 py-2.5 text-sm font-semibold text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20">
-                  Annuler
+                  {t('common.cancel')}
                 </button>
               )}
             </div>
             {isClient && paid && (status === 'pending' || status === 'accepted') && (
-              <p className="text-xs text-gray-600 dark:text-gray-400">Réservation payée : pour l’annuler, <Link to="/contact" className="underline">contactez le support</Link> (remboursement).</p>
+              <p className="text-xs text-gray-600 dark:text-gray-400">{t('booking_detail.paid_cancel_before')} <Link to="/contact" className="underline">{t('booking_detail.paid_cancel_link')}</Link> {t('booking_detail.paid_cancel_after')}</p>
             )}
           </>
         )}
 
         {counterpart && (isClient || isProvider) && (
           <button onClick={() => openDialog('report')} className="text-xs text-gray-500 dark:text-gray-400 hover:text-red-600 hover:underline">
-            Signaler {isClient ? 'ce prestataire' : 'ce client'}
+            {isClient ? t('booking_detail.report_provider') : t('booking_detail.report_client')}
           </button>
         )}
       </div>
@@ -366,9 +361,9 @@ export default function BookingDetail() {
           onClose={() => setDialog(null)}
           busy={action.isPending}
           error={actionError}
-          title={CONFIRMATIONS[dialog as Transition].title}
-          message={CONFIRMATIONS[dialog as Transition].message}
-          confirmLabel={CONFIRMATIONS[dialog as Transition].label}
+          title={t(`booking_detail.${dialog}_title`)}
+          message={t(`booking_detail.${dialog}_message`)}
+          confirmLabel={t(`booking_detail.${dialog}`)}
           danger={CONFIRMATIONS[dialog as Transition].danger}
           onConfirm={() => action.mutate({ path: dialog as Transition })}
         />
