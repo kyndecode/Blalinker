@@ -7,7 +7,6 @@ import App from './App';
 import { AppErrorBoundary } from './components/common/PageErrorBoundary';
 import { queryClient } from './services/queryClient';
 import './styles/globals.css';
-import 'leaflet/dist/leaflet.css';
 import './i18n';
 
 ReactDOM.createRoot(document.getElementById('root')!).render(

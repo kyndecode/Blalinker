@@ -28,9 +28,20 @@
     <link rel="icon" type="image/svg+xml" href="/bla-icon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
+    <!-- Connexion à l'API ouverte pendant le chargement du JavaScript (PERF-09). Sans attribut
+         crossorigin : les appels à l'API envoient les cookies, ils réutilisent cette connexion. -->
+    <link rel="preconnect" href="https://api.blalinker.com" />
+    <!-- Police Inter : demandée une seule fois, ici (plus d'@import bloquant dans le CSS). -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <!-- Coquille affichée avant le JavaScript (remplacée par l'application au démarrage). -->
+    <style>
+      .boot-shell { min-height: 100vh; background: #fff; }
+      .boot-shell__bar { height: 64px; background: #1a2744; display: flex; align-items: center; padding: 0 16px; }
+      .boot-shell__brand { color: #fff; font: 700 20px/1 Inter, system-ui, sans-serif; letter-spacing: .01em; }
+      @media (prefers-color-scheme: dark) { .boot-shell { background: #030712; } }
+    </style>
     <title>BLA Services : services à domicile partout en Afrique</title>
 
     <!-- Données structurées Schema.org -->
@@ -53,7 +64,7 @@
     </script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div class="boot-shell" aria-hidden="true"><div class="boot-shell__bar"><span class="boot-shell__brand">BLA Services</span></div></div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

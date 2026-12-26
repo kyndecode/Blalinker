@@ -101,7 +101,8 @@ describe('catégories dans la recherche', () => {
   it('mode carte : fil d’Ariane et titre sans la clé d’icône', async () => {
     getMock.mockImplementation((url: string) => Promise.resolve({ data: url === '/providers/search' ? { data: [], meta: { total: 0, page: 1, totalPages: 0 } } : url === '/categories' ? CATS : [] }));
     renderAt('/search?mode=map&category=batiment');
-    expect(await screen.findByRole('heading', { level: 1, name: 'Bâtiment' })).toBeInTheDocument();
+    // Carte chargée à la demande (module séparé) : premier rendu plus lent.
+    expect(await screen.findByRole('heading', { level: 1, name: 'Bâtiment' }, { timeout: 5000 })).toBeInTheDocument();
     expect(screen.queryByText(/building/)).not.toBeInTheDocument();
   });
 });
