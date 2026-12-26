@@ -13,6 +13,7 @@ import Header from './components/layout/Header';
 import Footer from './components/layout/Footer';
 import AnnouncementBar from './components/content/AnnouncementBar';
 import ScrollManager from './components/layout/ScrollManager';
+import MetaManager from './components/layout/MetaManager';
 import PageErrorBoundary from './components/common/PageErrorBoundary';
 import { WifiOff } from 'lucide-react';
 
@@ -122,6 +123,7 @@ export default function App() {
       )}
 
       <ScrollManager />
+      <MetaManager />
       <AnnouncementBar />
       <Header />
       {serverSlow && (

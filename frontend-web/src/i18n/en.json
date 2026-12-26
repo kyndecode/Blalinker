@@ -610,5 +610,44 @@
     "none_client": "You can rate a service once the job is completed.",
     "booking_fallback": "Booking",
     "reply_label": "Reply:"
+  },
+  "meta": {
+    "home_title": "{{brand}}: home services across Africa",
+    "title_pattern": "{{page}} | {{brand}}",
+    "default_description": "Find a verified provider near you (plumbing, electrical work, cleaning, beauty…), book online and pay with Mobile Money, anywhere in Africa.",
+    "page": {
+      "search": "Find a provider",
+      "about": "About us",
+      "help": "Help and FAQ",
+      "contact": "Contact and support",
+      "legal_notice": "Legal notice",
+      "privacy": "Privacy policy",
+      "terms": "Terms and conditions",
+      "provider": "Provider profile",
+      "provider_named": "{{name}}, service provider",
+      "content": "Information",
+      "login": "Sign in",
+      "register": "Create an account",
+      "forgot_password": "Forgot password",
+      "reset_password": "New password",
+      "verify": "Account verification",
+      "dashboard": "Dashboard",
+      "bookings": "My bookings",
+      "booking_new": "New booking",
+      "booking_detail": "Booking details",
+      "profile": "My profile",
+      "notifications": "Notifications",
+      "not_found": "Page not found"
+    },
+    "description": {
+      "search": "Search for providers by service and city, compare reviews and prices, then book online.",
+      "about": "Our mission: make everyday services simple, reliable and safe across Africa.",
+      "help": "Answers about accounts, bookings, payments and provider verification.",
+      "contact": "A question about your account, a booking or a payment? Send our team a message.",
+      "legal_notice": "Publisher, hosting and liability information for the {{brand}} platform.",
+      "privacy": "How {{brand}} collects, uses and protects your personal data.",
+      "terms": "Rules for using {{brand}}, for clients and providers.",
+      "provider": "{{name}}'s profile, services and reviews on {{brand}}."
+    }
   }
 }

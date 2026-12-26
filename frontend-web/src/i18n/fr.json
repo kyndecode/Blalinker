@@ -610,5 +610,44 @@
     "none_client": "Vous pourrez noter une prestation une fois la mission terminée.",
     "booking_fallback": "Réservation",
     "reply_label": "Réponse :"
+  },
+  "meta": {
+    "home_title": "{{brand}} : services à domicile partout en Afrique",
+    "title_pattern": "{{page}} | {{brand}}",
+    "default_description": "Trouvez près de chez vous un prestataire vérifié (plomberie, électricité, ménage, beauté…), réservez en ligne et payez en Mobile Money, partout en Afrique.",
+    "page": {
+      "search": "Trouver un prestataire",
+      "about": "À propos",
+      "help": "Aide et questions fréquentes",
+      "contact": "Contact et assistance",
+      "legal_notice": "Mentions légales",
+      "privacy": "Politique de confidentialité",
+      "terms": "Conditions générales d’utilisation",
+      "provider": "Profil du prestataire",
+      "provider_named": "{{name}}, prestataire",
+      "content": "Informations",
+      "login": "Connexion",
+      "register": "Créer un compte",
+      "forgot_password": "Mot de passe oublié",
+      "reset_password": "Nouveau mot de passe",
+      "verify": "Vérification du compte",
+      "dashboard": "Tableau de bord",
+      "bookings": "Mes réservations",
+      "booking_new": "Nouvelle réservation",
+      "booking_detail": "Détail de la réservation",
+      "profile": "Mon profil",
+      "notifications": "Notifications",
+      "not_found": "Page introuvable"
+    },
+    "description": {
+      "search": "Recherchez un prestataire par service et par ville, comparez les avis et les prix, puis réservez en ligne.",
+      "about": "Notre mission : rendre les services du quotidien simples, fiables et sûrs, partout en Afrique.",
+      "help": "Réponses aux questions sur le compte, les réservations, les paiements et la vérification des prestataires.",
+      "contact": "Une question sur votre compte, une réservation ou un paiement ? Écrivez à notre équipe.",
+      "legal_notice": "Éditeur, hébergement et responsabilité de la plateforme {{brand}}.",
+      "privacy": "Comment {{brand}} collecte, utilise et protège vos données personnelles.",
+      "terms": "Règles d’utilisation de {{brand}} pour les clients et les prestataires.",
+      "provider": "Profil, services et avis de {{name}} sur {{brand}}."
+    }
   }
 }

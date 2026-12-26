@@ -1,13 +1,19 @@
 import type { ReactNode } from 'react';
 import Markdown from './Markdown';
 import { usePublishedPage } from '../../hooks/useSiteContent';
+import { usePageMeta } from '../layout/MetaManager';
 
 /**
  * Page éditoriale administrable : affiche la version publiée depuis le back-office,
  * sinon le texte intégré au site (aucune page vide, aucune recompilation nécessaire).
+ * `pageMeta` : page libre (/page/:slug) dont le titre de l'onglet vient du contenu publié ;
+ * page absente = noindex.
  */
-export default function ManagedPage({ slug, fallback }: { slug: string; fallback: ReactNode }) {
+export default function ManagedPage({ slug, fallback, pageMeta = false }: { slug: string; fallback: ReactNode; pageMeta?: boolean }) {
   const { data: page, isLoading } = usePublishedPage(slug);
+  usePageMeta(pageMeta
+    ? { title: page?.title, description: page?.summary || undefined, noindex: !isLoading && !page }
+    : {});
 
   if (isLoading) {
     return (

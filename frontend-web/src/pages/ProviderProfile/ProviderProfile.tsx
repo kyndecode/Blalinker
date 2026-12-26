@@ -8,6 +8,8 @@ import SimilarProviders from '../../components/provider/SimilarProviders';
 import { MapPin, Star, CheckCircle, MessageSquare, Calendar } from 'lucide-react';
 import api from '../../services/api';
 import { formatLocale } from '../../utils/locale';
+import { usePageMeta } from '../../components/layout/MetaManager';
+import { BRAND_NAME } from '../../config/site';
 
 type ProviderCategory = {
   id?: string | number;
@@ -82,6 +84,12 @@ export default function ProviderProfile() {
   const user = useAuthStore((s) => s.user);
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const [reportOpen, setReportOpen] = useState(false);
+  const metaName = `${firstName} ${lastName}`.trim();
+  usePageMeta({
+    title: metaName ? t('meta.page.provider_named', { name: metaName }) : undefined,
+    description: metaName ? t('meta.description.provider', { name: metaName, brand: BRAND_NAME }) : undefined,
+    noindex: !isLoading && (isError || !provider),
+  });
 
   if (isLoading) {
     return (

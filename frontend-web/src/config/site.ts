@@ -11,6 +11,15 @@
  */
 const env = import.meta.env as Record<string, string | undefined>;
 
+/**
+ * Nom de marque affiché (titres, textes, pied de page) : source unique, injectée dans les
+ * traductions par la variable {{brand}}. Changer de nom = modifier cette seule ligne.
+ */
+export const BRAND_NAME = 'BLA Services';
+
+/** Adresse publique du site (canonique, Open Graph). */
+export const SITE_URL = 'https://www.blalinker.com';
+
 function clean(value: string | undefined): string | undefined {
   const v = value?.trim();
   return v ? v : undefined;
