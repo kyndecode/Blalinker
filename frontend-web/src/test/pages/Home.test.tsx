@@ -178,3 +178,21 @@ describe('Accueil : raccourcis alignés sur les vraies catégories, liens (E2E-0
     for (const k of ['plumber', 'electrician', 'carpenter', 'ac']) expect(screen.queryByText(tr(`home.quick.${k}`))).not.toBeInTheDocument();
   });
 });
+
+describe('Accueil : contraste du haut de page (UX-09)', () => {
+  // Fond en dégradé : axe ne conclut pas. Calcul manuel sur green-700 : texte blanc 70 % sur
+  // bg-white/10 = 2,87:1 ; blanc sur bg-black/20 = 7,07:1 (seuil 4,5:1 en 12 px).
+  it('pastille et raccourcis : texte blanc plein sur fond assombri', async () => {
+    mockApi([], [], { '/categories': [{ id: 'c1', name: 'Batiment & Travaux', slug: 'batiment', iconUrl: 'building', children: [
+      { id: 'c2', name: 'Plomberie', slug: 'plomberie' },
+    ] }] });
+    renderHome();
+    const chips = await screen.findByRole('navigation', { name: tr('home.quick_aria') });
+    const pill = screen.getByTestId('home-countries');
+    for (const el of [pill, within(chips).getByRole('link', { name: 'Plomberie' })]) {
+      expect(el.className).toMatch(/\bbg-black\/20\b/);
+      expect(el.className).toMatch(/(^|\s)text-white(\s|$)/);
+      expect(el.className).not.toMatch(/text-white\/(60|70|80)|bg-white\/10/);
+    }
+  });
+});

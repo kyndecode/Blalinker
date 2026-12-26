@@ -122,8 +122,8 @@ export default function Home() {
         </div>
 
         <div className="relative mx-auto max-w-4xl px-4 py-24 sm:py-32 text-center">
-          <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-1.5 text-xs font-medium text-white/80 backdrop-blur-sm" data-testid="home-countries">
-            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-orange-400" />
+          <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/30 bg-black/20 px-4 py-1.5 text-xs font-medium text-white backdrop-blur-sm" data-testid="home-countries">
+            <span aria-hidden="true" className="h-1.5 w-1.5 motion-safe:animate-pulse rounded-full bg-orange-400" />
             {t('home.available_in')}
           </div>
 
@@ -147,7 +147,7 @@ export default function Home() {
             role="search"
           >
             <div className="relative flex-1">
-              <svg className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <svg aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
               </svg>
               <input
@@ -173,7 +173,7 @@ export default function Home() {
                 <Link
                   key={sub.id}
                   to={`/search?category=${encodeURIComponent(sub.slug)}`}
-                  className="rounded-full border border-white/30 bg-white/10 px-3 py-1 text-xs text-white/70 backdrop-blur-sm transition-colors hover:bg-white/20 hover:text-white"
+                  className="rounded-full border border-white/30 bg-black/20 px-3 py-1 text-xs text-white backdrop-blur-sm transition-colors hover:bg-black/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                 >
                   {sub.name}
                 </Link>
