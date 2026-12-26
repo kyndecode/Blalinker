@@ -180,9 +180,11 @@ describe('Accueil : raccourcis alignés sur les vraies catégories, liens (E2E-0
 });
 
 describe('Accueil : contraste du haut de page (UX-09)', () => {
-  // Fond en dégradé : axe ne conclut pas. Calcul manuel sur green-700 : texte blanc 70 % sur
-  // bg-white/10 = 2,87:1 ; blanc sur bg-black/20 = 7,07:1 (seuil 4,5:1 en 12 px).
-  it('pastille et raccourcis : texte blanc plein sur fond assombri', async () => {
+  // Fond en dégradé : axe ne conclut pas. Calcul manuel sur green-700 (vert le plus clair) :
+  // blanc 70 % sur bg-white/10 = 2,87:1 ; blanc plein sur bg-white/10 = 4,17:1 (insuffisant en
+  // 12 px) ; blanc plein directement sur le vert = 5,01:1. Couleurs du site conservées : aucune
+  // nouvelle teinte, seul le voile blanc qui éclaircissait le fond est retiré.
+  it('pastille et raccourcis : texte blanc plein sur le vert du site, sans voile blanc', async () => {
     mockApi([], [], { '/categories': [{ id: 'c1', name: 'Batiment & Travaux', slug: 'batiment', iconUrl: 'building', children: [
       { id: 'c2', name: 'Plomberie', slug: 'plomberie' },
     ] }] });
@@ -190,9 +192,8 @@ describe('Accueil : contraste du haut de page (UX-09)', () => {
     const chips = await screen.findByRole('navigation', { name: tr('home.quick_aria') });
     const pill = screen.getByTestId('home-countries');
     for (const el of [pill, within(chips).getByRole('link', { name: 'Plomberie' })]) {
-      expect(el.className).toMatch(/\bbg-black\/20\b/);
       expect(el.className).toMatch(/(^|\s)text-white(\s|$)/);
-      expect(el.className).not.toMatch(/text-white\/(60|70|80)|bg-white\/10/);
+      expect(el.className).not.toMatch(/text-white\/(60|70|80)|(^|\s)bg-white\/10|bg-black/);
     }
   });
 });

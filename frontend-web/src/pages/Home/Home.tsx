@@ -122,7 +122,7 @@ export default function Home() {
         </div>
 
         <div className="relative mx-auto max-w-4xl px-4 py-24 sm:py-32 text-center">
-          <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/30 bg-black/20 px-4 py-1.5 text-xs font-medium text-white backdrop-blur-sm" data-testid="home-countries">
+          <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/30 px-4 py-1.5 text-xs font-medium text-white" data-testid="home-countries">
             <span aria-hidden="true" className="h-1.5 w-1.5 motion-safe:animate-pulse rounded-full bg-orange-400" />
             {t('home.available_in')}
           </div>
@@ -173,7 +173,7 @@ export default function Home() {
                 <Link
                   key={sub.id}
                   to={`/search?category=${encodeURIComponent(sub.slug)}`}
-                  className="rounded-full border border-white/30 bg-black/20 px-3 py-1 text-xs text-white backdrop-blur-sm transition-colors hover:bg-black/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                  className="rounded-full border border-white/30 px-3 py-1 text-xs text-white transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                 >
                   {sub.name}
                 </Link>
