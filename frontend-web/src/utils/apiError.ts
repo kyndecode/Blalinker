@@ -93,7 +93,9 @@ export function classifyApiError(error: unknown): ClassifiedApiError {
   const byCode = codeMessage(code);
   const base = { status, code, fieldErrors };
   const own = (kind: ApiErrorKind, message: string | undefined, key: string, fallback: string): ClassifiedApiError => {
-    const precise = byCode ?? message;
+    // Site français : le texte précis du serveur d'abord (il peut porter un détail), sinon
+    // celui du code. Site anglais : le texte du code (le serveur répond en français).
+    const precise = french ? (message ?? byCode) : (byCode ?? message);
     return { ...base, kind, message: precise ?? tr(key, fallback), generic: !precise };
   };
 

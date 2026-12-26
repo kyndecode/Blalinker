@@ -61,8 +61,9 @@ describe('adresse ou numéro déjà utilisés', () => {
 });
 
 describe('site en français', () => {
-  it('code connu : texte du code ; message précis du serveur gardé sinon', () => {
-    expect(getApiErrorMessage(httpError(403, { error: 'Mot de passe actuel requis', code: 'CURRENT_PASSWORD_REQUIRED' }))).toBe(fr.errors.codes.CURRENT_PASSWORD_REQUIRED);
+  it('message précis du serveur (français) gardé ; texte du code seulement s’il manque', () => {
+    expect(getApiErrorMessage(httpError(403, { error: 'Mot de passe actuel requis.', code: 'CURRENT_PASSWORD_REQUIRED' }))).toBe('Mot de passe actuel requis.');
+    expect(getApiErrorMessage(httpError(403, { code: 'CURRENT_PASSWORD_REQUIRED' }))).toBe(fr.errors.codes.CURRENT_PASSWORD_REQUIRED);
     expect(getApiErrorMessage(httpError(401, { error: 'Identifiants incorrects' }))).toBe('Identifiants incorrects');
   });
 });
