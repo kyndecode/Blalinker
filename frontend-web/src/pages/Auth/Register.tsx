@@ -71,7 +71,8 @@ function buildSchema(t: TFunction) {
 
 type FormData = z.infer<ReturnType<typeof buildSchema>>;
 
-const PAGE = 'min-h-screen bg-gray-50 dark:bg-gray-950 flex items-center justify-center p-4';
+// Pas de hauteur d'écran entière sous l'en-tête : sur mobile, la carte commence en haut (UX-15).
+const PAGE = 'bg-gray-50 dark:bg-gray-950 flex items-start sm:items-center justify-center px-4 py-6 sm:py-12 sm:min-h-[calc(100vh-4rem)]';
 const CARD = 'w-full max-w-sm bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 shadow-sm p-8';
 
 export default function Register() {
