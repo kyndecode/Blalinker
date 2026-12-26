@@ -7,6 +7,7 @@ import axios from 'axios';
 import { env } from './env';
 import { logger } from './logger';
 import { maskEmail } from '../utils/mask.util';
+import { escapeHtml } from '../utils/html.util';
 
 const BREVO_API_URL = 'https://api.brevo.com/v3/smtp/email';
 
@@ -292,6 +293,21 @@ export const emailTemplates = {
       <p style="color:#4b5563;font-size:14px">
         Si c'était vous, ignorez ce message.<br>
         Sinon, <a href="${process.env.APP_URL}/reset-password" style="color:#dc2626;font-weight:700">changez votre mot de passe immédiatement</a>.
+      </p>
+    `),
+  }),
+
+  /** Avis envoyé à l'ANCIENNE adresse après un changement d'adresse e-mail (adresse nouvelle masquée). */
+  emailChanged: (maskedNewEmail: string) => ({
+    subject: 'Adresse e-mail de votre compte modifiée | BLA',
+    html: baseTemplate(`
+      <h2 style="color:#111827;font-size:20px;margin:0 0 12px">Adresse e-mail modifiée</h2>
+      <p style="color:#4b5563;font-size:15px;line-height:1.6">
+        L'adresse e-mail de votre compte vient d'être remplacée par <strong>${escapeHtml(maskedNewEmail)}</strong>.
+      </p>
+      <p style="color:#4b5563;font-size:14px">
+        Si vous n'êtes pas à l'origine de ce changement, écrivez-nous sans attendre à
+        <a href="mailto:contact@blalinker.com" style="color:#dc2626;font-weight:700">contact@blalinker.com</a>.
       </p>
     `),
   }),

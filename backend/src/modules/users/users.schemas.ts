@@ -7,7 +7,9 @@ export const updateMeSchema = z.object({
   bio: z.string().trim().max(500, 'Bio trop longue').optional().or(z.literal('')),
   city: z.string().trim().max(100, 'Ville trop longue').optional().or(z.literal('')),
   country: z.string().trim().toUpperCase().max(10, 'Pays invalide').optional().or(z.literal('')),
-}).refine((data) => Object.values(data).some((value) => value !== undefined), {
+  // Exigé seulement si l'adresse e-mail change (jamais renvoyé, jamais journalisé).
+  currentPassword: z.string().min(1, 'Mot de passe actuel requis').max(128, 'Mot de passe trop long').optional(),
+}).refine(({ currentPassword: _ignored, ...data }) => Object.values(data).some((value) => value !== undefined), {
   message: 'Aucune donnée à mettre à jour',
 });
 

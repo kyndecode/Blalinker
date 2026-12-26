@@ -18,6 +18,43 @@ export function makeStore(prefix: string): Store | undefined {
   return new RedisStore({ sendCommand: sendCommand as never, prefix }) as unknown as Store;
 }
 
+export interface DedicatedLimiterOptions {
+  /** Préfixe des clés Redis (distinct pour chaque limiteur). */
+  prefix: string;
+  windowMs: number;
+  max: number;
+  /** Code renvoyé avec la réponse 429 (le site le traduit). */
+  code: string;
+  /** Message lisible, en français, renvoyé avec la réponse 429. */
+  message: string;
+  keyGenerator?: (req: Request) => string;
+  skip?: (req: Request) => boolean;
+  /** Seules les réponses jugées « en échec » sont comptées (ex. mot de passe refusé). */
+  countOnly?: (req: Request, res: Response) => boolean;
+}
+
+/**
+ * Limiteur dédié à une action sensible (envoi d'e-mail, vérification de mot de passe).
+ * Même mécanisme que les limiteurs existants : express-rate-limit + Redis partagé.
+ */
+export function dedicatedLimiter(options: DedicatedLimiterOptions) {
+  return rateLimit({
+    windowMs: options.windowMs,
+    limit: options.max,
+    standardHeaders: true,
+    legacyHeaders: false,
+    store: makeStore(options.prefix),
+    ...(options.keyGenerator ? { keyGenerator: options.keyGenerator } : {}),
+    ...(options.skip ? { skip: options.skip } : {}),
+    ...(options.countOnly
+      ? { skipSuccessfulRequests: true, requestWasSuccessful: (req: Request, res: Response) => !options.countOnly!(req, res) }
+      : {}),
+    handler: (_req: Request, res: Response) => {
+      res.status(429).json({ error: options.message, code: options.code });
+    },
+  });
+}
+
 /** Applique tous les middlewares de sécurité sur l'app Express */
 export function applySecurityMiddlewares(app: Express) {
 
