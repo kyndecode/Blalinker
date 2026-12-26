@@ -22,7 +22,7 @@
 
 jest.mock('../../src/config/database', () => ({
   prisma: {
-    user: { findFirst: jest.fn(), findUnique: jest.fn(), create: jest.fn(), update: jest.fn() },
+    user: { findFirst: jest.fn(), findUnique: jest.fn(), create: jest.fn(), update: jest.fn(), updateMany: jest.fn() },
     userSession: {
       create: jest.fn(),
       delete: jest.fn(),
@@ -244,15 +244,14 @@ describe('AuthService', () => {
       (mockUser.findFirst as jest.Mock).mockResolvedValue({ ...fakeUser, status: 'pending' });
       (mockOtp.findFirst as jest.Mock).mockResolvedValue(fakeOtp);
       (mockOtp.update as jest.Mock).mockResolvedValue({});
-      (mockUser.update as jest.Mock).mockResolvedValue({ ...fakeUser, status: 'active' });
+      (mockUser.updateMany as jest.Mock).mockResolvedValue({ count: 1 });
       (mockSession.create as jest.Mock).mockResolvedValue({ id: SESSION_ID });
 
       const result = await authService.verifyRegistration(fakeUser.phone, undefined, '123456');
 
       expect(result).toHaveProperty('accessToken');
-      expect(mockUser.update).toHaveBeenCalledWith(
-        expect.objectContaining({ data: expect.objectContaining({ status: 'active' }) })
-      );
+      // Activation conditionnelle : seul un compte encore « en attente » passe à « actif ».
+      expect(mockUser.updateMany).toHaveBeenCalledWith({ where: { id: USER_ID, status: 'pending' }, data: { status: 'active' } });
     });
 
     it('throws 404 when user is not found', async () => {
@@ -393,5 +392,25 @@ describe('AuthService : adresse ou numéro déjà utilisé (E2E-13)', () => {
     (mockOtp.create as jest.Mock).mockResolvedValue({ id: 'otp-5' });
     const result = await authService.register(input, '127.0.0.1');
     expect(result.message).toBe('Compte déjà créé mais non vérifié. Un nouveau code de vérification a été envoyé.');
+  });
+});
+
+describe('AuthService : un compte banni ou suspendu ne se réactive jamais par un code d\'inscription (SEC-01)', () => {
+  beforeEach(() => jest.clearAllMocks());
+
+  it.each(['banned', 'suspended'] as const)('renvoi d\'un code d\'inscription refusé pour un compte %s', async (status) => {
+    (mockUser.findFirst as jest.Mock).mockResolvedValue({ ...fakeUser, status });
+    await expect(authService.resendOtp(fakeUser.phone, undefined, 'registration', '127.0.0.1'))
+      .rejects.toMatchObject({ status: 409 });
+    expect(mockOtp.create).not.toHaveBeenCalled();
+  });
+
+  it.each(['banned', 'suspended', 'active'] as const)('vérification d\'inscription refusée pour un compte %s : statut inchangé, aucun jeton', async (status) => {
+    (mockUser.findFirst as jest.Mock).mockResolvedValue({ ...fakeUser, status });
+    (mockOtp.findFirst as jest.Mock).mockResolvedValue(fakeOtp);
+    await expect(authService.verifyRegistration(fakeUser.phone, undefined, '123456')).rejects.toMatchObject({ status: 409 });
+    expect(mockUser.update).not.toHaveBeenCalledWith(expect.objectContaining({ data: { status: 'active' } }));
+    expect(mockUser.updateMany).not.toHaveBeenCalled();
+    expect(mockSession.create).not.toHaveBeenCalled();
   });
 });

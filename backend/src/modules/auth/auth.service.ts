@@ -139,13 +139,21 @@ export class AuthService {
   async verifyRegistration(phone: string | undefined, email: string | undefined, code: string) {
     const user = await this._findUserByContact(phone, email);
     if (!user) throw Object.assign(new Error('Utilisateur introuvable'), { status: 404 });
+    // Seul un compte EN ATTENTE s'active par ce code : jamais un compte banni ou suspendu.
+    if (user.status !== 'pending') {
+      throw Object.assign(new Error('Ce compte n’est pas en attente de vérification.'), { status: 409, code: 'NOT_PENDING' });
+    }
 
     await this._validateOtp(user.id, code, 'registration');
 
-    await prisma.user.update({
-      where: { id: user.id },
+    // Condition répétée dans la mise à jour : aucun changement si le statut a changé entre-temps.
+    const activated = await prisma.user.updateMany({
+      where: { id: user.id, status: 'pending' },
       data:  { status: 'active' },
     });
+    if (activated.count !== 1) {
+      throw Object.assign(new Error('Ce compte n’est pas en attente de vérification.'), { status: 409, code: 'NOT_PENDING' });
+    }
 
     if (user.email) {
       void sendEmail({
@@ -179,7 +187,9 @@ export class AuthService {
     const user = await this._findUserByContact(phone, email);
     if (!user) throw Object.assign(new Error('Utilisateur introuvable'), { status: 404 });
 
-    if (purpose === 'registration' && user.status === 'active') {
+    // Code d'inscription : seulement pour un compte en attente (un compte banni ou suspendu ne
+    // doit jamais pouvoir se réactiver par ce chemin).
+    if (purpose === 'registration' && user.status !== 'pending') {
       throw Object.assign(new Error('Compte déjà vérifié'), { status: 409 });
     }
 
