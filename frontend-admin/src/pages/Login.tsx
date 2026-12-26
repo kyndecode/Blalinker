@@ -1,12 +1,13 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import api from '../services/api';
 import { useAdminAuthStore } from '../store/adminAuthStore';
-import { Shield } from 'lucide-react';
+import { Loader2, Shield } from 'lucide-react';
 import { ADMIN_NOTICE_KEY } from '../services/sessionNotice';
+import { formatSentTime, loginText, resolveLoginLang, type LoginTextKey } from '../i18n/login';
 
 const schema = z.object({
   email: z.string().trim().min(1, 'Saisissez votre adresse e-mail.').email('Veuillez saisir une adresse e-mail valide.'),
@@ -50,8 +51,11 @@ function isAdminRole(role: string | undefined): role is 'admin' | 'super_admin' 
   return role === 'admin' || role === 'super_admin';
 }
 
-/** Au-delà de ce délai, on signale que le serveur est peut-être en train de démarrer. */
-const SLOW_REQUEST_HINT_MS = 8_000;
+/**
+ * Au-delà de ce délai, on signale que le serveur est en train de démarrer (hébergement gratuit :
+ * 30 à 40 s de réveil) et qu'un nouveau clic enverrait un nouveau code.
+ */
+export const SERVER_WAKE_HINT_MS = 4_000;
 
 export function getFriendlyError(err: unknown): string {
   if (typeof navigator !== 'undefined' && !navigator.onLine) {
@@ -102,13 +106,32 @@ export default function AdminLogin() {
   const [otpCode, setOtpCode] = useState('');
   const [mfa, setMfa] = useState<{ step: MfaStep; tempToken: string; email: string } | null>(null);
   const [cooldown, setCooldown] = useState(0);
+  // Heure de réception du dernier code e-mail : aide à repérer le bon message dans la messagerie.
+  const [codeSentAt, setCodeSentAt] = useState<Date | null>(null);
+  const [lang] = useState(resolveLoginLang);
+  const t = (key: LoginTextKey, vars?: Record<string, string | number>) => loginText(lang, key, vars);
+
+  // Verrou synchrone : posé avant toute attente, il empêche un second envoi (double clic,
+  // touche Entrée répétée) pendant que la validation ou la requête est en cours.
+  const busyRef = useRef(false);
+  const runExclusive = async (task: () => Promise<void>) => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setLoading(true);
+    try {
+      await task();
+    } finally {
+      busyRef.current = false;
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
     if (!loading) {
       setSlow(false);
       return;
     }
-    const timer = setTimeout(() => setSlow(true), SLOW_REQUEST_HINT_MS);
+    const timer = setTimeout(() => setSlow(true), SERVER_WAKE_HINT_MS);
     return () => clearTimeout(timer);
   }, [loading]);
 
@@ -177,7 +200,6 @@ export default function AdminLogin() {
   };
 
   const onSubmit = async (data: FormData) => {
-    setLoading(true);
     setError('');
     setInfo('');
 
@@ -198,22 +220,25 @@ export default function AdminLogin() {
         }
 
         setOtpCode('');
-        setMfa({ step: auth.mfaMethod === 'totp' ? 'totp' : 'email-otp', tempToken: auth.tempToken, email: data.email });
+        const step: MfaStep = auth.mfaMethod === 'totp' ? 'totp' : 'email-otp';
+        setCodeSentAt(step === 'email-otp' ? new Date() : null);
+        setMfa({ step, tempToken: auth.tempToken, email: data.email });
         return;
       }
 
       await completeSession(auth, data.email);
     } catch (err: unknown) {
       setError(getFriendlyError(err));
-    } finally {
-      setLoading(false);
     }
   };
 
-  const onVerifyMfa = async (event: FormEvent<HTMLFormElement>) => {
+  const submitCredentials = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    void runExclusive(() => handleSubmit(onSubmit)(event));
+  };
+
+  const verifyMfa = async () => {
     if (!mfa) return;
-    setLoading(true);
     setError('');
 
     try {
@@ -227,14 +252,16 @@ export default function AdminLogin() {
       await completeSession(res.data, mfa.email || getValues('email'));
     } catch (err: unknown) {
       setError(getFriendlyError(err));
-    } finally {
-      setLoading(false);
     }
   };
 
-  const requestEmailCode = async () => {
+  const onVerifyMfa = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    void runExclusive(verifyMfa);
+  };
+
+  const sendEmailCode = async () => {
     if (!mfa) return;
-    setLoading(true);
     setError('');
     setInfo('');
 
@@ -243,15 +270,18 @@ export default function AdminLogin() {
         tempToken: mfa.tempToken,
       });
       goToStep('totp-email');
+      setCodeSentAt(new Date());
       setInfo(`Code envoyé à ${res.data.sentTo}. Valable 10 minutes.`);
       setCooldown(res.data.cooldownSeconds ?? 60);
     } catch (err: unknown) {
       const retryAfter = (err as { response?: { data?: { retryAfter?: number } } }).response?.data?.retryAfter;
       if (retryAfter) setCooldown(retryAfter);
       setError(getFriendlyError(err));
-    } finally {
-      setLoading(false);
     }
+  };
+
+  const requestEmailCode = () => {
+    void runExclusive(sendEmailCode);
   };
 
   const backToCredentials = () => {
@@ -263,6 +293,19 @@ export default function AdminLogin() {
 
   const isRecovery = mfa?.step === 'recovery';
   const codeReady = isRecovery ? otpCode.replace(/[^A-Za-z0-9]/g, '').length === 10 : otpCode.length === 6;
+
+  const busyLabel = (label: string) => (
+    <span className="inline-flex items-center justify-center gap-2">
+      <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+      {label}
+    </span>
+  );
+  const wakeHint = slow && (
+    <p role="status" className="text-xs text-gray-400">{t('serverWaking')}</p>
+  );
+  const sentAtHint = codeSentAt && (
+    <p className="text-xs text-gray-400 mt-1">{t('lastCodeSentAt', { time: formatSentTime(codeSentAt, lang) })}</p>
+  );
 
   return (
     <div className="min-h-screen bg-[#0f1829] flex items-center justify-center px-4">
@@ -277,7 +320,7 @@ export default function AdminLogin() {
 
         <div className="bg-[#1a2744] rounded-2xl p-8 shadow-2xl border border-white/10">
           {!mfa ? (
-            <form onSubmit={handleSubmit(onSubmit)} className="space-y-5" noValidate>
+            <form onSubmit={submitCredentials} className="space-y-5" noValidate aria-busy={loading}>
               {sessionNotice && (
                 <div role="status" className="bg-blue-900/30 border border-blue-700 rounded-lg px-4 py-3 text-blue-200 text-sm">
                   <span aria-hidden="true">ℹ </span>{sessionNotice}
@@ -319,18 +362,14 @@ export default function AdminLogin() {
                 </div>
               )}
 
-              {slow && (
-                <p role="status" className="text-xs text-gray-400">
-                  Le serveur se réveille (cela peut prendre jusqu'à une minute). Ne relancez pas la connexion.
-                </p>
-              )}
+              {wakeHint}
 
-              <button type="submit" disabled={loading} className={primaryButton}>
-                {loading ? 'Connexion...' : 'Se connecter'}
+              <button type="submit" disabled={loading} aria-busy={loading} className={primaryButton}>
+                {loading ? busyLabel(t('submitting')) : t('submit')}
               </button>
             </form>
           ) : (
-            <form onSubmit={onVerifyMfa} className="space-y-5">
+            <form onSubmit={onVerifyMfa} className="space-y-5" aria-busy={loading}>
               <div>
                 {mfa.step === 'totp' && (
                   <>
@@ -367,15 +406,18 @@ export default function AdminLogin() {
                   <>
                     <p className="text-xs text-gray-400 mt-2">Code envoyé sur {mfa.email}</p>
                     <p className="text-xs text-gray-400 mt-1">
-                      Si vous avez reçu plusieurs e-mails, seul le code du plus récent est valide (10 minutes).
-                      Pensez à vérifier les courriers indésirables.
+                      {t('onlyLatestValid')} Pensez à vérifier les courriers indésirables.
                     </p>
+                    {sentAtHint}
                   </>
                 )}
                 {mfa.step === 'totp-email' && (
-                  <p className="text-xs text-gray-400 mt-2">
-                    Seul le code du plus récent e-mail est valide. Pensez à vérifier les courriers indésirables.
-                  </p>
+                  <>
+                    <p className="text-xs text-gray-400 mt-2">
+                      Seul le code du plus récent e-mail est valide. Pensez à vérifier les courriers indésirables.
+                    </p>
+                    {sentAtHint}
+                  </>
                 )}
               </div>
 
@@ -391,16 +433,20 @@ export default function AdminLogin() {
                 </div>
               )}
 
-              <button type="submit" disabled={loading || !codeReady} className={primaryButton}>
-                {loading ? 'Verification...' : 'Verifier le code'}
+              {wakeHint}
+
+              <button type="submit" disabled={loading || !codeReady} aria-busy={loading} className={primaryButton}>
+                {loading ? busyLabel(t('verifying')) : t('verify')}
               </button>
 
               {mfa.step === 'totp' && (
                 <>
-                  <button type="button" onClick={requestEmailCode} disabled={loading || cooldown > 0} className={linkButton}>
-                    {cooldown > 0
-                      ? `Je n'ai pas accès à mon application d'authentification (patientez ${cooldown} s)`
-                      : "Je n'ai pas accès à mon application d'authentification"}
+                  <button type="button" onClick={requestEmailCode} disabled={loading || cooldown > 0} aria-busy={loading} className={linkButton}>
+                    {loading
+                      ? t('sending')
+                      : cooldown > 0
+                        ? `Je n'ai pas accès à mon application d'authentification (patientez ${cooldown} s)`
+                        : "Je n'ai pas accès à mon application d'authentification"}
                   </button>
                   <button type="button" onClick={() => goToStep('recovery')} className={linkButton}>
                     Utiliser un code de récupération
@@ -410,8 +456,8 @@ export default function AdminLogin() {
 
               {mfa.step === 'totp-email' && (
                 <>
-                  <button type="button" onClick={requestEmailCode} disabled={loading || cooldown > 0} className={linkButton}>
-                    {cooldown > 0 ? `Renvoyer un code (dans ${cooldown} s)` : 'Renvoyer un code'}
+                  <button type="button" onClick={requestEmailCode} disabled={loading || cooldown > 0} aria-busy={loading} className={linkButton}>
+                    {loading ? t('sending') : cooldown > 0 ? t('resendIn', { seconds: cooldown }) : t('resend')}
                   </button>
                   <button type="button" onClick={() => goToStep('totp')} className={linkButton}>
                     Utiliser l'application d'authentification
@@ -425,7 +471,8 @@ export default function AdminLogin() {
                 </button>
               )}
 
-              <button type="button" onClick={backToCredentials} className={linkButton}>
+              {/* Pendant une requête, revenir en arrière puis se reconnecter enverrait un nouveau code. */}
+              <button type="button" onClick={backToCredentials} disabled={loading} className={linkButton}>
                 Retour à la connexion
               </button>
             </form>
