@@ -3,7 +3,8 @@
     "name": "BLA",
     "tagline": "Trouvez le bon professionnel,",
     "tagline2": "en quelques secondes",
-    "session_loading": "Chargement de votre session…"
+    "session_loading": "Chargement de votre session…",
+    "server_waking": "Le serveur démarre, la réponse peut prendre jusqu’à une minute. Merci de ne pas recliquer."
   },
   "nav": {
     "home": "Accueil",
@@ -22,7 +23,7 @@
     "register": "Créer un compte",
     "logout": "Se déconnecter",
     "phone": "Numéro de téléphone",
-    "email": "Email",
+    "email": "E-mail",
     "password": "Mot de passe",
     "password_min": "Minimum 8 caractères",
     "otp_title": "Vérification",
@@ -46,16 +47,16 @@
     "phone_format_helper": "Le numéro sera envoyé au format international ({{dialCode}}...). Longueur attendue : {{min}} à {{max}} chiffres.",
     "phone_format_helper_exact": "Le numéro sera envoyé au format international ({{dialCode}}...). Longueur attendue : {{min}} chiffres.",
     "email_placeholder": "vous@exemple.com",
-    "password_rules": "8 caractères minimum, une majuscule et un chiffre",
+    "password_rules": "8 caractères minimum, avec une majuscule, une minuscule et un chiffre",
     "register_submit": "Créer mon compte",
     "register_error": "Erreur lors de l'inscription",
     "login_subtitle": "Accédez à votre espace BLA Services",
-    "phone_or_email": "Téléphone ou email",
+    "phone_or_email": "Téléphone ou e-mail",
     "phone_or_email_placeholder": "+221 77 000 00 00 ou email@exemple.com",
-    "otp_label": "Code OTP",
+    "otp_label": "Code de vérification",
     "otp_invalid": "Code incorrect",
     "otp_sent_to": "Code envoyé au",
-    "otp_input_label": "Entrer le code OTP à 6 chiffres",
+    "otp_input_label": "Saisissez le code à 6 chiffres",
     "otp_digit": "Chiffre",
     "otp_resend_in": "Renvoyer dans {{seconds}}s",
     "otp_resend_error": "Erreur lors du renvoi du code",
@@ -78,7 +79,21 @@
     "back_to_login": "Retour à la connexion",
     "otp_format": "Saisissez le code à 6 chiffres reçu.",
     "phone_invalid_length": "Numéro invalide : {{length}} chiffres attendus pour ce pays.",
-    "phone_invalid": "Le numéro de téléphone ne respecte pas le format attendu."
+    "phone_invalid": "Le numéro de téléphone ne respecte pas le format attendu.",
+    "first_name_required": "Le prénom est requis.",
+    "first_name_too_long": "Prénom trop long.",
+    "last_name_required": "Le nom est requis.",
+    "last_name_too_long": "Nom trop long.",
+    "phone_required": "Numéro de téléphone requis.",
+    "phone_too_long": "Numéro trop long.",
+    "password_uppercase": "Au moins une majuscule.",
+    "password_lowercase": "Au moins une minuscule.",
+    "password_digit": "Au moins un chiffre.",
+    "reset_title": "Choisissez un nouveau mot de passe",
+    "google_error_timeout": "La connexion Google a pris trop de temps. Réessayez.",
+    "google_error_cancelled": "Connexion Google annulée.",
+    "google_error_no_credential": "Aucun compte Google n’a été transmis. Réessayez.",
+    "email_required": "Saisissez votre adresse e-mail."
   },
   "search": {
     "title": "Trouver un prestataire",
@@ -105,7 +120,9 @@
     "next": "Suivant",
     "results_one": "{{count}} prestataire trouvé",
     "results_other": "{{count}} prestataires trouvés",
-    "rating_min": "{{rating}} étoiles et plus"
+    "rating_min": "{{rating}} étoiles et plus",
+    "keyword_city_link": "Recherche par mot-clé et par ville",
+    "max_price_placeholder": "Ex. : 15000"
   },
   "provider": {
     "rating": "{{rating}} sur 5",
@@ -118,7 +135,9 @@
     "book": "Réserver",
     "verified": "Identité vérifiée",
     "reviews_one": "{{count}} avis",
-    "reviews_other": "{{count}} avis"
+    "reviews_other": "{{count}} avis",
+    "premium_title": "Prestataire Premium",
+    "view_profile": "Voir le profil"
   },
   "booking": {
     "new": "Nouvelle réservation",
@@ -178,7 +197,7 @@
     "stats_completed_missions": "Missions réalisées",
     "stats_average_rating": "Note moyenne ({{count}} avis)",
     "categories_title": "Nos services",
-    "categories_sub": "Cliquez sur un service pour trouver des professionnels disponibles",
+    "categories_sub": "Choisissez une catégorie pour trouver des professionnels disponibles",
     "how_title": "Comment ça marche ?",
     "how_sub": "Simple, rapide et sécurisé",
     "step1_title": "Recherchez",
@@ -194,14 +213,16 @@
     "search_btn": "Chercher",
     "available_countries": "Disponible partout en Afrique",
     "available_in": "Disponible partout en Afrique",
-    "hero_subtitle": "Plombiers, électriciens, menuisiers: des prestataires vérifiés et notés, près de chez vous.",
+    "hero_subtitle": "Plombiers, électriciens, menuisiers : des prestataires vérifiés et notés, près de chez vous.",
     "search_placeholder": "Quel service recherchez-vous ?",
     "search_aria": "Rechercher un service",
     "quick": {
       "plumber": "Plombier",
       "electrician": "Électricien",
       "carpenter": "Menuisier",
-      "ac": "Climatisation"
+      "ac": "Climatisation",
+      "cleaning": "Ménage",
+      "hairdresser": "Coiffure"
     },
     "categories": {
       "batiment": {
@@ -278,10 +299,10 @@
     "privacy": "Politique de confidentialité",
     "newsletter_title": "Restez informé",
     "newsletter_sub": "Recevez les meilleures offres et actualités.",
-    "newsletter_placeholder": "Votre email",
+    "newsletter_placeholder": "Votre adresse e-mail",
     "newsletter_btn": "S'abonner",
     "copyright": "Tous droits réservés.",
-    "tagline": "La marketplace africaine de services",
+    "tagline": "La place de marché africaine des services",
     "navigation": "Navigation",
     "nav_search": "Rechercher",
     "nav_faq": "FAQ",
@@ -290,7 +311,7 @@
     "follow_us": "Suivez-nous",
     "legal_notice": "Mentions légales",
     "payments": "Paiement en ligne sécurisé",
-    "email_label": "Email :",
+    "email_label": "E-mail :",
     "phone_label": "Téléphone :",
     "available_in": "Disponibilité :",
     "service_area": "Partout en Afrique",
@@ -320,7 +341,7 @@
     "out_of_5": "{{rating}} sur 5"
   },
   "contact": {
-    "title": "Contact & Support",
+    "title": "Contact et assistance",
     "subtitle": "Une question sur votre compte, une réservation, un paiement ou un partenariat ? Écrivez-nous et nous vous répondons rapidement.",
     "prefill_loading": "Pré-remplissage de vos informations en cours...",
     "success": "Demande enregistrée avec succès. Référence : {{requestId}}.",
@@ -328,8 +349,8 @@
     "phone_helper_exact": "Format attendu : {{dialCode}}... ({{min}} chiffres).",
     "subject": "Objet de la demande",
     "message": "Message",
-    "message_placeholder": "Décrivez votre besoin en détail (maximum 1500 caractères).",
-    "message_hint": "Maximum 1500 caractères. Soyez précis pour une réponse plus rapide.",
+    "message_placeholder": "Décrivez votre besoin en détail (1 500 caractères maximum).",
+    "message_hint": "1 500 caractères maximum. Soyez précis pour une réponse plus rapide.",
     "submit": "Envoyer ma demande",
     "direct_title": "Assistance directe",
     "direct_phone_label": "Par téléphone",
@@ -345,20 +366,27 @@
       "provider_partnership": "Partenariat / Devenir prestataire",
       "security_report": "Sécurité / Signalement",
       "other": "Autre demande"
-    }
+    },
+    "message_too_short": "Message trop court (10 caractères minimum).",
+    "message_too_long": "Message trop long (1 500 caractères maximum).",
+    "prefill_provider": "Bonjour, je souhaite contacter le prestataire {{providerId}} avant de confirmer ma réservation.",
+    "phone_invalid_length": "Numéro invalide : {{length}} chiffres attendus."
   },
   "about": {
     "title": "À propos de BLA Services",
-    "intro": "BLA Services est une marketplace de services construite pour offrir une expérience simple, fiable et sécurisée, même sur connexion faible. Nous connectons les clients aux meilleurs prestataires vérifiés.",
+    "intro": "BLA Services est une place de marché de services conçue pour offrir une expérience simple, fiable et sécurisée, même avec une connexion lente. Nous mettons en relation les clients et les meilleurs prestataires vérifiés.",
     "founder": "Fondateur",
     "education": "Parcours académique",
     "mission_title": "Notre mission",
-    "mission_text": "Digitaliser les services du quotidien en Afrique avec une plateforme mobile-first, robuste et crédible, qui protège les utilisateurs et valorise les prestataires sérieux.",
+    "mission_text": "Numériser les services du quotidien en Afrique avec une plateforme pensée pour le mobile, robuste et crédible, qui protège les utilisateurs et valorise les prestataires sérieux.",
     "values_title": "Nos engagements",
     "values_1": "Expérience utilisateur guidée, simple et rapide.",
     "values_2": "Vérification des profils et mécanismes anti-fraude.",
     "values_3": "Transparence sur les prix, la qualité et les statuts.",
-    "values_4": "Amélioration continue grâce aux données et à l'intelligence artificielle."
+    "values_4": "Amélioration continue grâce aux données et à l'intelligence artificielle.",
+    "education_1": "Université de Tours",
+    "education_2": "École informatique Sup de Vinci, Nantes",
+    "founder_role": "Ingénieur des données et analyste"
   },
   "faq": {
     "title": "Questions fréquentes (FAQ)",
@@ -407,7 +435,7 @@
   "legal_notice": {
     "title": "Mentions légales",
     "editor_title": "Éditeur du site",
-    "editor_text": "BLA Services. Responsable de publication : Jean Yves Kpangban, Data Engineer / Analytics. Contact : contact@blalinker.com.",
+    "editor_text": "BLA Services. Responsable de publication : Jean Yves Kpangban, ingénieur des données et analyste. Contact : contact@blalinker.com.",
     "hosting_title": "Hébergement",
     "hosting_text": "Application hébergée sur une infrastructure cloud avec supervision continue, journalisation et mesures de sécurité appliquées.",
     "ip_title": "Propriété intellectuelle",
@@ -552,7 +580,8 @@
   "content_page": {
     "not_found_title": "Page introuvable",
     "not_found_text": "Cette page n’existe pas ou n’est plus publiée.",
-    "back_home": "Retour à l’accueil"
+    "back_home": "Retour à l’accueil",
+    "updated_on": "Mis à jour le {{date}}"
   },
   "announcement": {
     "region": "Annonce",
@@ -570,7 +599,7 @@
     "mark_all": "Tout marquer comme lu",
     "mark_all_count": "Tout marquer comme lu ({{count}})",
     "empty_short": "Aucune notification pour le moment.",
-    "empty_long": "Aucune notification. Vous serez prévenu ici de chaque étape de vos réservations.",
+    "empty_long": "Aucune notification. Chaque étape de vos réservations s’affichera ici.",
     "unread_prefix": "Non lue : ",
     "fallback_title": "Notification",
     "see_all": "Voir toutes les notifications"
@@ -656,5 +685,10 @@
     "description": "La page que vous recherchez n’existe pas ou a été déplacée.",
     "backHome": "Retour à l’accueil",
     "search": "Rechercher un service"
+  },
+  "rating": {
+    "label": "Note : {{rating}} sur 5",
+    "label_count_one": "Note : {{rating}} sur 5, {{count}} avis",
+    "label_count_other": "Note : {{rating}} sur 5, {{count}} avis"
   }
 }

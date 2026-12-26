@@ -3,25 +3,26 @@
     "name": "BLA",
     "tagline": "Find the right professional,",
     "tagline2": "in seconds",
-    "session_loading": "Loading your session…"
+    "session_loading": "Loading your session…",
+    "server_waking": "The server is starting up and may take up to a minute to respond. Please don't click again."
   },
   "nav": {
     "home": "Home",
     "search": "Services",
-    "bookings": "My Bookings",
-    "profile": "My Profile",
-    "logout": "Sign Out",
+    "bookings": "My bookings",
+    "profile": "My profile",
+    "logout": "Sign out",
     "dashboard": "Dashboard",
-    "become_provider": "Become a Provider",
+    "become_provider": "Become a provider",
     "about": "About",
     "contact": "Contact",
-    "my_account": "My Account"
+    "my_account": "My account"
   },
   "auth": {
-    "login": "Sign In",
-    "register": "Sign Up",
-    "logout": "Sign Out",
-    "phone": "Phone Number",
+    "login": "Sign in",
+    "register": "Sign up",
+    "logout": "Sign out",
+    "phone": "Phone number",
     "email": "Email",
     "password": "Password",
     "password_min": "Minimum 8 characters",
@@ -46,20 +47,20 @@
     "phone_format_helper": "Your number will be sent in international format ({{dialCode}}...). Expected length: {{min}} to {{max}} digits.",
     "phone_format_helper_exact": "Your number will be sent in international format ({{dialCode}}...). Expected length: {{min}} digits.",
     "email_placeholder": "you@example.com",
-    "password_rules": "Minimum 8 characters, one uppercase and one number",
+    "password_rules": "At least 8 characters, with one uppercase letter, one lowercase letter and one number",
     "register_submit": "Create my account",
     "register_error": "Registration failed",
     "login_subtitle": "Access your BLA Services account",
     "phone_or_email": "Phone or email",
     "phone_or_email_placeholder": "+221 77 000 00 00 or email@example.com",
-    "otp_label": "OTP Code",
+    "otp_label": "Verification code",
     "otp_invalid": "Invalid code",
     "otp_sent_to": "Code sent to",
-    "otp_input_label": "Enter the 6-digit OTP code",
+    "otp_input_label": "Enter the 6-digit code",
     "otp_digit": "Digit",
     "otp_resend_in": "Resend in {{seconds}}s",
     "otp_resend_error": "Failed to resend code",
-    "logged_as": "Logged in as",
+    "logged_as": "Signed in as",
     "logged_out": "You are signed out.",
     "google_continue": "Continue with Google",
     "google_loading": "Google sign-in...",
@@ -78,10 +79,24 @@
     "back_to_login": "Back to sign in",
     "otp_format": "Enter the 6-digit code you received.",
     "phone_invalid_length": "Invalid number: {{length}} digits expected for this country.",
-    "phone_invalid": "The phone number does not match the expected format."
+    "phone_invalid": "The phone number does not match the expected format.",
+    "first_name_required": "First name is required.",
+    "first_name_too_long": "First name is too long.",
+    "last_name_required": "Last name is required.",
+    "last_name_too_long": "Last name is too long.",
+    "phone_required": "Phone number is required.",
+    "phone_too_long": "Phone number is too long.",
+    "password_uppercase": "At least one uppercase letter.",
+    "password_lowercase": "At least one lowercase letter.",
+    "password_digit": "At least one number.",
+    "reset_title": "Choose a new password",
+    "google_error_timeout": "Google sign-in took too long. Please try again.",
+    "google_error_cancelled": "Google sign-in was cancelled.",
+    "google_error_no_credential": "No Google account was received. Please try again.",
+    "email_required": "Enter your email address."
   },
   "search": {
-    "title": "Find a Provider",
+    "title": "Find a provider",
     "placeholder": "Plumber, electrician...",
     "location_placeholder": "Your city",
     "use_location": "Use my location",
@@ -105,7 +120,9 @@
     "next": "Next",
     "results_one": "{{count}} provider found",
     "results_other": "{{count}} providers found",
-    "rating_min": "{{rating}} stars and up"
+    "rating_min": "{{rating}} stars and up",
+    "keyword_city_link": "Search by keyword and city",
+    "max_price_placeholder": "E.g. 15000"
   },
   "provider": {
     "rating": "{{rating}} out of 5",
@@ -115,23 +132,25 @@
     "available": "Available",
     "unavailable": "Unavailable",
     "contact": "Contact",
-    "book": "Book Now",
-    "verified": "Identity Verified",
+    "book": "Book now",
+    "verified": "Identity verified",
     "reviews_one": "{{count}} review",
-    "reviews_other": "{{count}} reviews"
+    "reviews_other": "{{count}} reviews",
+    "premium_title": "Premium provider",
+    "view_profile": "View profile"
   },
   "booking": {
-    "new": "New Booking",
+    "new": "New booking",
     "description": "Problem description",
     "scheduled_at": "Desired date and time",
     "address": "Service address",
-    "confirm": "Confirm Booking",
+    "confirm": "Confirm booking",
     "cancel": "Cancel",
     "status": {
       "pending": "Pending",
       "accepted": "Accepted",
       "rejected": "Rejected",
-      "in_progress": "In Progress",
+      "in_progress": "In progress",
       "completed": "Completed",
       "validated": "Validated",
       "cancelled": "Cancelled",
@@ -141,13 +160,13 @@
   "payment": {
     "title": "Payment",
     "amount": "Amount",
-    "method": "Payment Method",
+    "method": "Payment method",
     "wave": "Wave",
     "orange_money": "Orange Money",
     "free_money": "Free Money",
-    "confirm": "Confirm Payment",
-    "success": "Payment Successful!",
-    "error": "Payment Failed"
+    "confirm": "Confirm payment",
+    "success": "Payment successful!",
+    "error": "Payment failed"
   },
   "errors": {
     "network": "Cannot connect. Check your network and try again.",
@@ -177,8 +196,8 @@
     "stats_verified_providers": "Verified providers",
     "stats_completed_missions": "Completed jobs",
     "stats_average_rating": "Average rating ({{count}} reviews)",
-    "categories_title": "Our Services",
-    "categories_sub": "Click a category to find available professionals",
+    "categories_title": "Our services",
+    "categories_sub": "Choose a category to find available professionals",
     "how_title": "How it works",
     "how_sub": "Simple, fast and secure",
     "step1_title": "Search",
@@ -201,7 +220,9 @@
       "plumber": "Plumber",
       "electrician": "Electrician",
       "carpenter": "Carpenter",
-      "ac": "Air conditioning"
+      "ac": "Air conditioning",
+      "cleaning": "Cleaning",
+      "hairdresser": "Hairdressing"
     },
     "categories": {
       "batiment": {
@@ -219,12 +240,12 @@
       "beaute": {
         "label": "Beauty",
         "sub1": "Hairdresser",
-        "sub2": "Aesthetic care",
+        "sub2": "Beauty treatments",
         "sub3": "Massage"
       },
       "education": {
         "label": "Education",
-        "sub1": "Home lessons",
+        "sub1": "Home tutoring",
         "sub2": "Tutoring",
         "sub3": "Training"
       },
@@ -268,14 +289,14 @@
     "careers": "Careers",
     "blog": "Blog",
     "services": "Services",
-    "browse": "Browse Services",
+    "browse": "Browse services",
     "categories": "Categories",
     "support": "Support",
-    "help": "Help Center",
+    "help": "Help Centre",
     "contact": "Contact",
     "legal": "Legal",
-    "terms": "Terms of Service",
-    "privacy": "Privacy Policy",
+    "terms": "Terms of service",
+    "privacy": "Privacy policy",
     "newsletter_title": "Stay updated",
     "newsletter_sub": "Get the best offers and news.",
     "newsletter_placeholder": "Your email",
@@ -298,8 +319,8 @@
     "made_for_africa": "Made with love for Africa"
   },
   "theme": {
-    "dark": "Dark Mode",
-    "light": "Light Mode"
+    "dark": "Dark mode",
+    "light": "Light mode"
   },
   "common": {
     "ok": "OK",
@@ -320,7 +341,7 @@
     "out_of_5": "{{rating}} out of 5"
   },
   "contact": {
-    "title": "Contact & Support",
+    "title": "Contact and support",
     "subtitle": "Need help with your account, booking, payment, or partnership request? Send us a message and we will respond quickly.",
     "prefill_loading": "Prefilling your information...",
     "success": "Request submitted successfully. Reference: {{requestId}}.",
@@ -328,8 +349,8 @@
     "phone_helper_exact": "Expected format: {{dialCode}}... ({{min}} digits).",
     "subject": "Request subject",
     "message": "Message",
-    "message_placeholder": "Describe your request in detail (max 1500 characters).",
-    "message_hint": "Maximum 1500 characters. Be precise for faster support.",
+    "message_placeholder": "Describe your request in detail (1,500 characters maximum).",
+    "message_hint": "1,500 characters maximum. The more precise you are, the faster we can help.",
     "submit": "Send my request",
     "direct_title": "Direct support",
     "direct_phone_label": "By phone",
@@ -345,20 +366,27 @@
       "provider_partnership": "Partnership / Become a provider",
       "security_report": "Security / Report",
       "other": "Other request"
-    }
+    },
+    "message_too_short": "Message too short (at least 10 characters).",
+    "message_too_long": "Message too long (1,500 characters maximum).",
+    "prefill_provider": "Hello, I would like to contact provider {{providerId}} before confirming my booking.",
+    "phone_invalid_length": "Invalid number: {{length}} digits expected."
   },
   "about": {
     "title": "About BLA Services",
-    "intro": "BLA Services is a service marketplace built for a simple, trustworthy and secure experience, even on low connectivity. We connect clients to verified providers.",
+    "intro": "BLA Services is a service marketplace built for a simple, trustworthy and secure experience, even on a slow connection. We connect clients with the best verified providers.",
     "founder": "Founder",
     "education": "Education",
     "mission_title": "Our mission",
-    "mission_text": "Digitize everyday services across Africa with a mobile-first, robust and credible platform that protects users and empowers reliable providers.",
+    "mission_text": "Digitise everyday services across Africa with a mobile-first, robust and credible platform that protects users and empowers reliable providers.",
     "values_title": "Our commitments",
     "values_1": "Guided, simple and fast user experience.",
     "values_2": "Profile verification and anti-fraud controls.",
     "values_3": "Transparency on prices, quality and service status.",
-    "values_4": "Continuous improvement powered by data and AI."
+    "values_4": "Continuous improvement powered by data and AI.",
+    "education_1": "University of Tours",
+    "education_2": "Sup de Vinci computer science school, Nantes",
+    "founder_role": "Data engineer and analyst"
   },
   "faq": {
     "title": "Frequently asked questions (FAQ)",
@@ -407,7 +435,7 @@
   "legal_notice": {
     "title": "Legal notice",
     "editor_title": "Website publisher",
-    "editor_text": "BLA Services. Publication manager: Jean Yves Kpangban, Data Engineer / Analytics. Contact: contact@blalinker.com.",
+    "editor_text": "BLA Services. Publication manager: Jean Yves Kpangban, data engineer and analyst. Contact: contact@blalinker.com.",
     "hosting_title": "Hosting",
     "hosting_text": "The application is hosted on cloud infrastructure with continuous monitoring, logging and security controls.",
     "ip_title": "Intellectual property",
@@ -552,7 +580,8 @@
   "content_page": {
     "not_found_title": "Page not found",
     "not_found_text": "This page does not exist or is no longer published.",
-    "back_home": "Back to home"
+    "back_home": "Back to home",
+    "updated_on": "Updated on {{date}}"
   },
   "announcement": {
     "region": "Announcement",
@@ -570,7 +599,7 @@
     "mark_all": "Mark all as read",
     "mark_all_count": "Mark all as read ({{count}})",
     "empty_short": "No notifications yet.",
-    "empty_long": "No notifications yet. You will be told here about every step of your bookings.",
+    "empty_long": "No notifications yet. Updates on every step of your bookings will appear here.",
     "unread_prefix": "Unread: ",
     "fallback_title": "Notification",
     "see_all": "See all notifications"
@@ -656,5 +685,10 @@
     "description": "The page you are looking for does not exist or has been moved.",
     "backHome": "Back to home",
     "search": "Search for a service"
+  },
+  "rating": {
+    "label": "Rating: {{rating}} out of 5",
+    "label_count_one": "Rating: {{rating}} out of 5, {{count}} review",
+    "label_count_other": "Rating: {{rating}} out of 5, {{count}} reviews"
   }
 }

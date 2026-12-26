@@ -179,7 +179,7 @@ function MapSearch() {
           {activeParent ? categoryLabel(t, activeParent.slug, activeParent.name) : t('search.title')}
         </h1>
         <button onClick={() => navigate(categorySlug ? `/search?category=${encodeURIComponent(categorySlug)}` : '/search')} className="text-sm font-medium text-green-700 dark:text-green-400 hover:underline">
-          Recherche par mot-clé et par ville
+          {t('search.keyword_city_link')}
         </button>
       </div>
 
@@ -264,7 +264,7 @@ function MapSearch() {
                       page: 1,
                     }));
                   }}
-                  placeholder="Ex: 15000"
+                  placeholder={t('search.max_price_placeholder')}
                   className="input"
                 />
               </div>

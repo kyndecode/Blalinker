@@ -4,13 +4,14 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { Input } from '../../components/common/Input';
 import { Button } from '../../components/common/Button';
 import Logo from '../../components/common/Logo';
 import PhoneCountrySelect from '../../components/common/PhoneCountrySelect';
 import api from '../../services/api';
 import { useAuthStore } from '../../store/authStore';
-import { requestGoogleIdToken } from '../../services/googleAuth';
+import { googleErrorKey, requestGoogleIdToken } from '../../services/googleAuth';
 import {
   detectDefaultCountryCode,
   formatInternationalPhone,
@@ -30,60 +31,44 @@ const E164_PHONE_REGEX = /^\+[1-9]\d{7,14}$/;
 /** Champs renvoyés par le serveur → champs du formulaire. */
 const REGISTER_SERVER_FIELDS = { firstName: 'firstName', lastName: 'lastName', phone: 'phoneLocal', countryCode: 'countryCode', email: 'email', password: 'password', role: 'role' } as const;
 
-const schema = z.object({
-  firstName: z
-    .string()
-    .trim()
-    .min(2, 'Le prénom est requis')
-    .max(100, 'Prénom trop long'),
-  lastName: z
-    .string()
-    .trim()
-    .min(2, 'Le nom est requis')
-    .max(100, 'Nom trop long'),
-  countryCode: z
-    .string()
-    .regex(/^[A-Z]{2}$/, 'Choisissez votre pays'),
-  phoneLocal: z
-    .string()
-    .trim()
-    .min(6, 'Numéro de téléphone requis')
-    .max(20, 'Numéro trop long'),
-  email: z
-    .string()
-    .trim()
-    .email('Email invalide')
-    .max(255)
-    .transform((value) => value.toLowerCase()),
-  password: z.string()
-    .min(8, 'Minimum 8 caractères')
-    .regex(/[A-Z]/, 'Au moins une majuscule')
-    .regex(/[a-z]/, 'Au moins une minuscule')
-    .regex(/[0-9]/, 'Au moins un chiffre'),
-  role: z.enum(['client', 'provider']),
-}).superRefine((data, ctx) => {
-  if (!isValidLocalPhoneForCountry(data.phoneLocal, data.countryCode)) {
-    const rule = getPhoneLengthRule(data.countryCode);
-    const lengthMessage = rule.min === rule.max ? `${rule.min}` : `${rule.min}-${rule.max}`;
-    ctx.addIssue({
-      code: 'custom',
-      message: `Numero invalide pour ce pays (${lengthMessage} chiffres)`,
-      path: ['phoneLocal'],
-    });
-    return;
-  }
+/** Longueur attendue pour le pays : « 9 » ou « 8-10 ». */
+function phoneLength(countryCode: string): string {
+  const rule = getPhoneLengthRule(countryCode);
+  return rule.min === rule.max ? `${rule.min}` : `${rule.min}-${rule.max}`;
+}
 
-  const phone = formatInternationalPhone(data.phoneLocal, data.countryCode);
-  if (!E164_PHONE_REGEX.test(phone)) {
-    ctx.addIssue({
-      code: 'custom',
-      message: 'Format téléphone invalide',
-      path: ['phoneLocal'],
-    });
-  }
-});
+/**
+ * Schéma construit avec les traductions : les messages suivent la langue affichée. Champ vide :
+ * message « requis » ; numéro saisi mais de mauvaise longueur : longueur attendue pour le pays.
+ */
+function buildSchema(t: TFunction) {
+  return z.object({
+    firstName: z.string().trim().min(1, t('auth.first_name_required')).min(2, t('auth.first_name_required')).max(100, t('auth.first_name_too_long')),
+    lastName: z.string().trim().min(1, t('auth.last_name_required')).min(2, t('auth.last_name_required')).max(100, t('auth.last_name_too_long')),
+    countryCode: z.string().regex(/^[A-Z]{2}$/, t('auth.phone_country_placeholder')),
+    phoneLocal: z.string().trim().min(1, t('auth.phone_required')).max(20, t('auth.phone_too_long')),
+    email: z.string().trim().min(1, t('auth.email_required')).email(t('errors.invalid_email')).max(255)
+      .transform((value) => value.toLowerCase()),
+    password: z.string()
+      .min(1, t('errors.password_required'))
+      .min(8, t('auth.password_min'))
+      .regex(/[A-Z]/, t('auth.password_uppercase'))
+      .regex(/[a-z]/, t('auth.password_lowercase'))
+      .regex(/[0-9]/, t('auth.password_digit')),
+    role: z.enum(['client', 'provider']),
+  }).superRefine((data, ctx) => {
+    if (!data.phoneLocal) return;
+    if (!isValidLocalPhoneForCountry(data.phoneLocal, data.countryCode)) {
+      ctx.addIssue({ code: 'custom', message: t('auth.phone_invalid_length', { length: phoneLength(data.countryCode) }), path: ['phoneLocal'] });
+      return;
+    }
+    if (!E164_PHONE_REGEX.test(formatInternationalPhone(data.phoneLocal, data.countryCode))) {
+      ctx.addIssue({ code: 'custom', message: t('auth.phone_invalid'), path: ['phoneLocal'] });
+    }
+  });
+}
 
-type FormData = z.infer<typeof schema>;
+type FormData = z.infer<ReturnType<typeof buildSchema>>;
 
 const PAGE = 'min-h-screen bg-gray-50 dark:bg-gray-950 flex items-center justify-center p-4';
 const CARD = 'w-full max-w-sm bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 shadow-sm p-8';
@@ -114,6 +99,7 @@ export default function Register() {
     [countries, configuredDefault, activeCodes],
   );
 
+  const schema = useMemo(() => buildSchema(t), [t]);
   const {
     register,
     handleSubmit,
@@ -152,11 +138,9 @@ export default function Register() {
 
     const internationalPhone = formatInternationalPhone(data.phoneLocal, data.countryCode);
     if (!isValidLocalPhoneForCountry(data.phoneLocal, data.countryCode)) {
-      const rule = getPhoneLengthRule(data.countryCode);
-      const lengthMessage = rule.min === rule.max ? `${rule.min}` : `${rule.min}-${rule.max}`;
       setError('phoneLocal', {
         type: 'manual',
-        message: t('auth.phone_invalid_length', { length: lengthMessage }),
+        message: t('auth.phone_invalid_length', { length: phoneLength(data.countryCode) }),
       }, { shouldFocus: true });
       return;
     }
@@ -212,7 +196,7 @@ export default function Register() {
       navigate('/dashboard');
     } catch (err: unknown) {
       const e = err as { response?: unknown; message?: string };
-      setApiError(e?.response ? getApiErrorMessage(err) : e?.message || t('errors.generic'));
+      setApiError(e?.response ? getApiErrorMessage(err) : t(googleErrorKey(err)));
     } finally {
       setGoogleLoading(false);
     }

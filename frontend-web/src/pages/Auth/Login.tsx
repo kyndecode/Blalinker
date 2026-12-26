@@ -10,7 +10,7 @@ import { useAuthStore } from '../../store/authStore';
 import Logo from '../../components/common/Logo';
 import { FormMessage } from '../../components/common/FormMessage';
 import api from '../../services/api';
-import { requestGoogleIdToken } from '../../services/googleAuth';
+import { googleErrorKey, requestGoogleIdToken } from '../../services/googleAuth';
 import { clearFlashNotice, peekFlashNotice } from '../../utils/flashNotice';
 import { getApiErrorMessage } from '../../utils/apiError';
 import { Smartphone } from 'lucide-react';
@@ -115,7 +115,7 @@ export default function Login() {
     } catch (err: unknown) {
       const e = err as { response?: unknown; message?: string };
       // Erreur de l'API : message classé ; erreur du module Google (fenêtre fermée…) : son message.
-      setApiError(e?.response ? getApiErrorMessage(err) : e?.message || t('errors.generic'));
+      setApiError(e?.response ? getApiErrorMessage(err) : t(googleErrorKey(err)));
     } finally {
       setGoogleLoading(false);
     }

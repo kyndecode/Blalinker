@@ -3,6 +3,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Input } from '../../components/common/Input';
 import { Button } from '../../components/common/Button';
@@ -32,27 +33,26 @@ const CONTACT_SUBJECTS = [
   'other',
 ] as const;
 
-const formSchema = z.object({
-  firstName: z.string().trim().min(2, 'Prénom requis').max(100),
-  lastName: z.string().trim().min(2, 'Nom requis').max(100),
-  email: z.string().trim().email('Email invalide').max(255),
-  countryCode: z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/, 'Choisissez votre pays'),
-  phoneLocal: z.string().trim().min(6, 'Téléphone requis').max(20),
-  subject: z.enum(CONTACT_SUBJECTS),
-  message: z.string().trim().min(10, 'Message trop court').max(1500, 'Message trop long (1500 max)'),
-}).superRefine((data, ctx) => {
-  if (!isValidLocalPhoneForCountry(data.phoneLocal, data.countryCode)) {
-    const rule = getPhoneLengthRule(data.countryCode);
-    const lengthMessage = rule.min === rule.max ? `${rule.min}` : `${rule.min}-${rule.max}`;
-    ctx.addIssue({
-      code: 'custom',
-      path: ['phoneLocal'],
-      message: `Numéro invalide (${lengthMessage} chiffres)`,
-    });
-  }
-});
+/** Schéma construit avec les traductions : les messages suivent la langue affichée. */
+function buildFormSchema(t: TFunction) {
+  return z.object({
+    firstName: z.string().trim().min(1, t('auth.first_name_required')).min(2, t('auth.first_name_required')).max(100, t('auth.first_name_too_long')),
+    lastName: z.string().trim().min(1, t('auth.last_name_required')).min(2, t('auth.last_name_required')).max(100, t('auth.last_name_too_long')),
+    email: z.string().trim().min(1, t('auth.email_required')).email(t('errors.invalid_email')).max(255),
+    countryCode: z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/, t('auth.phone_country_placeholder')),
+    phoneLocal: z.string().trim().min(1, t('auth.phone_required')).max(20, t('auth.phone_too_long')),
+    subject: z.enum(CONTACT_SUBJECTS),
+    message: z.string().trim().min(10, t('contact.message_too_short')).max(1500, t('contact.message_too_long')),
+  }).superRefine((data, ctx) => {
+    if (data.phoneLocal && !isValidLocalPhoneForCountry(data.phoneLocal, data.countryCode)) {
+      const rule = getPhoneLengthRule(data.countryCode);
+      const length = rule.min === rule.max ? `${rule.min}` : `${rule.min}-${rule.max}`;
+      ctx.addIssue({ code: 'custom', path: ['phoneLocal'], message: t('contact.phone_invalid_length', { length }) });
+    }
+  });
+}
 
-type ContactFormValues = z.infer<typeof formSchema>;
+type ContactFormValues = z.infer<ReturnType<typeof buildFormSchema>>;
 
 /** Champs renvoyés par le serveur → champs du formulaire. */
 const CONTACT_SERVER_FIELDS = { firstName: 'firstName', lastName: 'lastName', email: 'email', phone: 'phoneLocal', countryCode: 'countryCode', subject: 'subject', message: 'message' } as const;
@@ -97,6 +97,7 @@ export default function Contact() {
     ? (subjectFromQuery as typeof CONTACT_SUBJECTS[number])
     : 'support_account';
 
+  const formSchema = useMemo(() => buildFormSchema(t), [t]);
   const {
     register,
     handleSubmit,
@@ -128,12 +129,12 @@ export default function Contact() {
       if (!currentMessage) {
         setValue(
           'message',
-          `Bonjour, je souhaite contacter le prestataire ${providerIdFromQuery} avant de confirmer ma réservation.`,
+          t('contact.prefill_provider', { providerId: providerIdFromQuery }),
           { shouldValidate: true }
         );
       }
     }
-  }, [defaultSubject, providerIdFromQuery, setValue, getValues]);
+  }, [defaultSubject, providerIdFromQuery, setValue, getValues, t]);
 
   useEffect(() => {
     if (!isAuthenticated) return;

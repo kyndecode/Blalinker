@@ -2,6 +2,8 @@ import type { ReactNode } from 'react';
 import Markdown from './Markdown';
 import { usePublishedPage } from '../../hooks/useSiteContent';
 import { usePageMeta } from '../layout/MetaManager';
+import { useTranslation } from 'react-i18next';
+import { formatLocale } from '../../utils/locale';
 
 /**
  * Page éditoriale administrable : affiche la version publiée depuis le back-office,
@@ -10,6 +12,7 @@ import { usePageMeta } from '../layout/MetaManager';
  * page absente = noindex.
  */
 export default function ManagedPage({ slug, fallback, pageMeta = false }: { slug: string; fallback: ReactNode; pageMeta?: boolean }) {
+  const { t, i18n } = useTranslation();
   const { data: page, isLoading } = usePublishedPage(slug);
   usePageMeta(pageMeta
     ? { title: page?.title, description: page?.summary || undefined, noindex: !isLoading && !page }
@@ -33,7 +36,7 @@ export default function ManagedPage({ slug, fallback, pageMeta = false }: { slug
         <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white">{page.title}</h1>
         {page.summary && <p className="mt-2 text-gray-600 dark:text-gray-300">{page.summary}</p>}
         <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
-          Mis à jour le {new Date(page.updatedAt).toLocaleDateString('fr-FR')}
+          {t('content_page.updated_on', { date: new Date(page.updatedAt).toLocaleDateString(formatLocale(i18n?.language)) })}
         </p>
         <Markdown source={page.body} className="mt-6" />
       </article>
