@@ -2,11 +2,10 @@
  * Politique de sécurité du contenu (CSP) de l'administration servie par Vercel : les données ne
  * peuvent partir que vers l'API de Blalinker, jamais vers n'importe quelle application Render.
  */
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import vercelJson from '../../vercel.json?raw';
 
-const config = JSON.parse(readFileSync(resolve(__dirname, '../../vercel.json'), 'utf8')) as {
+const config = JSON.parse(vercelJson) as {
   headers: Array<{ source: string; headers: Array<{ key: string; value: string }> }>;
 };
 const csp = config.headers.flatMap((h) => h.headers).find((h) => h.key === 'Content-Security-Policy')?.value ?? '';
