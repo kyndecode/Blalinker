@@ -9,6 +9,7 @@ import { getApiErrorMessage } from '../../utils/apiError';
 import { CancelDialog, ConfirmDialog, DisputeDialog, ReviewDialog } from '../../components/booking/BookingDialogs';
 import { ReportDialog } from '../../components/report/ReportDialog';
 import { FormMessage } from '../../components/common/FormMessage';
+import { BRAND_NAME } from '../../config/site';
 
 type BookingStatus = 'pending' | 'accepted' | 'rejected' | 'in_progress' | 'completed' | 'validated' | 'cancelled' | 'disputed';
 
@@ -249,7 +250,7 @@ export default function BookingDetail() {
         {status === 'disputed' && (
           <p className="flex gap-2 rounded-lg bg-orange-50 dark:bg-orange-900/20 px-3 py-2 text-sm text-orange-800 dark:text-orange-300">
             <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" />
-            Litige en cours d’examen par l’équipe BLA. Les deux parties seront informées de la décision.
+            Litige en cours d’examen par l’équipe {BRAND_NAME}. Les deux parties seront informées de la décision.
           </p>
         )}
         {(status === 'cancelled' || status === 'rejected') && booking.cancellationReason && (

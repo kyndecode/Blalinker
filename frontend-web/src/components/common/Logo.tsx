@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import { BRAND_NAME } from '../../config/site';
 
 interface LogoProps {
   size?: 'sm' | 'md' | 'lg';
@@ -36,13 +37,12 @@ export default function Logo({ size = 'md', variant = 'default', showText = true
         </defs>
       </svg>
 
-      {/* Texte */}
+      {/* Mot-symbole : nom unique sur une ligne (plus d'exposant « services » de 9 px). Couleurs
+          d'origine conservées : début dans la couleur du texte, suite dans le vert d'accent. */}
       {showText && (
-        <span className={`font-extrabold tracking-tight leading-none ${s.text} ${textColor}`}>
-          BLA
-          <span className={`${variant === 'white' ? 'text-green-500' : 'text-green-700'} font-extrabold`} style={{ fontSize: '0.55em', verticalAlign: 'super', marginLeft: '1px' }}>
-            services
-          </span>
+        <span className={`font-extrabold tracking-tight leading-none ${s.text} ${textColor}`} data-testid="logo-wordmark">
+          {BRAND_NAME.slice(0, 3)}
+          <span className={variant === 'white' ? 'text-green-500' : 'text-green-700'}>{BRAND_NAME.slice(3)}</span>
         </span>
       )}
     </span>

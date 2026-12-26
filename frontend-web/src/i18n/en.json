@@ -1,6 +1,6 @@
 {
   "app": {
-    "name": "BLA",
+    "name": "{{brand}}",
     "tagline": "Find the right professional,",
     "tagline2": "in seconds",
     "session_loading": "Loading your session…",
@@ -19,7 +19,8 @@
     "become_provider": "Become a provider",
     "about": "About",
     "contact": "Contact",
-    "my_account": "My account"
+    "my_account": "My account",
+    "register_short": "Sign up"
   },
   "auth": {
     "login": "Sign in",
@@ -53,7 +54,7 @@
     "password_rules": "At least 8 characters, with one uppercase letter, one lowercase letter and one number",
     "register_submit": "Create my account",
     "register_error": "Registration failed",
-    "login_subtitle": "Access your BLA Services account",
+    "login_subtitle": "Access your {{brand}} account",
     "phone_or_email": "Phone or email",
     "phone_or_email_placeholder": "+221 77 000 00 00 or email@example.com",
     "otp_label": "Verification code",
@@ -258,8 +259,8 @@
     "step3_title": "Confirm",
     "step3_desc": "Confirm the job is done, then leave a review",
     "cta_title": "Are you a provider?",
-    "cta_desc": "Join BLA Services and grow your client base. Free registration, transparent fees.",
-    "cta_btn": "Join BLA",
+    "cta_desc": "Join {{brand}} and grow your client base. Free registration, transparent fees.",
+    "cta_btn": "Join {{brand}}",
     "testimonials_title": "What our users say",
     "search_btn": "Search",
     "available_countries": "Available everywhere in Africa",
@@ -425,8 +426,8 @@
     "phone_invalid_length": "Invalid number: {{length}} digits expected."
   },
   "about": {
-    "title": "About BLA Services",
-    "intro": "BLA Services is a service marketplace built for a simple, trustworthy and secure experience, even on a slow connection. We connect clients with the best verified providers.",
+    "title": "About {{brand}}",
+    "intro": "{{brand}} is a service marketplace built for a simple, trustworthy and secure experience, even on a slow connection. We connect clients with the best verified providers.",
     "founder": "Founder",
     "education": "Education",
     "mission_title": "Our mission",
@@ -444,7 +445,7 @@
     "title": "Frequently asked questions (FAQ)",
     "subtitle": "Key answers for both clients and providers.",
     "q1": {
-      "question": "How do I create a BLA Services account?",
+      "question": "How do I create a {{brand}} account?",
       "answer": "Click \"Sign up\", choose your role, enter first name, last name, email and phone, then validate the OTP code."
     },
     "q2": {
@@ -487,13 +488,13 @@
   "legal_notice": {
     "title": "Legal notice",
     "editor_title": "Website publisher",
-    "editor_text": "BLA Services. Publication manager: Jean Yves Kpangban, data engineer and analyst. Contact: contact@blalinker.com.",
+    "editor_text": "{{brand}}. Publication manager: Jean Yves Kpangban, data engineer and analyst. Contact: contact@blalinker.com.",
     "hosting_title": "Hosting",
     "hosting_text": "The application is hosted on cloud infrastructure with continuous monitoring, logging and security controls.",
     "ip_title": "Intellectual property",
     "ip_text": "Platform content, brand assets and text are protected. Unauthorized reproduction is prohibited.",
     "liability_title": "Liability",
-    "liability_text": "BLA Services applies reasonable efforts to ensure service availability, reliability and security."
+    "liability_text": "{{brand}} applies reasonable efforts to ensure service availability, reliability and security."
   },
   "privacy": {
     "title": "Privacy policy",
@@ -539,7 +540,7 @@
     "sections": {
       "scope": {
         "title": "1. Scope",
-        "text": "These terms govern access and use of BLA Services by clients and providers."
+        "text": "These terms govern access and use of {{brand}} by clients and providers."
       },
       "account": {
         "title": "2. User account",
@@ -559,7 +560,7 @@
       },
       "liability": {
         "title": "6. Liability",
-        "text": "BLA Services operates as a technology intermediary and enforces security, verification and dispute-resolution workflows."
+        "text": "{{brand}} operates as a technology intermediary and enforces security, verification and dispute-resolution workflows."
       },
       "termination": {
         "title": "7. Suspension / account closure",

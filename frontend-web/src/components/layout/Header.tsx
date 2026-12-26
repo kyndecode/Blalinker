@@ -274,7 +274,7 @@ export default function Header() {
             </button>
             {!isAuthenticated && (
               <Link to="/register" className="px-3 py-1.5 bg-green-700 hover:bg-green-800 text-white text-sm font-semibold rounded-lg whitespace-nowrap">
-                {t('auth.register')}
+                {t('nav.register_short')}
               </Link>
             )}
             <button

@@ -1,5 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { Modal } from '../common/Modal';
+import { BRAND_NAME } from '../../config/site';
 
 const fieldClass =
   'w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-green-500';
@@ -95,7 +96,7 @@ export function DisputeDialog({ open, onClose, busy, error, onSubmit }: BaseDial
       open={open}
       onClose={onClose}
       title="Signaler un problème"
-      description="La mission sera mise en litige : l'équipe BLA examine la situation avant toute validation. Les fonds éventuels restent bloqués."
+      description={`La mission sera mise en litige : l'équipe ${BRAND_NAME} examine la situation avant toute validation. Les fonds éventuels restent bloqués.`}
     >
       <form onSubmit={submit} className="space-y-3" noValidate>
         <div>

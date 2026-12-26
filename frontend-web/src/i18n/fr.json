@@ -1,6 +1,6 @@
 {
   "app": {
-    "name": "BLA",
+    "name": "{{brand}}",
     "tagline": "Trouvez le bon professionnel,",
     "tagline2": "en quelques secondes",
     "session_loading": "Chargement de votre session…",
@@ -19,7 +19,8 @@
     "become_provider": "Devenir prestataire",
     "about": "À propos",
     "contact": "Contact",
-    "my_account": "Mon compte"
+    "my_account": "Mon compte",
+    "register_short": "S’inscrire"
   },
   "auth": {
     "login": "Se connecter",
@@ -53,7 +54,7 @@
     "password_rules": "8 caractères minimum, avec une majuscule, une minuscule et un chiffre",
     "register_submit": "Créer mon compte",
     "register_error": "Erreur lors de l'inscription",
-    "login_subtitle": "Accédez à votre espace BLA Services",
+    "login_subtitle": "Accédez à votre espace {{brand}}",
     "phone_or_email": "Téléphone ou e-mail",
     "phone_or_email_placeholder": "+221 77 000 00 00 ou email@exemple.com",
     "otp_label": "Code de vérification",
@@ -258,8 +259,8 @@
     "step3_title": "Validez",
     "step3_desc": "Confirmez la réalisation de la mission puis laissez un avis",
     "cta_title": "Vous êtes prestataire ?",
-    "cta_desc": "Rejoignez BLA Services et développez votre clientèle. Inscription gratuite, commissions transparentes.",
-    "cta_btn": "Rejoindre BLA",
+    "cta_desc": "Rejoignez {{brand}} et développez votre clientèle. Inscription gratuite, commissions transparentes.",
+    "cta_btn": "Rejoindre {{brand}}",
     "testimonials_title": "Ce que disent nos utilisateurs",
     "search_btn": "Chercher",
     "available_countries": "Disponible partout en Afrique",
@@ -425,8 +426,8 @@
     "phone_invalid_length": "Numéro invalide : {{length}} chiffres attendus."
   },
   "about": {
-    "title": "À propos de BLA Services",
-    "intro": "BLA Services est une place de marché de services conçue pour offrir une expérience simple, fiable et sécurisée, même avec une connexion lente. Nous mettons en relation les clients et les meilleurs prestataires vérifiés.",
+    "title": "À propos de {{brand}}",
+    "intro": "{{brand}} est une place de marché de services conçue pour offrir une expérience simple, fiable et sécurisée, même avec une connexion lente. Nous mettons en relation les clients et les meilleurs prestataires vérifiés.",
     "founder": "Fondateur",
     "education": "Parcours académique",
     "mission_title": "Notre mission",
@@ -444,7 +445,7 @@
     "title": "Questions fréquentes (FAQ)",
     "subtitle": "Les réponses essentielles pour clients et prestataires.",
     "q1": {
-      "question": "Comment créer un compte sur BLA Services ?",
+      "question": "Comment créer un compte sur {{brand}} ?",
       "answer": "Cliquez sur « Créer un compte », choisissez votre rôle, renseignez nom, prénom, e-mail et téléphone, puis validez le code OTP reçu."
     },
     "q2": {
@@ -487,13 +488,13 @@
   "legal_notice": {
     "title": "Mentions légales",
     "editor_title": "Éditeur du site",
-    "editor_text": "BLA Services. Responsable de publication : Jean Yves Kpangban, ingénieur des données et analyste. Contact : contact@blalinker.com.",
+    "editor_text": "{{brand}}. Responsable de publication : Jean Yves Kpangban, ingénieur des données et analyste. Contact : contact@blalinker.com.",
     "hosting_title": "Hébergement",
     "hosting_text": "Application hébergée sur une infrastructure cloud avec supervision continue, journalisation et mesures de sécurité appliquées.",
     "ip_title": "Propriété intellectuelle",
     "ip_text": "Les contenus, marques, visuels et textes de la plateforme sont protégés. Toute reproduction non autorisée est interdite.",
     "liability_title": "Responsabilité",
-    "liability_text": "BLA Services met en œuvre tous les moyens raisonnables pour assurer la disponibilité, la fiabilité et la sécurité du service."
+    "liability_text": "{{brand}} met en œuvre tous les moyens raisonnables pour assurer la disponibilité, la fiabilité et la sécurité du service."
   },
   "privacy": {
     "title": "Politique de confidentialité",
@@ -539,7 +540,7 @@
     "sections": {
       "scope": {
         "title": "1. Objet",
-        "text": "Ces conditions régissent l'accès et l'utilisation de la plateforme BLA Services pour les clients et les prestataires."
+        "text": "Ces conditions régissent l'accès et l'utilisation de la plateforme {{brand}} pour les clients et les prestataires."
       },
       "account": {
         "title": "2. Compte utilisateur",
@@ -559,7 +560,7 @@
       },
       "liability": {
         "title": "6. Responsabilité",
-        "text": "BLA Services agit comme intermédiaire technologique et met en place des mécanismes de sécurité, vérification et résolution de litiges."
+        "text": "{{brand}} agit comme intermédiaire technologique et met en place des mécanismes de sécurité, vérification et résolution de litiges."
       },
       "termination": {
         "title": "7. Suspension / clôture de compte",

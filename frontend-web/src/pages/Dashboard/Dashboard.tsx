@@ -5,6 +5,7 @@ import { SkeletonCard } from '../../components/common/Skeleton';
 import api from '../../services/api';
 import MyReviews from '../../components/reviews/MyReviews';
 import { CalendarDays, ClipboardList, Compass, Inbox, Search, Settings, User } from 'lucide-react';
+import { BRAND_NAME } from '../../config/site';
 
 interface Booking {
   id: string;
@@ -95,7 +96,7 @@ export default function Dashboard() {
           {getGreeting()}, <span className="text-green-700 dark:text-green-400">{displayName}</span>
         </h1>
         <p className="text-gray-500 dark:text-gray-400 mt-1">
-          {isProvider ? 'Gérez vos missions et développez votre activité' : 'Bienvenue sur votre espace BLA Services'}
+          {isProvider ? 'Gérez vos missions et développez votre activité' : `Bienvenue sur votre espace ${BRAND_NAME}`}
         </p>
       </div>
 

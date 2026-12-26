@@ -56,7 +56,8 @@ describe('menu mobile', () => {
   it('visiteur : « S’inscrire » visible sur mobile sans ouvrir le menu', () => {
     renderHeader();
     const mobile = screen.getByTestId('header-mobile-actions');
-    expect(within(mobile).getByRole('link', { name: tr('auth.register') })).toHaveAttribute('href', '/register');
+    // Libellé court (« S’inscrire ») : tient dans la barre à 360 px.
+    expect(within(mobile).getByRole('link', { name: tr('nav.register_short') })).toHaveAttribute('href', '/register');
   });
 
   it('langue active annoncée dans le menu (aria-pressed)', async () => {

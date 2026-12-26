@@ -10,12 +10,13 @@ const navigateMock = vi.fn();
 vi.mock('react-i18next', async () => {
   const i18next = (await import('i18next')).default;
   const fr = (await import('../i18n/fr.json')).default;
+  const { BRAND_NAME } = await import('../config/site');
   const instance = i18next;
   if (!instance.isInitialized) await instance.init({
     lng: 'fr',
     fallbackLng: 'fr',
     resources: { fr: { translation: fr } },
-    interpolation: { escapeValue: false },
+    interpolation: { escapeValue: false, defaultVariables: { brand: BRAND_NAME } },
     returnNull: false,
   });
   const t = instance.t.bind(instance);
