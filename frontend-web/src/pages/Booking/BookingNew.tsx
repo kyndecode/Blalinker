@@ -5,7 +5,8 @@ import { FormMessage } from '../../components/common/FormMessage';
 import { Link, useSearchParams, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Calendar, Clock, MapPin, FileText, ArrowLeft, Loader2 } from 'lucide-react';
+import { Calendar, Clock, MapPin, FileText, ArrowLeft, Loader2, Search } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import api from '../../services/api';
 import { Input } from '../../components/common/Input';
 
@@ -34,12 +35,19 @@ function duplicateId(error: unknown): string | undefined {
   return typeof id === 'string' ? id : undefined;
 }
 
+/** Date au format d'un champ datetime-local (« 2026-12-01T10:00 »), en heure locale. */
+function toLocalDateTimeInput(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
 export default function BookingNew() {
+  const { t } = useTranslation();
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const providerId = params.get('provider');
 
-  const { data: providerData } = useQuery({
+  const { data: providerData, isError: providerMissing } = useQuery({
     queryKey: ['provider', providerId],
     queryFn: () => api.get(`/providers/${providerId}`).then((r) => r.data),
     enabled: !!providerId,
@@ -115,10 +123,25 @@ export default function BookingNew() {
     mutation.mutate(form);
   };
 
-  // Min datetime = now + 1 hour
-  const minDate = new Date(Date.now() + 60 * 60 * 1000)
-    .toISOString()
-    .slice(0, 16);
+  // Heure minimale du sélecteur : maintenant + 1 h, en heure LOCALE (le champ datetime-local
+  // est en heure locale ; toISOString donnait l'heure UTC, fausse hors UTC+0) (E2E-12).
+  const minDate = toLocalDateTimeInput(new Date(Date.now() + 60 * 60 * 1000));
+
+  // Sans prestataire, ou prestataire introuvable : pas de formulaire vide trompeur (E2E-18).
+  if (!providerId || providerMissing) {
+    return (
+      <div className="max-w-lg mx-auto px-4 py-8">
+        <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 p-6 text-center">
+          <h1 className="text-xl font-bold text-gray-900 dark:text-white mb-2">{t('booking_new.no_provider_title')}</h1>
+          <p className="text-sm text-gray-600 dark:text-gray-300 mb-5">{t('booking_new.no_provider_text')}</p>
+          <Link to="/search" className="btn-primary">
+            <Search aria-hidden="true" className="w-4 h-4" />
+            {t('booking_new.find_provider')}
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="max-w-lg mx-auto px-4 py-8">
