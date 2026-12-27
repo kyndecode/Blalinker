@@ -76,6 +76,8 @@ export default function BookingDetail() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const user = useAuthStore((state) => state.user);
+  // Retour vers la liste : « Mes missions » pour un prestataire, « Mes réservations » sinon.
+  const listLabel = user?.role === 'provider' ? t('dashboard.my_jobs') : t('nav.bookings');
   const siteConfig = useSiteConfig();
   const [dialog, setDialog] = useState<Transition | 'cancel' | 'dispute' | 'review' | 'report' | null>(null);
   const location = useLocation();
@@ -155,7 +157,7 @@ export default function BookingDetail() {
       <div className="max-w-lg mx-auto px-4 py-16 text-center">
         <p className="text-gray-600 dark:text-gray-300">{isError ? getApiErrorMessage(error, t('booking_detail.not_found')) : t('booking_detail.not_found')}</p>
         <button onClick={() => navigate('/bookings')} className="mt-4 text-green-700 dark:text-green-400 hover:underline text-sm font-medium">
-          <span aria-hidden="true">← </span>{t('nav.bookings')}
+          <span aria-hidden="true">← </span>{listLabel}
         </button>
       </div>
     );
@@ -196,7 +198,7 @@ export default function BookingDetail() {
         className="flex items-center gap-1.5 text-sm text-gray-600 dark:text-gray-300 hover:text-green-700 dark:hover:text-green-400 transition-colors mb-6"
       >
         <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-        {t('nav.bookings')}
+        {listLabel}
       </button>
 
       <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 p-5 sm:p-6 space-y-5">

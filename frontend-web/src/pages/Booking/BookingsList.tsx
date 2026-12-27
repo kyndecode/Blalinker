@@ -74,10 +74,13 @@ export default function BookingsList() {
   return (
     <div className="max-w-4xl mx-auto px-4 py-8 space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{t('nav.bookings')}</h1>
-        <Link to="/search" className="btn-primary text-sm">
-          {t('booking.new')}
-        </Link>
+        {/* Prestataire : « Mes missions », sans « Nouvelle réservation » (il ne réserve pas). */}
+        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{isProvider ? t('dashboard.my_jobs') : t('nav.bookings')}</h1>
+        {!isProvider && (
+          <Link to="/search" className="btn-primary text-sm">
+            {t('booking.new')}
+          </Link>
+        )}
       </div>
 
       <div className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-2xl p-4">
@@ -114,7 +117,7 @@ export default function BookingsList() {
 
       {!isLoading && !isError && rows.length === 0 && (
         <div className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-2xl p-8 text-center">
-          <p className="text-gray-500 dark:text-gray-400">{t('booking_list.empty')}</p>
+          <p className="text-gray-500 dark:text-gray-400">{isProvider ? t('dashboard.no_jobs') : t('booking_list.empty')}</p>
         </div>
       )}
 

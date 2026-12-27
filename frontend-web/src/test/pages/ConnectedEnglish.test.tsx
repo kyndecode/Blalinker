@@ -51,7 +51,9 @@ describe('écrans connectés en anglais', () => {
   it('liste des réservations', async () => {
     apiMock.get.mockResolvedValue({ data: { data: [], meta: { total: 0, page: 1, totalPages: 0 } } });
     renderAt('/bookings', '/bookings', <BookingsList />);
-    expect(await screen.findByText(en.booking_list.empty)).toBeInTheDocument();
+    // Compte prestataire (beforeEach) : liste « My jobs », texte vide des missions (P-D12).
+    expect(await screen.findByText(en.dashboard.no_jobs)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: en.dashboard.my_jobs })).toBeInTheDocument();
     expect(screen.getByRole('option', { name: en.booking.status.disputed })).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(FRENCH);
   });
