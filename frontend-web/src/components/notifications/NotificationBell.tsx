@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { formatLocale } from '../../utils/locale';
 import api from '../../services/api';
+import { notificationText, type NotificationI18n } from '../../utils/notificationText';
 
 export interface AppNotification {
   id: string;
@@ -14,6 +15,8 @@ export interface AppNotification {
   data: { link?: string; bookingId?: string } | null;
   isRead: boolean;
   createdAt: string;
+  /** Texte dans la langue du site (contrat D1) ; null : texte enregistré (français). */
+  i18n?: NotificationI18n | null;
 }
 
 interface NotificationList {
@@ -125,20 +128,24 @@ export default function NotificationBell({ variant = 'desktop' }: { variant?: 'd
             <p className="px-4 py-6 text-sm text-center text-gray-500 dark:text-gray-400">{t('notifications.empty_short')}</p>
           ) : (
             <ul className="max-h-96 overflow-y-auto divide-y divide-gray-100 dark:divide-gray-700">
-              {data!.data.map((n) => (
-                <li key={n.id}>
-                  <button
-                    onClick={() => openNotification(n)}
-                    className={`w-full text-left px-4 py-3 hover:bg-gray-50 dark:hover:bg-gray-700/50 ${n.isRead ? '' : 'bg-green-50/60 dark:bg-green-900/10'}`}
-                  >
-                    <p className={`text-sm ${n.isRead ? 'text-gray-700 dark:text-gray-300' : 'font-semibold text-gray-900 dark:text-white'}`}>
-                      {!n.isRead && <span className="sr-only">{t('notifications.unread_prefix')}</span>}{n.title ?? t('notifications.fallback_title')}
-                    </p>
-                    {n.body && <p className="text-xs text-gray-600 dark:text-gray-400 mt-0.5 line-clamp-2">{n.body}</p>}
-                    <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-1">{formatNotificationDate(n.createdAt, t, i18n.language)}</p>
-                  </button>
-                </li>
-              ))}
+              {data!.data.map((n) => {
+                // Texte dans la langue du site (contrat D1), sinon texte enregistré.
+                const text = notificationText(t, n);
+                return (
+                  <li key={n.id}>
+                    <button
+                      onClick={() => openNotification(n)}
+                      className={`w-full text-left px-4 py-3 hover:bg-gray-50 dark:hover:bg-gray-700/50 ${n.isRead ? '' : 'bg-green-50/60 dark:bg-green-900/10'}`}
+                    >
+                      <p className={`text-sm ${n.isRead ? 'text-gray-700 dark:text-gray-300' : 'font-semibold text-gray-900 dark:text-white'}`}>
+                        {!n.isRead && <span className="sr-only">{t('notifications.unread_prefix')}</span>}{text.title}
+                      </p>
+                      {text.body && <p className="text-xs text-gray-600 dark:text-gray-400 mt-0.5 line-clamp-2">{text.body}</p>}
+                      <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-1">{formatNotificationDate(n.createdAt, t, i18n.language)}</p>
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
           )}
           <Link to="/notifications" onClick={() => setOpen(false)} className="block px-4 py-2.5 text-center text-sm text-green-700 dark:text-green-400 border-t border-gray-100 dark:border-gray-700 hover:underline">

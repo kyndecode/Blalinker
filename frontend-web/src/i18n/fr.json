@@ -677,7 +677,101 @@
     "empty_long": "Aucune notification. Chaque étape de vos réservations s’affichera ici.",
     "unread_prefix": "Non lue : ",
     "fallback_title": "Notification",
-    "see_all": "Voir toutes les notifications"
+    "see_all": "Voir toutes les notifications",
+    "types": {
+      "booking": {
+        "created": {
+          "title": "Nouvelle demande de réservation",
+          "body": "Un client vous a envoyé une demande : acceptez-la ou refusez-la."
+        },
+        "accepted": {
+          "title": "Réservation acceptée",
+          "body": "Le prestataire a accepté votre demande."
+        },
+        "rejected": {
+          "title": "Réservation refusée",
+          "body": "Le prestataire n’est pas disponible pour cette demande.",
+          "body_reason": "Le prestataire n’est pas disponible pour cette demande. Motif : {{reason}}"
+        },
+        "started": {
+          "title": "Mission démarrée",
+          "body": "Le prestataire a démarré la mission."
+        },
+        "completed": {
+          "title": "Mission terminée",
+          "body": "Confirmez la réalisation ou signalez un problème."
+        },
+        "validated": {
+          "title": "Mission validée",
+          "body": "Le client a confirmé la réalisation de la mission."
+        },
+        "cancelled": {
+          "title": "Réservation annulée",
+          "body": "La réservation a été annulée.",
+          "body_reason": "La réservation a été annulée. Motif : {{reason}}"
+        },
+        "disputed": {
+          "title": "Problème signalé",
+          "body": "Le client a signalé un problème. Notre équipe examine la situation."
+        },
+        "dispute_resolved": {
+          "title": "Litige traité",
+          "body_validate": "Après examen, la mission est considérée comme réalisée.",
+          "body_cancel": "Après examen, la réservation a été annulée."
+        }
+      },
+      "review": {
+        "published": {
+          "title": "Votre avis est publié",
+          "body": "Merci pour votre retour."
+        },
+        "received": {
+          "title": "Nouvel avis publié",
+          "body": "Un client a publié un avis sur votre profil."
+        },
+        "rejected": {
+          "title": "Avis non publié",
+          "body": "Votre avis n’a pas été publié : {{reason}}"
+        }
+      },
+      "report": {
+        "created": {
+          "title_dispute": "Litige sur une réservation",
+          "body_dispute": "Un client a signalé un problème sur une mission.",
+          "title_report": "Nouveau signalement",
+          "body_report": "Un utilisateur a envoyé un signalement à examiner."
+        },
+        "updated": {
+          "title": "Signalement traité",
+          "body_resolved": "Votre signalement a été traité par notre équipe.",
+          "body_resolved_reason": "Votre signalement a été traité par notre équipe. Motif : {{reason}}",
+          "body_dismissed": "Après examen, votre signalement a été classé sans suite.",
+          "body_dismissed_reason": "Après examen, votre signalement a été classé sans suite. Motif : {{reason}}"
+        }
+      },
+      "kyc": {
+        "approved": {
+          "title": "Identité vérifiée",
+          "body": "Votre pièce d’identité a été validée."
+        },
+        "rejected": {
+          "title": "Pièce d’identité refusée",
+          "body": "Votre document n’a pas pu être validé : {{reason}}. Vous pouvez en envoyer un nouveau depuis votre profil."
+        }
+      },
+      "contact_status": {
+        "title": "Mise à jour de votre demande",
+        "body": "Votre demande « {{subject}} » a un nouveau statut : {{status}}.",
+        "body_no_subject": "Votre demande a un nouveau statut : {{status}}."
+      }
+    },
+    "contact_status_values": {
+      "new": "nouvelle",
+      "read": "lue par notre équipe",
+      "answered": "réponse envoyée",
+      "done": "traitée",
+      "closed": "clôturée"
+    }
   },
   "report": {
     "title": "Signaler {{name}}",

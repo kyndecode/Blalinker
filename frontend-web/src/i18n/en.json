@@ -677,7 +677,101 @@
     "empty_long": "No notifications yet. Updates on every step of your bookings will appear here.",
     "unread_prefix": "Unread: ",
     "fallback_title": "Notification",
-    "see_all": "See all notifications"
+    "see_all": "See all notifications",
+    "types": {
+      "booking": {
+        "created": {
+          "title": "New booking request",
+          "body": "A client sent you a request: accept or decline it."
+        },
+        "accepted": {
+          "title": "Booking accepted",
+          "body": "The provider accepted your request."
+        },
+        "rejected": {
+          "title": "Booking declined",
+          "body": "The provider is not available for this request.",
+          "body_reason": "The provider is not available for this request. Reason: {{reason}}"
+        },
+        "started": {
+          "title": "Job started",
+          "body": "The provider has started the job."
+        },
+        "completed": {
+          "title": "Job completed",
+          "body": "Confirm the job was done or report a problem."
+        },
+        "validated": {
+          "title": "Job confirmed",
+          "body": "The client confirmed the job was done."
+        },
+        "cancelled": {
+          "title": "Booking cancelled",
+          "body": "The booking has been cancelled.",
+          "body_reason": "The booking has been cancelled. Reason: {{reason}}"
+        },
+        "disputed": {
+          "title": "Problem reported",
+          "body": "The client reported a problem. Our team is looking into it."
+        },
+        "dispute_resolved": {
+          "title": "Dispute settled",
+          "body_validate": "After review, the job is considered done.",
+          "body_cancel": "After review, the booking has been cancelled."
+        }
+      },
+      "review": {
+        "published": {
+          "title": "Your review is published",
+          "body": "Thank you for your feedback."
+        },
+        "received": {
+          "title": "New review published",
+          "body": "A client published a review on your profile."
+        },
+        "rejected": {
+          "title": "Review not published",
+          "body": "Your review was not published: {{reason}}"
+        }
+      },
+      "report": {
+        "created": {
+          "title_dispute": "Dispute on a booking",
+          "body_dispute": "A client reported a problem on a job.",
+          "title_report": "New report",
+          "body_report": "A user sent a report to review."
+        },
+        "updated": {
+          "title": "Report processed",
+          "body_resolved": "Our team has processed your report.",
+          "body_resolved_reason": "Our team has processed your report. Reason: {{reason}}",
+          "body_dismissed": "After review, your report was closed with no further action.",
+          "body_dismissed_reason": "After review, your report was closed with no further action. Reason: {{reason}}"
+        }
+      },
+      "kyc": {
+        "approved": {
+          "title": "Identity verified",
+          "body": "Your ID document has been approved."
+        },
+        "rejected": {
+          "title": "ID document rejected",
+          "body": "Your document could not be approved: {{reason}}. You can send a new one from your profile."
+        }
+      },
+      "contact_status": {
+        "title": "Update on your request",
+        "body": "Your request \"{{subject}}\" has a new status: {{status}}.",
+        "body_no_subject": "Your request has a new status: {{status}}."
+      }
+    },
+    "contact_status_values": {
+      "new": "new",
+      "read": "read by our team",
+      "answered": "answer sent",
+      "done": "processed",
+      "closed": "closed"
+    }
   },
   "report": {
     "title": "Report {{name}}",
