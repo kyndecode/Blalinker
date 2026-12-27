@@ -10,6 +10,7 @@ import type { Booking, Prisma } from '@prisma/client';
 import { notifyStaff, notifyUser, type NotificationType } from '../notifications/notifications.service';
 import type { CreateBookingInput, DisputeBookingInput, RejectBookingInput } from './bookings.schemas';
 import { moderationStatus } from '../reviews/reviews.controller';
+import { SERVICE_CATEGORY_INACTIVE } from '../../utils/categoryVisibility';
 
 type BookingStatus = 'pending' | 'accepted' | 'rejected' | 'in_progress' | 'completed' | 'validated' | 'cancelled' | 'disputed';
 
@@ -521,11 +522,18 @@ export const bookingsController = {
           providerId: data.providerId,
           isActive: true,
         },
-        select: { id: true, price: true, title: true },
+        select: {
+          id: true, price: true, title: true,
+          category: { select: { isActive: true, parent: { select: { isActive: true } } } },
+        },
       });
 
       if (!selectedService) {
         return res.status(404).json({ error: 'Service introuvable pour ce prestataire' });
+      }
+      // E1 : catégorie (ou catégorie principale) retirée du site : service plus réservable.
+      if (!selectedService.category.isActive || selectedService.category.parent?.isActive === false) {
+        return res.status(409).json(SERVICE_CATEGORY_INACTIVE);
       }
 
       // Une seule demande en attente par client et par service (évite les doublons).

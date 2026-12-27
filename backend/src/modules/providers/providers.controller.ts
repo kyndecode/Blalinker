@@ -17,6 +17,7 @@ import type {
   UpdateProviderServiceInput,
 } from './providers.schemas';
 import { kycStatusOf } from '../../utils/kyc.util';
+import { CATEGORY_UNAVAILABLE, visibleCategorySql, visibleCategoryWhere } from '../../utils/categoryVisibility';
 
 /** Un seul service par catégorie et par prestataire (P-D15 : code d'erreur précis). */
 const SERVICE_ALREADY_EXISTS = {
@@ -70,6 +71,8 @@ export const providersController = {
         JOIN provider_services ps ON ps.provider_id = u.id
         JOIN categories c         ON c.id = ps.category_id
         WHERE u.role = 'provider'
+          -- E1 : services des catégories retirées (ou de leurs sous-catégories) ignorés.
+          AND ${visibleCategorySql('c')}
           AND u.status = 'active'
           AND u.deleted_at IS NULL
           AND p.id_verified = true
@@ -107,7 +110,9 @@ export const providersController = {
         JOIN profiles p          ON p.user_id = u.id
         JOIN provider_profiles pp ON pp.user_id = u.id
         JOIN provider_services ps ON ps.provider_id = u.id
+        JOIN categories c         ON c.id = ps.category_id
         WHERE u.role = 'provider'
+          AND ${visibleCategorySql('c')}
           AND u.status = 'active'
           AND u.deleted_at IS NULL
           AND p.id_verified = true
@@ -162,7 +167,8 @@ export const providersController = {
           profile: { select: publicProfileSelect },
           providerProfile: { select: publicProviderProfileSelect },
           services: {
-            where: { isActive: true, archivedAt: null },
+            // E1 : service d'une catégorie retirée masqué (et donc non réservable).
+            where: { isActive: true, archivedAt: null, category: visibleCategoryWhere },
             select: {
               id: true, title: true, description: true, priceType: true, price: true, categoryId: true,
               category: { select: { name: true, slug: true } },
@@ -345,11 +351,11 @@ export const providersController = {
 
     try {
       const category = await prisma.category.findFirst({
-        where: { id: payload.categoryId, isActive: true },
+        where: { id: payload.categoryId, ...visibleCategoryWhere },
         select: { id: true },
       });
       if (!category) {
-        return res.status(404).json({ error: 'Catégorie introuvable ou inactive' });
+        return res.status(404).json(CATEGORY_UNAVAILABLE);
       }
 
       const fields = {
@@ -411,11 +417,11 @@ export const providersController = {
 
       if (payload.categoryId) {
         const category = await prisma.category.findFirst({
-          where: { id: payload.categoryId, isActive: true },
+          where: { id: payload.categoryId, ...visibleCategoryWhere },
           select: { id: true },
         });
         if (!category) {
-          return res.status(404).json({ error: 'Catégorie introuvable ou inactive' });
+          return res.status(404).json(CATEGORY_UNAVAILABLE);
         }
       }
 

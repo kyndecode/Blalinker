@@ -6,6 +6,7 @@ import { logger } from '../../config/logger';
 import { paginate } from '../../utils/pagination.util';
 import { coarseCoordinate, coarseDistanceKm } from '../../utils/serializers';
 import { englishCategorySlugs } from './englishTerms';
+import { visibleCategorySql, visibleCategoryWhere } from '../../utils/categoryVisibility';
 
 /**
  * Recherche publique tolérante aux fautes de frappe (lot 4).
@@ -98,6 +99,8 @@ export async function runSearch(q: SearchQuery) {
     Prisma.sql`u.deleted_at IS NULL`,
     // DATA-04 : même règle que la carte et les statistiques publiques (KYC validé uniquement).
     Prisma.sql`p.id_verified = true`,
+    // E1 : service d'une catégorie retirée (ou d'une sous-catégorie d'une catégorie retirée) exclu.
+    visibleCategorySql('c'),
   ];
   if (q.category) {
     conditions.push(Prisma.sql`(c.slug = ${q.category} OR c.parent_id IN (SELECT id FROM categories WHERE slug = ${q.category}))`);
@@ -176,9 +179,11 @@ export async function runSearch(q: SearchQuery) {
 async function didYouMean(text: string): Promise<string | null> {
   const rows = await prisma.$queryRaw<Array<{ label: string; sim: number }>>`
     SELECT label, sim FROM (
-      SELECT c.name AS label, similarity(${norm(Prisma.sql`c.name`)}, ${text})::float AS sim FROM categories c WHERE c.is_active = true
+      SELECT c.name AS label, similarity(${norm(Prisma.sql`c.name`)}, ${text})::float AS sim FROM categories c WHERE ${visibleCategorySql('c')}
       UNION ALL
-      SELECT DISTINCT s.title AS label, similarity(${norm(Prisma.sql`s.title`)}, ${text})::float AS sim FROM provider_services s WHERE s.is_active = true
+      SELECT DISTINCT s.title AS label, similarity(${norm(Prisma.sql`s.title`)}, ${text})::float AS sim
+      FROM provider_services s JOIN categories c ON c.id = s.category_id
+      WHERE s.is_active = true AND ${visibleCategorySql('c')}
     ) t
     WHERE sim >= 0.2
     ORDER BY sim DESC
@@ -211,15 +216,16 @@ export const searchController = {
         prisma.$queryRaw<Array<{ name: string; slug: string; score: number }>>`
           SELECT c.name, c.slug, GREATEST(word_similarity(${text}, ${norm(Prisma.sql`c.name`)}),
                  CASE WHEN ${norm(Prisma.sql`c.name`)} LIKE ${like} THEN 1 ELSE 0 END)::float AS score
-          FROM categories c WHERE c.is_active = true
+          FROM categories c WHERE ${visibleCategorySql('c')}
           ORDER BY score DESC LIMIT 5`,
         prisma.$queryRaw<Array<{ title: string; providers: number; score: number }>>`
           SELECT min(s.title) AS title, count(DISTINCT s.provider_id)::int AS providers,
                  max(GREATEST(word_similarity(${text}, ${norm(Prisma.sql`s.title`)}),
                      CASE WHEN ${norm(Prisma.sql`s.title`)} LIKE ${like} THEN 1 ELSE 0 END))::float AS score
           FROM provider_services s JOIN users u ON u.id = s.provider_id JOIN profiles p ON p.user_id = u.id
+            JOIN categories c ON c.id = s.category_id
           WHERE s.is_active = true AND u.role = 'provider' AND u.status = 'active' AND u.deleted_at IS NULL
-            AND p.id_verified = true
+            AND p.id_verified = true AND ${visibleCategorySql('c')}
           GROUP BY ${norm(Prisma.sql`s.title`)}
           ORDER BY score DESC LIMIT 5`,
         prisma.$queryRaw<Array<{ city: string; providers: number; score: number }>>`
@@ -237,7 +243,7 @@ export const searchController = {
       const englishSlugs = englishCategorySlugs(text);
       const english = englishSlugs.length
         ? await prisma.category.findMany({
-          where: { slug: { in: englishSlugs }, isActive: true },
+          where: { slug: { in: englishSlugs }, ...visibleCategoryWhere },
           select: { name: true, slug: true },
           orderBy: { sortOrder: 'asc' },
         })
@@ -275,6 +281,7 @@ export const searchController = {
                count(DISTINCT s.category_id)::int AS shared
         FROM users u
         JOIN provider_services s ON s.provider_id = u.id AND s.is_active = true
+        JOIN categories sc ON sc.id = s.category_id AND ${visibleCategorySql('sc')}
         LEFT JOIN profiles p ON p.user_id = u.id
         LEFT JOIN provider_profiles pp ON pp.user_id = u.id
         WHERE u.role = 'provider' AND u.status = 'active' AND u.deleted_at IS NULL AND u.id <> ${id}::uuid

@@ -36,6 +36,15 @@ describe('site en anglais', () => {
     expect(msg).not.toBe(en.errors.conflict);
   });
 
+  it('E1 : service d’une catégorie retirée (409 SERVICE_CATEGORY_INACTIVE, 404 CATEGORY_UNAVAILABLE) traduit', async () => {
+    await i18next.changeLanguage('en');
+    const booking = getApiErrorMessage(httpError(409, { error: 'Ce service n’est plus proposé : sa catégorie a été retirée du site.', code: 'SERVICE_CATEGORY_INACTIVE' }));
+    expect(booking).toBe(en.errors.codes.SERVICE_CATEGORY_INACTIVE);
+    expect(booking).not.toBe(en.errors.conflict);
+    const category = getApiErrorMessage(httpError(404, { error: 'Catégorie introuvable ou inactive', code: 'CATEGORY_UNAVAILABLE' }));
+    expect(category).toBe(en.errors.codes.CATEGORY_UNAVAILABLE);
+  });
+
   it('429 avec code : texte anglais du code (plus « Trop de requêtes »)', async () => {
     await i18next.changeLanguage('en');
     const msg = getApiErrorMessage(httpError(429, { error: 'Trop de requêtes. Veuillez réessayer dans quelques minutes.', code: 'RATE_LIMIT_EXCEEDED' }));

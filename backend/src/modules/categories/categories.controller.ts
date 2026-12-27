@@ -35,14 +35,19 @@ export const categoriesController = {
             select:  { id: true, name: true, slug: true, iconUrl: true },
           },
           parent: {
-            select: { id: true, name: true, slug: true },
+            select: { id: true, name: true, slug: true, isActive: true },
           },
         },
       });
-      if (!category || !category.isActive) {
+      // E1 : une sous-catégorie d'une catégorie retirée est retirée avec elle.
+      if (!category || !category.isActive || category.parent?.isActive === false) {
         return res.status(404).json({ error: 'Catégorie introuvable' });
       }
-      return res.json(category);
+      const { parent, ...rest } = category;
+      return res.json({
+        ...rest,
+        parent: parent ? { id: parent.id, name: parent.name, slug: parent.slug } : null,
+      });
     } catch {
       return res.status(500).json({ error: 'Erreur serveur' });
     }

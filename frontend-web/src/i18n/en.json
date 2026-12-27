@@ -252,7 +252,9 @@
       "SESSION_CLOSED": "Your session was closed. Please sign in again.",
       "BOOKING_DATE_PASSED": "The requested date for this request has already passed: it can no longer be accepted. Decline it and give the client a reason.",
       "SESSION_REVOKED": "Your session has been closed. Please sign in again.",
-      "SERVICE_ALREADY_EXISTS": "You already offer a service in this subcategory: edit it instead of creating a new one."
+      "SERVICE_ALREADY_EXISTS": "You already offer a service in this subcategory: edit it instead of creating a new one.",
+      "SERVICE_CATEGORY_INACTIVE": "This service is no longer offered: its category has been removed from the site. Please choose another service.",
+      "CATEGORY_UNAVAILABLE": "This category is no longer available. Please choose another one."
     }
   },
   "offline": "Connection lost. Data may not be up to date.",

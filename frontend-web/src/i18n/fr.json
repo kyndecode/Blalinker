@@ -252,7 +252,9 @@
       "SESSION_CLOSED": "Votre session a été fermée. Reconnectez-vous.",
       "BOOKING_DATE_PASSED": "La date souhaitée pour cette demande est déjà passée : elle ne peut plus être acceptée. Refusez-la en indiquant un motif au client.",
       "SESSION_REVOKED": "Votre session a été fermée. Reconnectez-vous.",
-      "SERVICE_ALREADY_EXISTS": "Vous proposez déjà un service dans cette sous-catégorie : modifiez-le plutôt que d’en créer un nouveau."
+      "SERVICE_ALREADY_EXISTS": "Vous proposez déjà un service dans cette sous-catégorie : modifiez-le plutôt que d’en créer un nouveau.",
+      "SERVICE_CATEGORY_INACTIVE": "Ce service n’est plus proposé : sa catégorie a été retirée du site. Choisissez un autre service.",
+      "CATEGORY_UNAVAILABLE": "Cette catégorie n’est plus disponible. Choisissez-en une autre."
     }
   },
   "offline": "Connexion perdue. Les données peuvent ne pas être à jour.",
