@@ -44,7 +44,8 @@ describe('champ piège', () => {
     await user.type(screen.getByLabelText(trRx('auth.last_name')), 'Ndiaye');
     await user.selectOptions(screen.getByLabelText(trRx('auth.phone_country')), 'SN');
     await user.type(screen.getByPlaceholderText(trRx('auth.phone_local_placeholder')), '0771234567');
-    await user.type(screen.getByLabelText(trRx('auth.email')), 'qa.test.blalinker@example.com');
+    await user.click(screen.getByLabelText(trRx('auth.email')));
+    await user.paste('qa.test.blalinker@example.com'); // collage : rapide même sous charge
     await user.type(screen.getByLabelText(trRx('auth.password')), 'Secret123');
     await user.click(screen.getByRole('button', { name: trRx('auth.register_submit') }));
     await waitFor(() => expect(postMock).toHaveBeenCalledWith('/auth/register', expect.objectContaining({ website: '' })));
@@ -56,11 +57,13 @@ describe('champ piège', () => {
     const user = userEvent.setup();
     await user.type(screen.getByLabelText(trRx('auth.first_name')), 'Awa');
     await user.type(screen.getByLabelText(trRx('auth.last_name')), 'Ndiaye');
-    await user.type(screen.getByLabelText(trRx('auth.email')), 'qa.test.blalinker@example.com');
+    await user.click(screen.getByLabelText(trRx('auth.email')));
+    await user.paste('qa.test.blalinker@example.com'); // collage : rapide même sous charge
     await user.selectOptions(container.querySelector<HTMLSelectElement>('#contact-country-code')!, 'SN');
     await user.type(container.querySelector<HTMLInputElement>('#contact-phone-local')!, '771234567');
     // « [[ » : crochet littéral pour user-event.
-    await user.type(screen.getByLabelText(trRx('contact.message')), '[[TEST QA] Bonjour, ceci est un message de test assez long.');
+    await user.click(screen.getByLabelText(trRx('contact.message')));
+    await user.paste('[TEST QA] Bonjour, ceci est un message de test assez long.');
     await user.click(screen.getByRole('button', { name: tr('contact.submit') }));
     await waitFor(() => expect(postMock).toHaveBeenCalledWith('/contact', expect.objectContaining({ website: '' })));
   });

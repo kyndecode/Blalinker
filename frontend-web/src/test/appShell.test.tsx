@@ -69,8 +69,10 @@ describe('chargement des pages', () => {
 describe('adresses usuelles', () => {
   it('/signup mène à l’inscription (plus de page 404)', async () => {
     useAuthStore.getState().logout();
+    // Module de la page préchargé : le test vérifie la redirection, pas la durée de compilation
+    // à la demande (dépassait 10 s quand la machine est chargée).
+    await import('../pages/Auth/Register');
     renderApp('/signup');
-    // Page chargée à la demande : délai plus long sur une machine chargée.
     expect(await screen.findByRole('heading', { level: 1, name: tr('auth.register') }, { timeout: 10_000 })).toBeInTheDocument();
   });
 });

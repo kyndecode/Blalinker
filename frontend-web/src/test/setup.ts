@@ -1,6 +1,11 @@
 import '@testing-library/jest-dom/vitest';
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import { afterEach, vi } from 'vitest';
+
+// findBy / waitFor : 5 s au lieu de 1 s. La suite complète tourne en parallèle sur une machine
+// parfois chargée ; un premier rendu ou une page chargée à la demande dépassait 1 s sans erreur
+// réelle. Un vrai défaut échoue toujours (après 5 s au lieu de 1 s).
+configure({ asyncUtilTimeout: 5000 });
 
 const navigateMock = vi.fn();
 
