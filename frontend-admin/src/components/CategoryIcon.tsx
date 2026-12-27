@@ -24,9 +24,32 @@ export const BY_EMOJI: Record<string, LucideIcon> = {
   '\u{1F9F9}': SprayCan, '\u{1F4BB}': Laptop, '\u{1F527}': Wrench, '\u{1F4BC}': Briefcase,
 };
 
+/** Icônes proposées dans le formulaire de l'administration (valeurs = clés du site public). */
+export const ICON_OPTIONS: Array<{ key: string; label: string }> = [
+  { key: 'building', label: 'Bâtiment' }, { key: 'transport', label: 'Transport' },
+  { key: 'beauty', label: 'Beauté' }, { key: 'education', label: 'Éducation' },
+  { key: 'cleaning', label: 'Nettoyage' }, { key: 'digital', label: 'Numérique' },
+  { key: 'repair', label: 'Réparation' }, { key: 'jobs', label: 'Emploi' },
+];
+
 /** Vrai si la valeur est une image (adresse https), affichée telle quelle. */
-export function isCategoryImage(value: string | null | undefined): value is string {
+export function isCategoryImage(value: string | null | undefined): boolean {
   return Boolean(value && /^https:\/\//.test(value));
+}
+
+/**
+ * Choix du formulaire pour une valeur enregistrée : '' (aucune), clé du site (émoji du seed
+ * converti en sa clé), 'image' (adresse https) ou 'custom' (valeur inconnue, conservée telle quelle).
+ */
+export function iconChoiceOf(value: string | null | undefined): string {
+  const v = (value ?? '').trim();
+  if (!v) return '';
+  if (isCategoryImage(v)) return 'image';
+  const key = v.toLowerCase();
+  if (BY_KEY[key]) return key;
+  const icon = BY_EMOJI[v.replace(/\uFE0F/g, '')];
+  const fromEmoji = icon ? Object.keys(BY_KEY).find((k) => BY_KEY[k] === icon) : undefined;
+  return fromEmoji ?? 'custom';
 }
 
 export function resolveCategoryIcon(value: string | null | undefined, slug?: string): LucideIcon {
@@ -40,7 +63,7 @@ export default function CategoryIcon({ value, slug, className = 'h-8 w-8' }: {
   slug?: string;
   className?: string;
 }) {
-  if (isCategoryImage(value)) {
+  if (value && isCategoryImage(value)) {
     return <img src={value} alt="" className={`${className} rounded-lg object-cover`} loading="lazy" />;
   }
   const Icon = resolveCategoryIcon(value, slug);

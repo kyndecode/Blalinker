@@ -2,7 +2,7 @@
  * Icônes de catégories : la clé enregistrée (« building », « transport »…), l'émoji du seed ou le
  * slug donnent la même icône vectorielle que sur le site public ; jamais de texte brut affiché.
  */
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
@@ -13,7 +13,7 @@ import {
 const apiMock = vi.hoisted(() => ({ get: vi.fn(), put: vi.fn(), post: vi.fn(), delete: vi.fn() }));
 vi.mock('../services/api', () => ({ default: apiMock }));
 
-import CategoryIcon, { resolveCategoryIcon } from '../components/CategoryIcon';
+import CategoryIcon, { BY_KEY, ICON_OPTIONS, iconChoiceOf, resolveCategoryIcon } from '../components/CategoryIcon';
 import Categories from '../pages/Categories';
 import { ToastProvider } from '../components/ui/Toast';
 
@@ -52,6 +52,24 @@ describe('résolution de l’icône (même logique que le site public)', () => {
   });
 });
 
+describe('choix du formulaire', () => {
+  it('une option par clé du site, rien d’autre', () => {
+    expect(ICON_OPTIONS.map((o) => o.key).sort()).toEqual(Object.keys(BY_KEY).sort());
+  });
+  it('valeur enregistrée -> choix : clé, émoji converti en clé, image, vide, inconnue conservée', () => {
+    expect(iconChoiceOf('building')).toBe('building');
+    expect(iconChoiceOf(' Digital ')).toBe('digital');
+    for (const [emoji, icon] of EMOJIS) {
+      expect(BY_KEY[iconChoiceOf(emoji)]).toBe(icon);
+    }
+    expect(iconChoiceOf('https://res.cloudinary.com/demo/a.png')).toBe('image');
+    expect(iconChoiceOf('')).toBe('');
+    expect(iconChoiceOf(null)).toBe('');
+    expect(iconChoiceOf('icone-inconnue')).toBe('custom');
+    expect(iconChoiceOf('\u{1F3E0}')).toBe('custom');
+  });
+});
+
 describe('rendu de CategoryIcon', () => {
   it('dessin vectoriel décoratif, aucun texte brut', () => {
     for (const value of ['building', 'transport', 'beauty', 'digital', 'icone-inconnue-tres-longue', '\u{1F487}']) {
@@ -86,6 +104,8 @@ describe('page Catégories', () => {
         <MemoryRouter><ToastProvider><Categories /></ToastProvider></MemoryRouter>
       </QueryClientProvider>,
     );
+    // Sous-catégories repliées par défaut : on les déplie pour vérifier toutes les pastilles.
+    fireEvent.click(await screen.findByRole('button', { name: 'Tout déplier' }));
     await screen.findByText('Plomberie');
     const tiles = screen.getAllByTestId('category-icon');
     expect(tiles).toHaveLength(6);
@@ -95,19 +115,20 @@ describe('page Catégories', () => {
       expect(tile.textContent).toBe('');
       expect(tile.querySelector('svg')).not.toBeNull();
     }
-    // Ordre affiché : Bâtiment, sa sous-catégorie Plomberie, Transport, Beauté, Informatique, Autre.
-    expect(tiles[0].querySelector('.lucide-hard-hat')).not.toBeNull();
-    expect(tiles[1].querySelector('.lucide-tag')).not.toBeNull();
-    expect(tiles[2].querySelector('.lucide-car')).not.toBeNull();
-    expect(tiles[3].querySelector('.lucide-scissors')).not.toBeNull();
-    expect(tiles[4].querySelector('.lucide-laptop')).not.toBeNull();
-    expect(tiles[5].querySelector('.lucide-tag')).not.toBeNull();
+    // Pastille de chaque ligne, retrouvée par le nom affiché (la première de sa ligne).
+    const tileOf = (name: string) => within(screen.getByText(name).closest('li') as HTMLElement).getAllByTestId('category-icon')[0];
+    expect(tileOf('Batiment & Travaux').querySelector('.lucide-hard-hat')).not.toBeNull();
+    expect(tileOf('Plomberie').querySelector('.lucide-tag')).not.toBeNull();
+    expect(tileOf('Transport & Deplacement').querySelector('.lucide-car')).not.toBeNull();
+    expect(tileOf('Beaute & Bien-etre').querySelector('.lucide-scissors')).not.toBeNull();
+    expect(tileOf('Informatique & Digital').querySelector('.lucide-laptop')).not.toBeNull();
+    expect(tileOf('Autre').querySelector('.lucide-tag')).not.toBeNull();
     for (const raw of ['building', 'beauty', 'digital', 'icone-inconnue']) {
       expect(screen.queryByText(raw)).toBeNull();
     }
     // Le bloc texte voisin peut rétrécir sans pousser l'icône.
     const name = screen.getByText('Batiment & Travaux');
     expect(name.className).toContain('truncate');
-    expect(within(name.closest('li') as HTMLElement).getByTestId('category-icon').nextElementSibling?.className).toContain('min-w-0');
+    expect(tileOf('Batiment & Travaux').nextElementSibling?.className).toContain('min-w-0');
   });
 });
