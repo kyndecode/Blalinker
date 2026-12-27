@@ -1,8 +1,9 @@
 /**
  * Page Contacts (phase 3, défauts A-D3, A-D4, A-D5).
  * - A-D3 : chaque demande est atteignable et ouvrable au clavier.
+ * - A-D4 : « Mettre à jour et notifier » affiche un succès ou une erreur.
  */
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
@@ -70,5 +71,46 @@ describe('Contacts : accès au clavier (A-D3)', () => {
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: /Koffi Yao/ }));
     expect(screen.getByRole('heading', { name: 'Compte' })).toHaveFocus();
+  });
+});
+
+describe('Contacts : retour de « Mettre à jour et notifier » (A-D4)', () => {
+  it('succès confirmé par le serveur : message visible, statut envoyé avec la réponse', async () => {
+    mockList();
+    let resolvePatch: (v: unknown) => void = () => undefined;
+    apiMock.patch.mockReturnValue(new Promise((r) => { resolvePatch = r; }));
+    renderPage();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: /Awa Koné/ }));
+    await user.selectOptions(screen.getByLabelText('Changer le statut'), 'answered');
+    await user.type(screen.getByRole('textbox', { name: /optionnelle/ }), 'Bonjour, voici nos tarifs.');
+    await user.click(screen.getByRole('button', { name: 'Mettre à jour et notifier' }));
+    expect(apiMock.patch).toHaveBeenCalledWith('/admin/contacts/c1aaaaaa-1/status', {
+      status: 'answered', adminResponse: 'Bonjour, voici nos tarifs.',
+    });
+    // Aucun succès avant la réponse du serveur, pas de double envoi.
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Mise à jour/ })).toBeDisabled();
+    resolvePatch({ data: { message: 'Statut de la demande mis à jour', data: { ...ROWS[0], status: 'answered' } } });
+    const status = await screen.findByRole('status');
+    expect(status).toHaveTextContent(/Demande mise à jour/);
+    expect(status).toHaveTextContent(/Réponse enregistrée/);
+    expect(apiMock.patch).toHaveBeenCalledTimes(1);
+  });
+
+  it('échec du serveur : message d’erreur affiché sous le bouton, aucun succès', async () => {
+    mockList();
+    apiMock.patch.mockRejectedValue({ response: { status: 404, data: { error: 'Demande introuvable' } } });
+    renderPage();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: /Koffi Yao/ }));
+    await user.click(screen.getByRole('button', { name: 'Mettre à jour et notifier' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Demande introuvable');
+    expect(within(alert).queryByText(/mise à jour/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    // Le message disparaît quand on change de demande.
+    await user.click(screen.getByRole('button', { name: /Awa Koné/ }));
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
   });
 });

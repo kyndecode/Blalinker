@@ -3,6 +3,8 @@ import AccessDenied, { isForbidden } from '../components/AccessDenied';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight, Search, Send, Archive } from 'lucide-react';
 import api from '../services/api';
+import { useToast } from '../components/ui/Toast';
+import { getApiErrorMessage } from '../utils/apiError';
 
 type ContactStatus = 'new' | 'read' | 'answered' | 'done' | 'closed';
 
@@ -60,6 +62,7 @@ function formatDate(value: string | null): string {
 
 export default function Contacts() {
   const qc = useQueryClient();
+  const toast = useToast();
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
@@ -69,6 +72,8 @@ export default function Contacts() {
   // Après le choix d'une demande (souris ou clavier), le focus va sur son détail.
   const detailHeadingRef = useRef<HTMLHeadingElement>(null);
   const focusDetailRef = useRef(false);
+  // Échec de l'envoi : message affiché sous le bouton jusqu'au prochain essai ou au changement de demande.
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   const query = useQuery<PaginatedResponse<ContactRequestItem>>({
     queryKey: ['admin-contacts', page, search, status],
@@ -94,12 +99,15 @@ export default function Contacts() {
         status: payload.status,
         adminResponse: payload.adminResponse,
       }),
-    onSuccess: async () => {
+    onMutate: () => setSubmitError(null),
+    onSuccess: async (_res, payload) => {
+      // Succès annoncé seulement après la confirmation du serveur.
+      const label = STATUS_OPTIONS.find((item) => item.value === payload.status)?.label ?? payload.status;
+      toast.success(`Demande mise à jour (statut : ${label}).${payload.adminResponse ? ' Réponse enregistrée.' : ''}`);
+      setNextStatus(payload.status);
       await qc.invalidateQueries({ queryKey: ['admin-contacts'] });
-      if (selectedContact) {
-        setNextStatus(selectedContact.status);
-      }
     },
+    onError: (error) => setSubmitError(getApiErrorMessage(error, 'La mise à jour a échoué. Réessayez.')),
   });
 
   useEffect(() => {
@@ -111,13 +119,14 @@ export default function Contacts() {
 
   const handleSelect = (row: ContactRequestItem) => {
     focusDetailRef.current = true;
+    setSubmitError(null);
     setSelectedId(row.id);
     setNextStatus(row.status === 'new' ? 'read' : row.status);
     setAdminResponse(row.adminResponse ?? '');
   };
 
   const handleSubmitStatus = () => {
-    if (!selectedContact) return;
+    if (!selectedContact || updateStatus.isPending) return;
     updateStatus.mutate({
       id: selectedContact.id,
       status: nextStatus,
@@ -318,8 +327,9 @@ export default function Contacts() {
               </div>
 
               <div className="space-y-2">
-                <label className="text-xs text-gray-500 dark:text-gray-400">Reponse admin (optionnelle)</label>
+                <label htmlFor="contact-admin-response" className="text-xs text-gray-500 dark:text-gray-400">Reponse admin (optionnelle)</label>
                 <textarea
+                  id="contact-admin-response"
                   value={adminResponse}
                   onChange={(event) => setAdminResponse(event.target.value.slice(0, 3000))}
                   rows={6}
@@ -341,6 +351,12 @@ export default function Contacts() {
                 <Send className="w-4 h-4" />
                 {updateStatus.isPending ? 'Mise à jour…' : 'Mettre à jour et notifier'}
               </button>
+
+              {submitError && (
+                <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+                  {submitError}
+                </p>
+              )}
 
               {nextStatus === 'closed' && (
                 <div className="bg-amber-50 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-700/40 rounded-lg p-3">
