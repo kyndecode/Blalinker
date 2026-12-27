@@ -361,19 +361,26 @@ export const providersController = {
       };
       const existing = await prisma.providerService.findUnique({
         where: { providerId_categoryId: { providerId: req.user!.id, categoryId: payload.categoryId } },
-        select: { id: true, archivedAt: true },
+        select: { id: true, title: true, archivedAt: true },
       });
       if (existing && !existing.archivedAt) return res.status(409).json(SERVICE_ALREADY_EXISTS);
 
       // Catégorie libérée par la suppression d'un service encore référencé par des réservations
       // (P-D4) : sa ligne archivée est réutilisée pour le nouveau service (une seule ligne par
-      // catégorie et par prestataire en base ; les réservations gardent leur montant).
+      // catégorie et par prestataire en base). Les réservations gardent leur montant, et l'ancien
+      // titre est d'abord copié dans celles qui ne l'ont pas encore enregistré.
       const service = existing
-        ? await prisma.providerService.update({
-          where: { id: existing.id },
-          data: { ...fields, archivedAt: null },
-          include: serviceCategorySelect,
-        })
+        ? (await prisma.$transaction([
+          prisma.booking.updateMany({
+            where: { serviceId: existing.id, serviceTitle: null },
+            data: { serviceTitle: existing.title },
+          }),
+          prisma.providerService.update({
+            where: { id: existing.id },
+            data: { ...fields, archivedAt: null },
+            include: serviceCategorySelect,
+          }),
+        ]))[1]
         : await prisma.providerService.create({
           data: { providerId: req.user!.id, categoryId: payload.categoryId, ...fields },
           include: serviceCategorySelect,

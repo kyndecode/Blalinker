@@ -23,6 +23,7 @@ import { bookingWhere, sortOrder, transactionWhere, userWhere } from './insights
 import { isCloudinaryConfigured, parseCloudinaryUrl, signedDownloadUrl } from '../../config/cloudinary';
 import { disconnectUser } from '../../realtime/socketRegistry';
 import { KYC_TO_REVIEW_WHERE, kycStatusOf } from '../../utils/kyc.util';
+import { withRecordedServiceTitle } from '../../utils/bookingServiceTitle.util';
 
 type ContactRequestStatus = 'new' | 'read' | 'answered' | 'done' | 'closed';
 
@@ -360,7 +361,7 @@ export const adminController = {
         prisma.booking.count({ where }),
       ]);
 
-      const rows = bookings.map((booking) => ({
+      const rows = bookings.map(withRecordedServiceTitle).map((booking) => ({
         ...booking,
         client: {
           ...booking.client,
@@ -408,7 +409,7 @@ export const adminController = {
           include: {
             reviewer: { select: adminPersonSelect },
             reviewed: { select: adminPersonSelect },
-            booking: { select: { id: true, status: true, service: { select: { title: true } } } },
+            booking: { select: { id: true, status: true, serviceTitle: true, service: { select: { title: true } } } },
           },
         }),
         prisma.review.count({ where }),
@@ -416,6 +417,7 @@ export const adminController = {
 
       const rows = reviews.map((review) => ({
         ...review,
+        booking: withRecordedServiceTitle(review.booking),
         moderation: review.isApproved && !review.isFlagged ? 'published' : review.isFlagged ? 'rejected' : 'pending',
         client: {
           email: review.reviewer.email,

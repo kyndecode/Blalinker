@@ -7,6 +7,7 @@ import { PERMISSIONS as P } from '../../config/permissions';
 import { auditFromReq } from '../../utils/audit.util';
 import { notifyUser } from '../notifications/notifications.service';
 import { KYC_STATUSES, userKycWhere } from '../../utils/kyc.util';
+import { bookingServiceTitle } from '../../utils/bookingServiceTitle.util';
 
 const DAY = 24 * 3600_000;
 
@@ -58,6 +59,7 @@ export function bookingWhere(q: Record<string, unknown>): Prisma.BookingWhereInp
         { client: { profile: { is: { lastName: { contains: search, mode: 'insensitive' } } } } },
         { provider: { profile: { is: { lastName: { contains: search, mode: 'insensitive' } } } } },
         { service: { is: { title: { contains: search, mode: 'insensitive' } } } },
+        { serviceTitle: { contains: search, mode: 'insensitive' } },
       ],
     } : {}),
   };
@@ -149,13 +151,13 @@ export const EXPORT_DATASETS: Record<string, Dataset> = {
     load: async (q) => (await prisma.booking.findMany({
       where: bookingWhere(q), orderBy: { createdAt: 'desc' }, take: EXPORT_MAX_ROWS + 1,
       select: {
-        id: true, status: true, amount: true, currency: true, scheduledAt: true, createdAt: true,
+        id: true, status: true, amount: true, currency: true, scheduledAt: true, createdAt: true, serviceTitle: true,
         service: { select: { title: true } },
         client: { select: { profile: { select: { firstName: true, lastName: true } } } },
         provider: { select: { profile: { select: { firstName: true, lastName: true } } } },
         transaction: { select: { status: true } },
       },
-    })).map((b) => [b.id, b.status, b.service?.title, name(b.client.profile), name(b.provider.profile), b.amount, b.currency, b.scheduledAt, b.createdAt, b.transaction?.status]),
+    })).map((b) => [b.id, b.status, bookingServiceTitle(b), name(b.client.profile), name(b.provider.profile), b.amount, b.currency, b.scheduledAt, b.createdAt, b.transaction?.status]),
   },
   transactions: {
     permission: P.PAYMENTS_READ,

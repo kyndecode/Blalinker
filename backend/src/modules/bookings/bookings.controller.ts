@@ -5,6 +5,7 @@ import { logger } from '../../config/logger';
 import { getPaginationParams, getSkip, paginate } from '../../utils/pagination.util';
 import { escapeHtml } from '../../utils/html.util';
 import { publicPersonSelect, toPublicPerson } from '../../utils/serializers';
+import { bookingServiceTitle, withRecordedServiceTitle } from '../../utils/bookingServiceTitle.util';
 import type { Booking, Prisma } from '@prisma/client';
 import { notifyStaff, notifyUser, type NotificationType } from '../notifications/notifications.service';
 import type { CreateBookingInput, DisputeBookingInput, RejectBookingInput } from './bookings.schemas';
@@ -18,6 +19,7 @@ type BookingNotificationContext = {
   scheduledAt: Date | null;
   amount: unknown;
   currency: string;
+  serviceTitle: string | null;
   service: { title: string } | null;
   client: {
     email: string | null;
@@ -76,6 +78,7 @@ async function loadBookingNotificationContext(bookingId: string): Promise<Bookin
       scheduledAt: true,
       amount: true,
       currency: true,
+      serviceTitle: true,
       service: { select: { title: true } },
       client: {
         select: {
@@ -117,7 +120,7 @@ async function notifyBookingCreated(bookingId: string): Promise<void> {
   const providerName = escapeHtml(formatFullName(booking.provider.profile, 'Prestataire'));
   const scheduledAt = formatScheduledAt(booking.scheduledAt);
   const amount = formatAmount(booking.amount, booking.currency);
-  const serviceTitle = escapeHtml(booking.service?.title ?? 'Service');
+  const serviceTitle = escapeHtml(bookingServiceTitle(booking) ?? 'Service');
 
   if (booking.client.email) {
     await safeSendEmail({
@@ -162,7 +165,7 @@ async function notifyBookingStatusChanged(bookingId: string, status: BookingStat
   const clientName = escapeHtml(formatFullName(booking.client.profile, 'Client'));
   const providerName = escapeHtml(formatFullName(booking.provider.profile, 'Prestataire'));
   const statusLabel = STATUS_LABELS[status];
-  const serviceTitle = escapeHtml(booking.service?.title ?? 'Service');
+  const serviceTitle = escapeHtml(bookingServiceTitle(booking) ?? 'Service');
   const amount = formatAmount(booking.amount, booking.currency);
   const scheduledAt = formatScheduledAt(booking.scheduledAt);
 
@@ -412,7 +415,7 @@ async function applyTransition(
   try {
     const outcome = await runBookingTransition(req.user!, id, rule, extraData, inTransaction);
     if (!outcome.ok) return res.status(outcome.httpStatus).json(outcome.body);
-    return res.json(outcome.booking);
+    return res.json(withRecordedServiceTitle(outcome.booking));
   } catch (err) {
     logger.error('Erreur transition réservation', { bookingId: id, to: rule.to, error: err instanceof Error ? err.message : String(err) });
     return res.status(500).json({ error: 'Erreur serveur' });
@@ -459,7 +462,7 @@ export const bookingsController = {
         prisma.booking.count({ where }),
       ]);
 
-      const normalized = bookings.map((booking) => ({
+      const normalized = bookings.map(withRecordedServiceTitle).map((booking) => ({
         ...booking,
         client: toPublicPerson(booking.client),
         provider: toPublicPerson(booking.provider),
@@ -518,7 +521,7 @@ export const bookingsController = {
           providerId: data.providerId,
           isActive: true,
         },
-        select: { id: true, price: true },
+        select: { id: true, price: true, title: true },
       });
 
       if (!selectedService) {
@@ -557,6 +560,8 @@ export const bookingsController = {
           clientLng:     data.clientLng,
           clientAddress: data.clientAddress,
           amount,
+          // Titre du moment, conservé si le service est ensuite supprimé puis recréé (P-D4).
+          serviceTitle:  selectedService.title,
           status:        'pending',
         },
       });
@@ -570,7 +575,7 @@ export const bookingsController = {
         link: `/bookings/${booking.id}`,
         data: { bookingId: booking.id, status: 'pending' },
       });
-      return res.status(201).json(booking);
+      return res.status(201).json(withRecordedServiceTitle(booking));
     } catch (err) {
       return res.status(500).json({ error: 'Erreur lors de la création de la réservation' });
     }
@@ -581,7 +586,7 @@ export const bookingsController = {
     try {
       // Chaque partie ne voit de l'autre que son nom et son avatar (jamais e-mail,
       // téléphone, pièce d'identité, date de naissance ou adresse personnelle).
-      const booking = await prisma.booking.findFirst({
+      const found = await prisma.booking.findFirst({
         where: { id, OR: [{ clientId: req.user!.id }, { providerId: req.user!.id }] },
         include: {
           client: { select: publicPersonSelect },
@@ -596,7 +601,8 @@ export const bookingsController = {
           review: { select: { id: true, rating: true, isApproved: true, isFlagged: true } },
         },
       });
-      if (!booking) return res.status(404).json({ error: 'Réservation introuvable' });
+      if (!found) return res.status(404).json({ error: 'Réservation introuvable' });
+      const booking = withRecordedServiceTitle(found);
       return res.json({
         ...booking,
         review: booking.review

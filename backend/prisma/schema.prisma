@@ -248,6 +248,8 @@ model Booking {
   clientId           String        @map("client_id") @db.Uuid
   providerId         String        @map("provider_id") @db.Uuid
   serviceId          String?       @map("service_id") @db.Uuid
+  /// Titre du service au moment de la demande (P-D4) : prime sur le titre actuel du service.
+  serviceTitle       String?       @map("service_title") @db.Text
   status             BookingStatus @default(pending)
   description        String?       @db.Text
   scheduledAt        DateTime?     @map("scheduled_at")

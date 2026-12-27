@@ -123,6 +123,7 @@ describeDb('PostgreSQL réel : corrections serveur de la phase 3 (voie D1)', () 
     await prisma.notification.deleteMany({ where: { userId: { in: users } } });
     await prisma.report.deleteMany({ where: { OR: [{ reporterId: { in: users } }, { reportedId: { in: users } }] } });
     await prisma.transaction.deleteMany({ where: { payerId: { in: users } } });
+    await prisma.review.deleteMany({ where: { OR: [{ reviewerId: { in: users } }, { reviewedId: { in: users } }] } });
     await prisma.booking.deleteMany({ where: { OR: [{ clientId: { in: users } }, { providerId: { in: users } }] } });
     await prisma.providerService.deleteMany({ where: { providerId: { in: users } } });
     await prisma.auditLog.deleteMany({ where: { OR: [{ userId: { in: users } }, { entityId: { in: users } }] } });
@@ -393,6 +394,84 @@ describeDb('PostgreSQL réel : corrections serveur de la phase 3 (voie D1)', () 
       const tx = await prisma.transaction.findUniqueOrThrow({ where: { bookingId } });
       expect(Number(tx.amount)).toBe(25000);
       expect(tx.releasedAt).toBeTruthy();
+    });
+
+    it('P-D4 : une réservation garde le titre du service au moment de la demande, partout', async () => {
+      const oldTitle = `Plomberie haut de gamme ${RUN}`;
+      const newTitle = `Chauffe-eau ${RUN}`;
+      expect((await prisma.providerService.findUniqueOrThrow({ where: { id: ids.serviceVerified } })).title).toBe(oldTitle);
+      // Réservation antérieure à la copie du titre (aucun titre enregistré), déjà validée.
+      const legacyId = (await prisma.booking.create({
+        data: {
+          clientId: ids.client2, providerId: ids.pVerified, serviceId: ids.serviceVerified, status: 'validated',
+          description: `Ancienne mission ${RUN}`, amount: 18000, scheduledAt: new Date(Date.now() - 72 * 3600_000), validatedAt: new Date(),
+        },
+        select: { id: true },
+      })).id;
+      // Nouvelle demande : le titre du moment est enregistré.
+      const created = await request(app).post(api('/bookings')).set(auth(ids.client2))
+        .send({ providerId: ids.pVerified, serviceId: ids.serviceVerified, scheduledAt: FUTURE, description: `Remplacer le mitigeur ${RUN}` });
+      expect(created.status).toBe(201);
+      expect(created.body).not.toHaveProperty('serviceTitle');
+      const bookingId = created.body.id as string;
+      const review = await request(app).post(api('/reviews')).set(auth(ids.client2)).send({ bookingId: legacyId, rating: 5, comment: 'Travail soigné.' });
+      expect(review.status).toBe(201);
+
+      expect((await request(app).delete(api(`/providers/me/services/${ids.serviceVerified}`)).set(auth(ids.pVerified))).body)
+        .toMatchObject({ archived: true });
+      const revived = await request(app).post(api('/providers/me/services')).set(auth(ids.pVerified))
+        .send({ categoryId: ids.child, title: newTitle, priceType: 'fixed', price: 20000 });
+      expect(revived.status).toBe(201);
+      expect(revived.body).toMatchObject({ id: ids.serviceVerified, title: newTitle });
+
+      for (const id of [bookingId, legacyId]) {
+        const detail = await request(app).get(api(`/bookings/${id}`)).set(auth(ids.client2));
+        expect(detail.status).toBe(200);
+        expect(detail.body.service).toMatchObject({ title: oldTitle, name: oldTitle });
+        expect(detail.body).not.toHaveProperty('serviceTitle');
+      }
+      const mineList = await request(app).get(api('/bookings?limit=100')).set(auth(ids.pVerified));
+      const listed = (mineList.body.data as Array<{ id: string; service: { title: string; name: string } | null }>)
+        .filter((b) => b.id === bookingId || b.id === legacyId);
+      expect(listed).toHaveLength(2);
+      listed.forEach((b) => expect(b.service).toMatchObject({ title: oldTitle, name: oldTitle }));
+
+      const adminList = await request(app).get(api(`/admin/bookings?search=c2-${RUN}&limit=100`)).set(auth(ids.superAdmin));
+      expect(adminList.status).toBe(200);
+      const adminRows = (adminList.body.data as Array<{ id: string; service: { title: string } | null }>)
+        .filter((b) => b.id === bookingId || b.id === legacyId);
+      expect(adminRows.map((b) => b.service?.title)).toEqual([oldTitle, oldTitle]);
+      const exported = await request(app).get(api(`/admin/exports/bookings?search=c2-${RUN}`)).set(auth(ids.superAdmin));
+      expect(exported.status).toBe(200);
+      expect(exported.text).toContain(oldTitle);
+      expect(exported.text).not.toContain(newTitle);
+
+      expect(review.body.review.booking.service.title).toBe(oldTitle);
+      for (const userId of [ids.client2, ids.pVerified]) {
+        const ownReviews = await request(app).get(api('/reviews/me?limit=50')).set(auth(userId));
+        expect(ownReviews.status).toBe(200);
+        const own = (ownReviews.body.data as Array<{ id: string; booking: { service: { title: string } | null } }>)
+          .find((r) => r.id === review.body.review.id);
+        expect(own?.booking.service?.title).toBe(oldTitle);
+      }
+      const adminReviews = await request(app).get(api('/admin/reviews?limit=100')).set(auth(ids.superAdmin));
+      const adminReview = (adminReviews.body.data as Array<{ id: string; booking: { service: { title: string } | null } }>)
+        .find((r) => r.id === review.body.review.id);
+      expect(adminReview?.booking.service?.title).toBe(oldTitle);
+
+      // Courriel envoyé après l'acceptation : ancien titre.
+      const emailModule = await import('../../src/config/email');
+      const sent = jest.spyOn(emailModule, 'sendEmail').mockResolvedValue(true);
+      try {
+        expect((await request(app).put(api(`/bookings/${bookingId}/accept`)).set(auth(ids.pVerified))).status).toBe(200);
+        for (let i = 0; i < 40 && sent.mock.calls.length === 0; i += 1) await new Promise((r) => setTimeout(r, 50));
+        expect(sent).toHaveBeenCalled();
+        const html = sent.mock.calls.map(([payload]) => payload.html).join(' ');
+        expect(html).toContain(oldTitle);
+        expect(html).not.toContain(newTitle);
+      } finally {
+        sent.mockRestore();
+      }
     });
   });
   // ─── A-D8 / A-D14 / A-D5 : signalements, litiges, contacts ─────────────────

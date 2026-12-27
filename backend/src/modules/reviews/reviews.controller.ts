@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { prisma } from '../../config/database';
 import { logger } from '../../config/logger';
 import { getPaginationParams, getSkip, paginate } from '../../utils/pagination.util';
+import { withRecordedServiceTitle } from '../../utils/bookingServiceTitle.util';
 import { shortName } from '../site/site.controller';
 import type { CreateReviewInput, RespondReviewInput } from './reviews.schemas';
 
@@ -25,7 +26,7 @@ const ownReviewSelect = {
   isFlagged: true,
   createdAt: true,
   reviewer: { select: { profile: { select: { firstName: true, lastName: true, avatarUrl: true } } } },
-  booking: { select: { id: true, service: { select: { title: true } } } },
+  booking: { select: { id: true, serviceTitle: true, service: { select: { title: true } } } },
 } satisfies Prisma.ReviewSelect;
 
 type OwnReviewRow = Prisma.ReviewGetPayload<{ select: typeof ownReviewSelect }>;
@@ -34,6 +35,7 @@ function toOwnReview(review: OwnReviewRow) {
   const { reviewer, isApproved, isFlagged, ...rest } = review;
   return {
     ...rest,
+    booking: withRecordedServiceTitle(rest.booking),
     status: moderationStatus({ isApproved, isFlagged }),
     reviewerName: shortName(reviewer.profile?.firstName, reviewer.profile?.lastName),
     reviewerAvatarUrl: reviewer.profile?.avatarUrl ?? null,
