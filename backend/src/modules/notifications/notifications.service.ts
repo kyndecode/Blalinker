@@ -8,8 +8,11 @@ import { logger } from '../../config/logger';
  * Règles :
  * - une notification ne doit JAMAIS faire échouer l'action métier qui l'émet :
  *   toute erreur est journalisée puis ignorée ;
- * - `data` ne contient que des identifiants et un lien interne (pas de donnée
- *   personnelle de la contrepartie : e-mail, téléphone, adresse).
+ * - `data` ne contient que des identifiants, un lien interne et les paramètres du texte
+ *   (statut, décision, motif saisi par l'équipe ou la contrepartie) : jamais de donnée
+ *   personnelle de la contrepartie (e-mail, téléphone, adresse) ;
+ * - `title` / `body` restent écrits en français (repli) ; le site affiche le texte de sa langue
+ *   à partir de `type` et des paramètres de `data` (voir `notificationI18n`).
  */
 
 export const NOTIFICATION_TYPES = [
@@ -53,6 +56,63 @@ function toRow(userId: string, input: NotificationInput): Prisma.NotificationCre
     body: input.body ? input.body.slice(0, MAX_BODY) : null,
     data: { ...(input.data ?? {}), ...(link ? { link } : {}) },
   };
+}
+
+/**
+ * Traduction côté site (C-D10 / P-D16) : clé = type, paramètres lus dans `data`.
+ * Un paramètre obligatoire absent (notification antérieure à ce contrat) ou une valeur hors liste
+ * donnent `null` : le site affiche alors `title` / `body` tels qu'enregistrés.
+ */
+type ParamSpec = { required?: Record<string, readonly string[] | null>; optional?: readonly string[] };
+const ANY = null;
+const I18N_SPEC: Record<string, ParamSpec> = {
+  'booking.created': {},
+  'booking.accepted': {},
+  'booking.rejected': { optional: ['reason'] },
+  'booking.started': {},
+  'booking.completed': {},
+  'booking.validated': {},
+  'booking.cancelled': { optional: ['reason'] },
+  'booking.disputed': {},
+  'booking.dispute_resolved': { required: { outcome: ['validate', 'cancel'] } },
+  'review.published': {},
+  'review.received': {},
+  'review.rejected': { required: { reason: ANY } },
+  'report.created': {},
+  'report.updated': { required: { status: ['resolved', 'dismissed'] }, optional: ['reason'] },
+  'kyc.approved': {},
+  'kyc.rejected': { required: { reason: ANY } },
+  contact_status: {
+    required: { status: ['new', 'read', 'answered', 'done', 'closed'] },
+    optional: ['subject'],
+  },
+};
+
+export interface NotificationI18n {
+  key: string;
+  params: Record<string, string>;
+}
+
+export function notificationI18n(notification: { type: string; data: unknown }): NotificationI18n | null {
+  const spec = I18N_SPEC[notification.type];
+  if (!spec) return null;
+  const data = notification.data && typeof notification.data === 'object' && !Array.isArray(notification.data)
+    ? (notification.data as Record<string, unknown>)
+    : {};
+  const params: Record<string, string> = {};
+  for (const [name, allowed] of Object.entries(spec.required ?? {})) {
+    const value = data[name];
+    if (typeof value !== 'string' || !value.trim()) return null;
+    if (allowed && !allowed.includes(value)) return null;
+    params[name] = value;
+  }
+  for (const name of spec.optional ?? []) {
+    const value = data[name];
+    if (typeof value === 'string' && value.trim()) params[name] = value;
+  }
+  // Signalement reçu par l'équipe : litige sur une réservation ou signalement simple.
+  if (notification.type === 'report.created') params.kind = typeof data.bookingId === 'string' ? 'dispute' : 'report';
+  return { key: notification.type, params };
 }
 
 /** Notifie un ou plusieurs utilisateurs. Ne lève jamais d'exception. */

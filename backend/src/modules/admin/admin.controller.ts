@@ -574,6 +574,7 @@ export const adminController = {
           title: 'Pièce d’identité refusée',
           body: `Votre document n’a pas pu être validé${comment ? ` : ${comment}` : '.'} Vous pouvez en envoyer un nouveau depuis votre profil.`,
           link: '/profile',
+          ...(comment ? { data: { reason: comment } } : {}),
         });
       await auditFromReq(req, 'admin.user.verify_id', {
         entity: 'user',
@@ -733,6 +734,7 @@ export const adminController = {
         title: 'Avis non publié',
         body: `Votre avis n’a pas été publié : ${reason}`,
         link: '/dashboard',
+        data: { reason },
       });
       res.json({ message: review.isApproved ? 'Avis dépublié' : 'Avis refusé' });
     } catch (err) {
@@ -817,6 +819,7 @@ export const adminController = {
             ? 'Votre signalement a été traité par notre équipe.'
             : 'Après examen, votre signalement a été classé sans suite.',
           link: '/dashboard',
+          data: { reportId: id, status },
         });
       }
       res.json({ message: 'Signalement mis à jour', status });
@@ -1026,6 +1029,7 @@ export const adminController = {
             data: {
               requestId: updated.id,
               status: updated.status,
+              subject: updated.subject,
               adminResponse: updated.adminResponse ?? null,
             },
           },

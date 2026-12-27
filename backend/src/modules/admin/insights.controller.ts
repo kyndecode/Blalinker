@@ -356,7 +356,7 @@ export const insightsController = {
       for (const r of targets) {
         await notifyUser(r.reviewerId, action === 'approve'
           ? { type: 'review.published', title: 'Votre avis est publié', body: 'Merci pour votre retour.', link: '/dashboard' }
-          : { type: 'review.rejected', title: 'Avis non publié', body: `Votre avis n’a pas été publié : ${reason}`, link: '/dashboard' });
+          : { type: 'review.rejected', title: 'Avis non publié', body: `Votre avis n’a pas été publié : ${reason}`, link: '/dashboard', data: { reason: reason ?? null } });
       }
       return res.json({ updated: targets.length, skipped: ids.length - targets.length });
     } catch (err) {

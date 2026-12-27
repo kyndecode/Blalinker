@@ -208,4 +208,37 @@ describeDb('PostgreSQL réel : corrections serveur de la phase 3 (voie D1)', () 
       expect(me.body.profile).toMatchObject({ kycStatus: 'rejected', idRejectionReason: 'Pièce illisible, merci d’en envoyer une nouvelle.' });
     });
   });
+  // ─── C-D10 / P-D16 : notifications affichables dans la langue du site ──────
+  describe('C-D10 / P-D16 : clé et paramètres de traduction des notifications', () => {
+    type Item = { type: string; title: string; i18n: { key: string; params: Record<string, string> } | null };
+    const list = async (userId: string) => {
+      const res = await request(app).get(api('/notifications?limit=50')).set(auth(userId));
+      expect(res.status).toBe(200);
+      return res.body.data as Item[];
+    };
+
+    it('nouvelle notification : clé = type, paramètres utiles (motif du refus de pièce)', async () => {
+      expect(await countNotifications(prisma, { userId: ids.pReject, type: 'kyc.rejected' })).toBeGreaterThanOrEqual(1);
+      const item = (await list(ids.pReject)).find((n) => n.type === 'kyc.rejected')!;
+      expect(item.i18n).toEqual({ key: 'kyc.rejected', params: { reason: 'Pièce illisible, merci d’en envoyer une nouvelle.' } });
+      expect(item.title).toBe('Pièce d’identité refusée'); // texte français conservé en repli
+    });
+
+    it('anciennes notifications : traduites si le type suffit, sinon i18n null (repli sur le texte)', async () => {
+      await prisma.notification.createMany({
+        data: [
+          { userId: ids.client2, type: 'booking.accepted', title: 'Réservation acceptée', data: { bookingId: ids.serviceVerified } },
+          { userId: ids.client2, type: 'kyc.rejected', title: 'Pièce d’identité refusée', body: 'Ancien texte : motif inclus', data: {} },
+          { userId: ids.client2, type: 'report.created', title: 'Litige sur une réservation', data: { reportId: ids.parent, bookingId: ids.child } },
+          { userId: ids.client2, type: 'type.inconnu', title: 'Ancien type', data: {} },
+        ],
+      });
+      const items = await list(ids.client2);
+      const byType = (type: string) => items.find((n) => n.type === type)!;
+      expect(byType('booking.accepted').i18n).toEqual({ key: 'booking.accepted', params: {} });
+      expect(byType('kyc.rejected').i18n).toBeNull();
+      expect(byType('report.created').i18n).toEqual({ key: 'report.created', params: { kind: 'dispute' } });
+      expect(byType('type.inconnu').i18n).toBeNull();
+    });
+  });
 });

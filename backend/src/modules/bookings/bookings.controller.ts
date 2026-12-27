@@ -214,7 +214,7 @@ const IN_APP_STATUS: Partial<Record<BookingStatus, { type: NotificationType; tit
 };
 
 export async function notifyBookingInApp(
-  booking: { id: string; clientId: string; providerId: string },
+  booking: { id: string; clientId: string; providerId: string; cancellationReason?: string | null },
   status: BookingStatus,
   actorId: string,
 ): Promise<void> {
@@ -226,12 +226,17 @@ export async function notifyBookingInApp(
       ? booking.providerId
       : (actorId === booking.clientId ? booking.providerId : booking.clientId);
   if (recipient === actorId) return;
+  // Motif d'un refus ou d'une annulation : transmis à la contrepartie (P-D13), aussi comme
+  // paramètre de traduction (C-D10).
+  const reason = (status === 'rejected' || status === 'cancelled') && booking.cancellationReason
+    ? booking.cancellationReason
+    : null;
   await notifyUser(recipient, {
     type: cfg.type,
     title: cfg.title,
-    body: cfg.body,
+    body: reason ? `${cfg.body} Motif : ${reason}` : cfg.body,
     link: `/bookings/${booking.id}`,
-    data: { bookingId: booking.id, status },
+    data: { bookingId: booking.id, status, ...(reason ? { reason } : {}) },
   });
 }
 
