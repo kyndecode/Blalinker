@@ -4,10 +4,20 @@ import type { TFunction } from 'i18next';
 const LABEL_KEYS: Record<string, string> = { 'nettoyage-menage': 'nettoyage' };
 
 /**
+ * Nom affiché d'une sous-catégorie : traduction par slug (`categories_sub.<slug>`, « Plomberie » /
+ * « Plumbing »), sinon le nom saisi dans l'administration (sous-catégorie ajoutée plus tard).
+ */
+export function subcategoryLabel(t: TFunction, slug: string, fallback: string): string {
+  return t(`categories_sub.${slug}`, { defaultValue: fallback });
+}
+
+/**
  * Nom affiché d'une catégorie : traduction par slug si elle existe (« Bâtiment » / « Construction »),
- * sinon le nom saisi dans l'administration (catégorie ajoutée plus tard).
+ * puis nom de sous-catégorie (niveau inconnu : suggestions, résultats de recherche), sinon le nom
+ * saisi dans l'administration.
  */
 export function categoryLabel(t: TFunction, slug: string, fallback: string): string {
   const key = LABEL_KEYS[slug] ?? slug;
-  return t(`home.categories.${key}.label`, { defaultValue: fallback });
+  const top = t(`home.categories.${key}.label`, { defaultValue: '' });
+  return top || subcategoryLabel(t, slug, fallback);
 }

@@ -7,7 +7,7 @@ import api from '../../services/api';
 import { contentLocale, settingText, useSiteSettings } from '../../hooks/useSiteContent';
 import { Hammer, RefreshCw } from 'lucide-react';
 import CategoryIcon from '../../components/common/CategoryIcon';
-import { categoryLabel } from '../../utils/categories';
+import { categoryLabel, subcategoryLabel } from '../../utils/categories';
 
 /** Catégorie active publiée par l'administration (GET /categories). */
 interface ApiCategory { id: string; name: string; slug: string; iconUrl: string | null; children?: Array<{ id: string; name: string; slug: string }> }
@@ -77,7 +77,7 @@ export default function Home() {
     label: categoryLabel(t, c.slug, c.name),
     icon: c.iconUrl,
     style: CARD_STYLES[i % CARD_STYLES.length],
-    subs: (c.children ?? []).slice(0, 3).map((child) => child.name),
+    subs: (c.children ?? []).slice(0, 3).map((child) => subcategoryLabel(t, child.slug, child.name)),
   }));
   const categoriesLoading = categoriesPending || (categoriesError && categoriesFetching);
   // Raccourcis : sous-catégories réellement publiées (aucun raccourci vers une catégorie absente,
@@ -175,7 +175,7 @@ export default function Home() {
                   to={`/search?category=${encodeURIComponent(sub.slug)}`}
                   className="tap rounded-full border border-white/30 px-3 py-1 text-xs text-white transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                 >
-                  {sub.name}
+                  {subcategoryLabel(t, sub.slug, sub.name)}
                 </Link>
               ))}
             </nav>

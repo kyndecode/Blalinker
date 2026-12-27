@@ -8,7 +8,7 @@ import 'leaflet/dist/leaflet.css';
 import { ProviderCard, type ProviderData } from '../../components/provider/ProviderCard';
 import { Button } from '../../components/common/Button';
 import api from '../../services/api';
-import { categoryLabel } from '../../utils/categories';
+import { categoryLabel, subcategoryLabel } from '../../utils/categories';
 import { formatLocale } from '../../utils/locale';
 
 interface Category {
@@ -209,7 +209,7 @@ export default function MapSearch() {
                   : 'bg-white dark:bg-gray-900 text-gray-600 dark:text-gray-400 border-gray-200 dark:border-gray-700 hover:border-green-500 hover:text-green-700 dark:hover:text-green-400'
               }`}
             >
-              {subcategory.name}
+              {subcategoryLabel(t, subcategory.slug, subcategory.name)}
             </button>
           ))}
         </div>

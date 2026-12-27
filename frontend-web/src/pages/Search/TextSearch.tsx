@@ -140,7 +140,7 @@ export default function TextSearch() {
               {s!.categories.map((c) => (
                 <li key={`c-${c.slug}`} role="option" aria-selected="false">
                   <button type="button" onClick={() => { setOpen(false); update({ category: c.slug, q: null }); }} className="w-full px-3 py-2 text-left text-sm hover:bg-green-50 dark:hover:bg-gray-700">
-                    <span className="text-xs text-gray-500 dark:text-gray-400">{t('text_search.suggest_category')} · </span>{c.name}
+                    <span className="text-xs text-gray-500 dark:text-gray-400">{t('text_search.suggest_category')} · </span>{categoryLabel(t, c.slug, c.name)}
                   </button>
                 </li>
               ))}
@@ -231,7 +231,7 @@ export default function TextSearch() {
             const name = item.provider.businessName || `${item.provider.firstName ?? ''} ${item.provider.lastName ?? ''}`.trim() || t('text_search.provider_fallback');
             return (
               <li key={item.id} className="rounded-2xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 p-4">
-                <p className="text-xs text-green-700 dark:text-green-400">{item.category.name}</p>
+                <p className="text-xs text-green-700 dark:text-green-400">{categoryLabel(t, item.category.slug, item.category.name)}</p>
                 <h2 className="font-semibold text-gray-900 dark:text-white">{item.title}</h2>
                 <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">
                   {name}{item.provider.city ? ` · ${item.provider.city}` : ''}{item.distanceKm !== null ? ` · ${item.distanceKm.toLocaleString(locale)} km` : ''}
