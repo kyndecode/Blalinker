@@ -111,4 +111,14 @@ describe('VerifyOTP page', () => {
     expect(input).toHaveFocus();
     expect(postMock).not.toHaveBeenCalled();
   });
+
+  it('indication « Code à 6 chiffres » en taille et espacement normaux (C-D3 : elle était coupée)', () => {
+    renderVerify();
+    const input = screen.getByPlaceholderText(tr('auth.otp_placeholder'));
+    // Le code saisi garde ses grands chiffres espacés ; l'indication, elle, doit tenir dans le champ
+    // (mesure Playwright : 403 px de texte pour 260 px de place à 1440 px avant correction).
+    expect(input.className).toMatch(/(^|\s)placeholder:tracking-normal(\s|$)/);
+    expect(input.className).toMatch(/(^|\s)placeholder:text-base(\s|$)/);
+    expect(input.className).toMatch(/(^|\s)placeholder:font-normal(\s|$)/);
+  });
 });

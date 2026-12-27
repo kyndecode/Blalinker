@@ -146,7 +146,8 @@ export default function VerifyOTP() {
             pattern="[0-9]*"
             maxLength={6}
             placeholder={t('auth.otp_placeholder')}
-            className="text-center text-2xl font-bold tracking-[0.5em]"
+            // Grands chiffres espacés pour le code ; indication en taille normale (elle était coupée).
+            className="text-center text-2xl font-bold tracking-[0.5em] placeholder:text-base placeholder:font-normal placeholder:tracking-normal"
             error={fieldError || undefined}
             disabled={loading}
           />
