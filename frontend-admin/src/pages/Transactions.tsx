@@ -8,6 +8,7 @@ import { useToast } from '../components/ui/Toast';
 import { DateFilter, FilterBar, SelectFilter } from '../components/ui/Filters';
 import api from '../services/api';
 import { getApiErrorMessage } from '../utils/apiError';
+import { PAYMENT_METHOD_LABELS, paymentMethodLabel } from '../utils/labels';
 
 interface TxRow {
   id: string; bookingId: string; amount: string; commission: string; netAmount: string; currency: string;
@@ -20,9 +21,6 @@ const TX_STATUS: Record<string, { label: string; cls: string }> = {
   completed: { label: 'Payée', cls: 'bg-green-100 dark:bg-green-900/50 text-green-800 dark:text-green-300' },
   failed: { label: 'Échec', cls: 'bg-red-100 dark:bg-red-900/50 text-red-800 dark:text-red-300' },
   refunded: { label: 'Remboursée', cls: 'bg-gray-100 dark:bg-white/10 text-gray-700 dark:text-gray-300' },
-};
-const METHODS: Record<string, string> = {
-  wave: 'Wave', orange_money: 'Orange Money', free_money: 'Free Money', mtn_momo: 'MTN MoMo', cash: 'Espèces', bank_transfer: 'Virement',
 };
 const money = (v: string | number, c: string) => `${Number(v).toLocaleString('fr-FR')} ${c}`;
 
@@ -54,7 +52,7 @@ export default function Transactions() {
       </div>
       <FilterBar>
         <SelectFilter label="Statut" value={filters.status} onChange={set('status')} options={[{ value: '', label: 'Tous' }, ...Object.entries(TX_STATUS).map(([value, s]) => ({ value, label: s.label }))]} />
-        <SelectFilter label="Moyen" value={filters.method} onChange={set('method')} options={[{ value: '', label: 'Tous' }, ...Object.entries(METHODS).map(([value, label]) => ({ value, label }))]} />
+        <SelectFilter label="Moyen" value={filters.method} onChange={set('method')} options={[{ value: '', label: 'Tous' }, ...Object.entries(PAYMENT_METHOD_LABELS).map(([value, label]) => ({ value, label }))]} />
         <DateFilter label="Du" value={filters.from} onChange={set('from')} />
         <DateFilter label="Au" value={filters.to} onChange={set('to')} />
         <SelectFilter label="Tri" value={filters.sort} onChange={set('sort')} options={[
@@ -81,7 +79,7 @@ export default function Transactions() {
                 <td className="px-4 py-3 font-mono text-xs text-gray-700 dark:text-gray-300">{t.id.slice(0, 8)}</td>
                 <td className="px-4 py-3 text-gray-900 dark:text-white">{money(t.amount, t.currency)}</td>
                 <td className="px-4 py-3 text-gray-700 dark:text-gray-300">{money(t.commission, t.currency)}</td>
-                <td className="px-4 py-3 text-gray-700 dark:text-gray-300">{METHODS[t.method] ?? t.method}</td>
+                <td className="px-4 py-3 text-gray-700 dark:text-gray-300">{paymentMethodLabel(t.method)}</td>
                 <td className="px-4 py-3">
                   <span className={`rounded-full px-2 py-0.5 text-xs ${TX_STATUS[t.status]?.cls ?? ''}`}>{TX_STATUS[t.status]?.label ?? t.status}</span>
                   {t.releasedAt && <span className="ml-1 text-xs text-gray-500 dark:text-gray-400">fonds libérés</span>}
