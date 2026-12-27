@@ -338,14 +338,28 @@ export class PaymentService {
     const commission = Math.round((amount * rate) / 100);
     const netAmount = Math.max(0, amount - commission);
 
+    const now = new Date();
     await prisma.$transaction([
       prisma.transaction.update({
         where: { id: transactionId },
-        data:  { status: 'completed', paidAt: new Date(), commission, netAmount },
+        data:  { status: 'completed', paidAt: now, commission, netAmount },
       }),
       prisma.booking.update({
         where: { id: bookingId },
-        data:  { status: 'accepted', commissionAmt: commission },
+        data:  { commissionAmt: commission },
+      }),
+      // Seule une demande encore en attente passe « acceptée ». Auparavant, TOUTE réservation
+      // repassait « acceptée » à l'encaissement (mission démarrée, terminée, validée, en litige
+      // ou annulée) : état perdu.
+      prisma.booking.updateMany({
+        where: { id: bookingId, status: 'pending' },
+        data:  { status: 'accepted' },
+      }),
+      // Mission déjà validée (par le client ou après un litige, A-D14) : fonds libérés dès
+      // l'encaissement.
+      prisma.transaction.updateMany({
+        where: { id: transactionId, releasedAt: null, booking: { is: { status: 'validated' } } },
+        data:  { releasedAt: now },
       }),
     ]);
     logger.info(`Paiement confirmé: booking=${bookingId} tx=${externalRef} commission=${commission}`);

@@ -346,7 +346,8 @@ describeDb('PostgreSQL réel — parcours métier (lot 1)', () => {
       const asAdminTarget = await request(app).post(api('/reports')).set(auth(ids.client)).send({ reportedId: ids.superAdmin, reason: 'other' });
       expect(asAdminTarget.status).toBe(404);
 
-      const done = await request(app).patch(api(`/admin/reports/${ok.body.report.id}`)).set(auth(ids.support)).send({ status: 'dismissed' });
+      const done = await request(app).patch(api(`/admin/reports/${ok.body.report.id}`)).set(auth(ids.support))
+        .send({ status: 'dismissed', reason: 'Aucun élément vérifiable.' }); // motif obligatoire (A-D8)
       expect(done.status).toBe(200);
       expect(await notifs(ids.client, 'report.updated')).toBeGreaterThanOrEqual(1);
     });

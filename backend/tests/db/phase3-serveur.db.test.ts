@@ -354,4 +354,94 @@ describeDb('PostgreSQL réel : corrections serveur de la phase 3 (voie D1)', () 
       expect((await mine()).map((s) => s.title)).toContain(`Plomberie générale ${RUN}`);
     });
   });
+  // ─── A-D8 / A-D14 / A-D5 : signalements, litiges, contacts ─────────────────
+  describe('A-D8 / A-D14 / A-D5 : décisions de l’équipe', () => {
+    const disputed = async (txStatus: 'processing' | 'completed') => {
+      const bookingId = (await prisma.booking.create({
+        data: {
+          clientId: ids.client2, providerId: ids.pVerified, status: 'disputed', description: `Litige ${RUN}`,
+          scheduledAt: new Date(Date.now() - 24 * 3600_000), amount: 30000,
+        },
+        select: { id: true },
+      })).id;
+      const tx = await prisma.transaction.create({
+        data: {
+          bookingId, payerId: ids.client2, payeeId: ids.pVerified, amount: 30000, netAmount: 28500, method: 'wave',
+          status: txStatus, ...(txStatus === 'completed' ? { paidAt: new Date() } : {}),
+        },
+        select: { id: true },
+      });
+      return { bookingId, transactionId: tx.id };
+    };
+
+    it('A-D8 : « classer sans suite » exige un motif, enregistré et transmis à l’auteur', async () => {
+      const report = await prisma.report.create({
+        data: { reporterId: ids.client, reportedId: ids.pVerified, reason: 'fake_profile', description: `Profil ${RUN}` },
+        select: { id: true },
+      });
+      const noReason = await request(app).patch(api(`/admin/reports/${report.id}`)).set(auth(ids.kycAdmin)).send({ status: 'dismissed' });
+      expect(noReason.status).toBe(422);
+      expect(noReason.body.errors.reason[0]).toMatch(/motif/i);
+
+      const ok = await request(app).patch(api(`/admin/reports/${report.id}`)).set(auth(ids.kycAdmin))
+        .send({ status: 'dismissed', reason: 'Profil vérifié : aucune anomalie constatée.' });
+      expect(ok.status).toBe(200);
+      const row = await prisma.report.findUniqueOrThrow({ where: { id: report.id } });
+      expect(row).toMatchObject({ status: 'dismissed', resolutionNote: 'Profil vérifié : aucune anomalie constatée.' });
+
+      expect(await countNotifications(prisma, { userId: ids.client, type: 'report.updated' })).toBe(1);
+      const notif = await prisma.notification.findFirstOrThrow({ where: { userId: ids.client, type: 'report.updated' } });
+      expect(notif.body).toContain('Profil vérifié : aucune anomalie constatée.');
+      expect(notif.data).toMatchObject({ status: 'dismissed', reason: 'Profil vérifié : aucune anomalie constatée.' });
+
+      const listed = await request(app).get(api('/admin/reports?status=dismissed&limit=100')).set(auth(ids.kycAdmin));
+      expect(listed.body.data.find((r: { id: string }) => r.id === report.id).resolutionNote).toBe('Profil vérifié : aucune anomalie constatée.');
+      // « Résolu » reste possible sans motif.
+      const other = await prisma.report.create({
+        data: { reporterId: ids.client, reportedId: ids.pVerified, reason: 'other', description: `Autre ${RUN}` }, select: { id: true },
+      });
+      expect((await request(app).patch(api(`/admin/reports/${other.id}`)).set(auth(ids.kycAdmin)).send({ status: 'resolved' })).status).toBe(200);
+    });
+
+    it('A-D14 : arbitrage d’un paiement en cours : ni « payée » ni fonds libérés ; libérés à l’encaissement', async () => {
+      const { bookingId, transactionId } = await disputed('processing');
+      const res = await request(app).post(api(`/admin/bookings/${bookingId}/resolve-dispute`)).set(auth(ids.kycAdmin))
+        .send({ outcome: 'validate', note: 'Mission réalisée selon les photos.' });
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({ status: 'validated', paymentStatus: 'processing', fundsReleased: false });
+      expect(res.body.message).toMatch(/paiement en cours/i);
+      expect((await prisma.transaction.findUniqueOrThrow({ where: { id: transactionId } })).releasedAt).toBeNull();
+
+      // Encaissement confirmé plus tard : la mission reste validée et les fonds sont libérés.
+      const { paymentService } = await import('../../src/modules/payments/payments.service');
+      await paymentService['_confirmPayment'](bookingId, transactionId, `REF-${RUN}`);
+      expect((await prisma.booking.findUniqueOrThrow({ where: { id: bookingId } })).status).toBe('validated');
+      const tx = await prisma.transaction.findUniqueOrThrow({ where: { id: transactionId } });
+      expect(tx.status).toBe('completed');
+      expect(tx.releasedAt).toBeTruthy();
+    });
+
+    it('A-D14 : arbitrage d’un paiement encaissé : fonds libérés', async () => {
+      const { bookingId } = await disputed('completed');
+      const res = await request(app).post(api(`/admin/bookings/${bookingId}/resolve-dispute`)).set(auth(ids.kycAdmin))
+        .send({ outcome: 'validate', note: 'Mission réalisée selon les photos.' });
+      expect(res.body).toMatchObject({ status: 'validated', paymentStatus: 'completed', fundsReleased: true });
+    });
+
+    it('A-D5 : libellés de statut des contacts accentués', async () => {
+      const contact = await prisma.contactRequest.create({
+        data: {
+          firstName: 'Awa', lastName: `Contact ${RUN}`, email: `contact-${RUN}@example.test`, phone: '0700000000',
+          countryCode: 'CI', subject: 'other', message: `Question ${RUN}`, status: 'answered',
+        },
+        select: { id: true },
+      });
+      const res = await request(app).get(api(`/admin/contacts?search=${RUN}`)).set(auth(ids.kycAdmin));
+      expect(res.status).toBe(200);
+      expect(res.body.data.find((c: { id: string }) => c.id === contact.id).statusLabel).toBe('Répondu');
+      const done = await request(app).patch(api(`/admin/contacts/${contact.id}/status`)).set(auth(ids.kycAdmin)).send({ status: 'closed' });
+      expect(done.body.data.statusLabel).toBe('Clôturé');
+      await prisma.contactRequest.delete({ where: { id: contact.id } });
+    });
+  });
 });

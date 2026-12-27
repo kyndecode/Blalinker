@@ -61,9 +61,9 @@ const OPEN_CONTACT_STATUSES: ContactRequestStatus[] = ['new', 'read', 'answered'
 const CONTACT_STATUS_LABELS: Record<ContactRequestStatus, string> = {
   new: 'Nouveau',
   read: 'Lu',
-  answered: 'Repondu',
-  done: 'Termine',
-  closed: 'Cloture',
+  answered: 'Répondu',
+  done: 'Terminé',
+  closed: 'Clôturé',
 };
 
 function getContactStatusLabel(status: ContactRequestStatus): string {
@@ -800,26 +800,27 @@ export const adminController = {
   /** PATCH /admin/reports/:id (et PUT …/resolve) — changement de statut journalisé */
   async resolveReport(req: Request, res: Response) {
     const { id } = req.params;
-    const { status } = req.body as ResolveReportInput;
+    const { status, reason } = req.body as ResolveReportInput;
     try {
       const report = await prisma.report.findUnique({ where: { id }, select: { id: true, status: true, reporterId: true } });
       if (!report) return res.status(404).json({ error: 'Signalement introuvable' });
       await prisma.report.update({
         where: { id },
-        data: { status, resolvedBy: req.user!.id, resolvedAt: new Date() },
+        data: { status, resolvedBy: req.user!.id, resolvedAt: new Date(), ...(reason ? { resolutionNote: reason } : {}) },
       });
       await auditFromReq(req, 'admin.report.status', {
-        entity: 'report', entityId: id, oldData: { status: report.status }, newData: { status, result: 'success' },
+        entity: 'report', entityId: id, oldData: { status: report.status }, newData: { status, reason: reason ?? null, result: 'success' },
       });
       if ((status === 'resolved' || status === 'dismissed') && report.status !== status) {
+        const base = status === 'resolved'
+          ? 'Votre signalement a été traité par notre équipe.'
+          : 'Après examen, votre signalement a été classé sans suite.';
         await notifyUser(report.reporterId, {
           type: 'report.updated',
           title: 'Signalement traité',
-          body: status === 'resolved'
-            ? 'Votre signalement a été traité par notre équipe.'
-            : 'Après examen, votre signalement a été classé sans suite.',
+          body: reason ? `${base} Motif : ${reason}` : base,
           link: '/dashboard',
-          data: { reportId: id, status },
+          data: { reportId: id, status, ...(reason ? { reason } : {}) },
         });
       }
       res.json({ message: 'Signalement mis à jour', status });
@@ -875,6 +876,9 @@ export const adminController = {
 
       const paidStatus = result.booking.transaction?.status;
       const refundRequired = outcome === 'cancel' && (paidStatus === 'completed' || paidStatus === 'processing');
+      // A-D14 : seuls les fonds d'un paiement ENCAISSÉ sont libérés ; un paiement en cours le sera
+      // à sa confirmation (payments.service, _confirmPayment).
+      const fundsReleased = outcome === 'validate' && paidStatus === 'completed';
       await auditFromReq(req, 'admin.booking.resolve_dispute', {
         entity: 'booking', entityId: id,
         oldData: { status: 'disputed' },
@@ -889,10 +893,19 @@ export const adminController = {
         link: `/bookings/${id}`,
         data: { bookingId: id, outcome },
       });
+      const message = outcome === 'cancel'
+        ? 'Réservation annulée'
+        : fundsReleased
+          ? 'Mission validée : fonds libérés au prestataire'
+          : paidStatus === 'processing' || paidStatus === 'pending'
+            ? 'Mission validée. Paiement en cours : les fonds seront libérés à son encaissement'
+            : 'Mission validée';
       return res.json({
-        message: outcome === 'validate' ? 'Mission validée' : 'Réservation annulée',
+        message,
         status: outcome === 'validate' ? 'validated' : 'cancelled',
         refundRequired,
+        paymentStatus: paidStatus ?? null,
+        fundsReleased,
       });
     } catch (err) {
       logger.error('Erreur arbitrage litige', { error: err instanceof Error ? err.message : String(err) });
