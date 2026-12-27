@@ -39,6 +39,7 @@ jest.mock('../../src/utils/jwt.util', () => ({
 import request from 'supertest';
 import type { Express } from 'express';
 import type { PrismaClient } from '@prisma/client';
+import { countNotifications } from './notifications.helper';
 
 const url = process.env.TEST_DATABASE_URL;
 const describeDb = url ? describe : describe.skip;
@@ -156,5 +157,7 @@ describeDb('PostgreSQL réel — prestataire sans KYC validé (DATA-04)', () => 
       description: 'Ramonage complet de la cheminée', scheduledAt: FUTURE, clientAddress: 'Lieu de mission',
     });
     expect(accepted.status).toBe(201);
+    // Notifications écrites en arrière-plan : attendues avant le nettoyage de la base.
+    expect(await countNotifications(prisma, { userId: ids.verified, type: 'booking.created' }, 1)).toBeGreaterThanOrEqual(1);
   });
 });
