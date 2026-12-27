@@ -283,4 +283,26 @@ describeDb('PostgreSQL réel : corrections serveur de la phase 3 (voie D1)', () 
       expect((notif.data as Record<string, unknown>).reason).toBe('Je ne suis pas disponible ce jour-là.');
     });
   });
+  // ─── C-D9 / C-D5 : fiche publique et carte ─────────────────────────────────
+  describe('C-D9 / C-D5 : disponibilité exposée, catégorie parente sur la carte', () => {
+    it('C-D9 : la fiche publique indique si le prestataire est réservable', async () => {
+      const unavailable = await request(app).get(api(`/providers/${ids.pUnavail}`));
+      expect(unavailable.status).toBe(200);
+      expect(unavailable.body).toMatchObject({ isAvailable: false, bookable: false });
+      const available = await request(app).get(api(`/providers/${ids.pVerified}`));
+      expect(available.body).toMatchObject({ isAvailable: true, bookable: true });
+    });
+
+    it('C-D5 : /providers/search avec une catégorie parente inclut ses sous-catégories', async () => {
+      const res = await request(app).get(api('/providers/search'))
+        .query({ lat: 5.35, lng: -4.0, radius: 20, category_id: ids.parent, limit: 50 });
+      expect(res.status).toBe(200);
+      const found = res.body.data.map((p: { id: string }) => p.id);
+      expect(found).toContain(ids.pVerified);
+      expect(found).not.toContain(ids.pUnavail); // indisponible : exclu par défaut
+      const child = await request(app).get(api('/providers/search'))
+        .query({ lat: 5.35, lng: -4.0, radius: 20, category_id: ids.child2, limit: 50 });
+      expect(child.body.data.map((p: { id: string }) => p.id)).not.toContain(ids.pVerified);
+    });
+  });
 });

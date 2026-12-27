@@ -68,7 +68,10 @@ export const providersController = {
           AND p.id_verified = true
           AND pp.rating_average >= ${q.min_rating}
           AND (${q.available_only} = false OR pp.is_available = true)
-          AND (${q.category_id ?? null}::uuid IS NULL OR ps.category_id = ${q.category_id ?? null}::uuid)
+          AND ps.is_active = true
+          -- Catégorie : elle-même et, pour une catégorie principale, ses sous-catégories (C-D5).
+          AND (${q.category_id ?? null}::uuid IS NULL OR ps.category_id = ${q.category_id ?? null}::uuid
+               OR ps.category_id IN (SELECT id FROM categories WHERE parent_id = ${q.category_id ?? null}::uuid))
           AND (${q.max_price ?? null}::numeric IS NULL OR pp.hourly_rate IS NULL OR pp.hourly_rate <= ${q.max_price ?? null}::numeric)
           AND p.latitude  IS NOT NULL
           AND p.longitude IS NOT NULL
@@ -103,7 +106,10 @@ export const providersController = {
           AND p.id_verified = true
           AND pp.rating_average >= ${q.min_rating}
           AND (${q.available_only} = false OR pp.is_available = true)
-          AND (${q.category_id ?? null}::uuid IS NULL OR ps.category_id = ${q.category_id ?? null}::uuid)
+          AND ps.is_active = true
+          -- Catégorie : elle-même et, pour une catégorie principale, ses sous-catégories (C-D5).
+          AND (${q.category_id ?? null}::uuid IS NULL OR ps.category_id = ${q.category_id ?? null}::uuid
+               OR ps.category_id IN (SELECT id FROM categories WHERE parent_id = ${q.category_id ?? null}::uuid))
           AND (${q.max_price ?? null}::numeric IS NULL OR pp.hourly_rate IS NULL OR pp.hourly_rate <= ${q.max_price ?? null}::numeric)
           AND p.latitude IS NOT NULL
           AND p.longitude IS NOT NULL
@@ -161,11 +167,17 @@ export const providersController = {
 
       if (!provider) return res.status(404).json({ error: 'Prestataire introuvable' });
 
+      // C-D9 : le site désactive « Réserver » d'après `bookable` (même règle que la création
+      // d'une réservation : prestataire disponible et au moins un service actif avec un prix).
+      const isAvailable = provider.providerProfile?.isAvailable !== false;
+      const bookable = isAvailable && provider.services.some((s) => s.price !== null && Number(s.price) > 0);
       return res.json({
         ...provider,
         rating: Number(provider.providerProfile?.ratingAverage ?? 0),
         reviewCount: provider.providerProfile?.ratingCount ?? 0,
         isVerified: provider.profile?.idVerified ?? false,
+        isAvailable,
+        bookable,
       });
     } catch (err) {
       return res.status(500).json({ error: 'Erreur serveur' });
