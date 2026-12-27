@@ -648,7 +648,9 @@
     "report": "Signaler ce profil",
     "this_provider": "ce prestataire",
     "similar_title": "Prestataires similaires",
-    "provider_fallback": "Prestataire"
+    "provider_fallback": "Prestataire",
+    "unavailable_notice": "Ce prestataire n’accepte pas de nouvelles demandes pour le moment. Vous pouvez lui écrire ou choisir un autre prestataire.",
+    "not_bookable_notice": "Ce prestataire ne propose pas encore de service réservable. Vous pouvez lui écrire ou choisir un autre prestataire."
   },
   "content_page": {
     "not_found_title": "Page introuvable",

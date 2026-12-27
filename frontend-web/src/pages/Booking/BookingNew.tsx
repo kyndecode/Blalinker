@@ -5,7 +5,7 @@ import { FormMessage } from '../../components/common/FormMessage';
 import { Link, useSearchParams, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Calendar, Clock, MapPin, FileText, ArrowLeft, Loader2, Search } from 'lucide-react';
+import { AlertTriangle, Calendar, Clock, MapPin, FileText, ArrowLeft, Loader2, Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatLocale } from '../../utils/locale';
 import { categoryLabel } from '../../utils/categories';
@@ -57,6 +57,12 @@ export default function BookingNew() {
   });
 
   const provider = providerData?.data ?? providerData;
+  // Contrat D1 (C-D9) : prestataire indisponible ou sans service réservable, annoncé AVANT la
+  // saisie ; une API sans `bookable` garde le comportement précédent.
+  const notBookable = provider?.bookable === false;
+  const bookingNotice = notBookable
+    ? t(provider?.isAvailable === false ? 'provider_page.unavailable_notice' : 'provider_page.not_bookable_notice')
+    : '';
   const profile = provider?.profile ?? provider;
   const firstName = profile?.firstName ?? '';
   const lastName = profile?.lastName ?? '';
@@ -167,7 +173,12 @@ export default function BookingNew() {
           </p>
         )}
 
-        {providerServices.length === 0 && (
+        {notBookable ? (
+          <p id="booking-provider-notice" className="mb-4 flex items-start gap-2 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-xl p-3 text-sm text-yellow-800 dark:text-yellow-300">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{bookingNotice}</span>
+          </p>
+        ) : providerServices.length === 0 && (
           <div className="mb-4 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-xl p-3 text-sm text-yellow-800 dark:text-yellow-300">
             {t('booking_new.no_services')}
           </div>
@@ -301,7 +312,8 @@ export default function BookingNew() {
           {/* Submit */}
           <button
             type="submit"
-            disabled={mutation.isPending || providerServices.length === 0}
+            disabled={mutation.isPending || providerServices.length === 0 || notBookable}
+            aria-describedby={notBookable ? 'booking-provider-notice' : undefined}
             className="w-full flex items-center justify-center gap-2 bg-green-700 hover:bg-green-800 active:bg-green-900 disabled:opacity-60 text-white font-semibold py-3 rounded-xl transition-colors"
           >
             {mutation.isPending ? (

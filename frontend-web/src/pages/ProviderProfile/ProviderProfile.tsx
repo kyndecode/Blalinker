@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '../../store/authStore';
 import { ReportDialog } from '../../components/report/ReportDialog';
 import SimilarProviders from '../../components/provider/SimilarProviders';
-import { MapPin, Star, CheckCircle, MessageSquare, Calendar } from 'lucide-react';
+import { AlertTriangle, MapPin, Star, CheckCircle, MessageSquare, Calendar } from 'lucide-react';
 import api from '../../services/api';
 import { formatLocale } from '../../utils/locale';
 import { usePageMeta } from '../../components/layout/MetaManager';
@@ -50,6 +50,9 @@ type ProviderData = {
   categories?: ProviderCategory[];
   services?: ProviderCategory[];
   isVerified?: boolean;
+  /** Contrat D1 (C-D9) : absents sur une API plus ancienne (alors : réservable). */
+  isAvailable?: boolean;
+  bookable?: boolean;
 };
 
 function SkeletonBlock({ className = '' }: { className?: string }) {
@@ -77,6 +80,12 @@ export default function ProviderProfile() {
   const bio = profile?.bio ?? provider?.bio ?? '';
   const city = profile?.city ?? provider?.city ?? '';
   const categories: ProviderCategory[] = provider?.categories ?? provider?.services ?? [];
+  // Prestataire indisponible ou sans service réservable : « Réserver » désactivé ET expliqué
+  // (avant : le refus n'arrivait qu'après l'envoi du formulaire complet).
+  const notBookable = provider?.bookable === false;
+  const bookingNotice = notBookable
+    ? t(provider?.isAvailable === false ? 'provider_page.unavailable_notice' : 'provider_page.not_bookable_notice')
+    : '';
   // Une étiquette par catégorie (deux services de plomberie : « Plomberie » une seule fois),
   // dans la langue du site (le nom en base est en français).
   const categoryTags = Array.from(new Map(categories.flatMap((cat) => {
@@ -227,9 +236,11 @@ export default function ProviderProfile() {
         <div className="mt-5 pt-5 border-t border-gray-100 dark:border-gray-700 flex flex-col sm:flex-row gap-3">
           <button
             onClick={() => navigate(`/bookings/new?provider=${id}`)}
-            className="flex-1 flex items-center justify-center gap-2 bg-green-700 hover:bg-green-800 active:bg-green-900 text-white font-semibold py-2.5 px-5 rounded-xl transition-colors"
+            disabled={notBookable}
+            aria-describedby={notBookable ? 'provider-booking-notice' : undefined}
+            className="flex-1 flex items-center justify-center gap-2 bg-green-700 hover:bg-green-800 active:bg-green-900 disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:bg-green-700 text-white font-semibold py-2.5 px-5 rounded-xl transition-colors"
           >
-            <Calendar className="w-4 h-4" />
+            <Calendar className="w-4 h-4" aria-hidden="true" />
             {t('provider.book')}
           </button>
           <button
@@ -240,6 +251,12 @@ export default function ProviderProfile() {
             {t('provider_page.message')}
           </button>
         </div>
+        {notBookable && (
+          <p id="provider-booking-notice" className="mt-3 flex items-start gap-2 rounded-xl border border-yellow-200 dark:border-yellow-800 bg-yellow-50 dark:bg-yellow-900/20 p-3 text-sm text-yellow-800 dark:text-yellow-300">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{bookingNotice}</span>
+          </p>
+        )}
       </div>
 
       {/* Categories / Services */}

@@ -648,7 +648,9 @@
     "report": "Report this profile",
     "this_provider": "this provider",
     "similar_title": "Similar providers",
-    "provider_fallback": "Provider"
+    "provider_fallback": "Provider",
+    "unavailable_notice": "This provider is not accepting new requests at the moment. You can write to them or choose another provider.",
+    "not_bookable_notice": "This provider does not offer a bookable service yet. You can write to them or choose another provider."
   },
   "content_page": {
     "not_found_title": "Page not found",
