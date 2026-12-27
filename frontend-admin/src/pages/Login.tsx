@@ -8,14 +8,17 @@ import { useAdminAuthStore } from '../store/adminAuthStore';
 import { Loader2, Shield } from 'lucide-react';
 import ThemeToggle from '../components/ThemeToggle';
 import { ADMIN_NOTICE_KEY } from '../services/sessionNotice';
-import { formatSentTime, loginText, resolveLoginLang, type LoginTextKey } from '../i18n/login';
+import { formatSentTime, loginText, resolveLoginLang, translateServerMessage, type LoginLang, type LoginTextKey } from '../i18n/login';
 
-const schema = z.object({
-  email: z.string().trim().min(1, 'Saisissez votre adresse e-mail.').email('Veuillez saisir une adresse e-mail valide.'),
-  password: z.string().min(1, 'Saisissez votre mot de passe.'),
-});
+/** Règles de saisie, messages dans la langue de l'écran. */
+function buildSchema(lang: LoginLang) {
+  return z.object({
+    email: z.string().trim().min(1, loginText(lang, 'emailRequired')).email(loginText(lang, 'emailInvalid')),
+    password: z.string().min(1, loginText(lang, 'passwordRequired')),
+  });
+}
 
-type FormData = z.infer<typeof schema>;
+type FormData = z.infer<ReturnType<typeof buildSchema>>;
 
 type AdminAuthUser = {
   id: string;
@@ -58,9 +61,9 @@ function isAdminRole(role: string | undefined): role is 'admin' | 'super_admin' 
  */
 export const SERVER_WAKE_HINT_MS = 4_000;
 
-export function getFriendlyError(err: unknown): string {
+export function getFriendlyError(err: unknown, lang: LoginLang = 'fr'): string {
   if (typeof navigator !== 'undefined' && !navigator.onLine) {
-    return 'Pas de connexion Internet. Vérifiez votre réseau.';
+    return loginText(lang, 'offline');
   }
 
   const e = err as {
@@ -71,15 +74,16 @@ export function getFriendlyError(err: unknown): string {
 
   if (!e.response) {
     if (e.code === 'ECONNABORTED' || e.code === 'ETIMEDOUT') {
-      return 'Le serveur ne répond pas encore (démarrage en cours). Réessayez dans une minute.';
+      return loginText(lang, 'serverNotReady');
     }
     if (e.message && !e.code) {
-      return e.message; // erreur levée par l'interface elle-même (ex. accès refusé)
+      return translateServerMessage(e.message, lang); // erreur levée par l'interface elle-même (ex. accès refusé)
     }
-    return "Impossible de joindre l'API. Vérifiez votre connexion puis réessayez.";
+    return loginText(lang, 'apiUnreachable');
   }
 
-  return e.response.data?.error ?? e.response.data?.message ?? 'Identifiants incorrects';
+  const serverMessage = e.response.data?.error ?? e.response.data?.message;
+  return serverMessage ? translateServerMessage(serverMessage, lang, e.response.status) : loginText(lang, 'invalidCredentials');
 }
 
 // Bordure : couleur claire posée champ par champ (normale ou erreur, exclusives) ; en sombre, mêmes
@@ -101,7 +105,7 @@ export default function AdminLogin() {
     try {
       const notice = sessionStorage.getItem(ADMIN_NOTICE_KEY);
       sessionStorage.removeItem(ADMIN_NOTICE_KEY);
-      return notice ?? '';
+      return notice ? translateServerMessage(notice, resolveLoginLang()) : '';
     } catch { return ''; }
   });
   const [loading, setLoading] = useState(false);
@@ -113,6 +117,7 @@ export default function AdminLogin() {
   const [codeSentAt, setCodeSentAt] = useState<Date | null>(null);
   const [lang] = useState(resolveLoginLang);
   const t = (key: LoginTextKey, vars?: Record<string, string | number>) => loginText(lang, key, vars);
+  const friendlyError = (err: unknown) => getFriendlyError(err, lang);
 
   // Verrou synchrone : posé avant toute attente, il empêche un second envoi (double clic,
   // touche Entrée répétée) pendant que la validation ou la requête est en cours.
@@ -150,7 +155,7 @@ export default function AdminLogin() {
     getValues,
     formState: { errors },
   } = useForm<FormData>({
-    resolver: zodResolver(schema),
+    resolver: zodResolver(buildSchema(lang)),
   });
 
   const goToStep = (step: MfaStep) => {
@@ -162,7 +167,7 @@ export default function AdminLogin() {
   const completeSession = async (payload: AuthResponse, fallbackEmail: string) => {
     // Le jeton de renouvellement arrive en cookie HttpOnly (absent du corps de la réponse).
     if (!payload.accessToken) {
-      throw new Error('Session incomplète: tokens manquants');
+      throw new Error(t('sessionIncomplete'));
     }
 
     let user: AdminAuthUser | null = payload.user ?? null;
@@ -182,7 +187,7 @@ export default function AdminLogin() {
     }
 
     if (!user || !isAdminRole(user.role)) {
-      throw new Error('Accès refusé - compte non administrateur');
+      throw new Error(t('notAdmin'));
     }
 
     setTokens(payload.accessToken, payload.refreshToken, {
@@ -213,12 +218,12 @@ export default function AdminLogin() {
       if (auth.mfaRequired) {
         const role = auth.user?.role;
         if (role && !isAdminRole(role)) {
-          setError('Accès refusé - compte non administrateur');
+          setError(t('notAdmin'));
           return;
         }
 
         if (!auth.tempToken) {
-          setError('OTP admin indisponible. Réessayez.');
+          setError(t('codeUnavailable'));
           return;
         }
 
@@ -231,7 +236,7 @@ export default function AdminLogin() {
 
       await completeSession(auth, data.email);
     } catch (err: unknown) {
-      setError(getFriendlyError(err));
+      setError(friendlyError(err));
     }
   };
 
@@ -254,7 +259,7 @@ export default function AdminLogin() {
 
       await completeSession(res.data, mfa.email || getValues('email'));
     } catch (err: unknown) {
-      setError(getFriendlyError(err));
+      setError(friendlyError(err));
     }
   };
 
@@ -274,12 +279,12 @@ export default function AdminLogin() {
       });
       goToStep('totp-email');
       setCodeSentAt(new Date());
-      setInfo(`Code envoyé à ${res.data.sentTo}. Valable 10 minutes.`);
+      setInfo(t('codeSentInfo', { email: res.data.sentTo }));
       setCooldown(res.data.cooldownSeconds ?? 60);
     } catch (err: unknown) {
       const retryAfter = (err as { response?: { data?: { retryAfter?: number } } }).response?.data?.retryAfter;
       if (retryAfter) setCooldown(retryAfter);
-      setError(getFriendlyError(err));
+      setError(friendlyError(err));
     }
   };
 
@@ -311,15 +316,15 @@ export default function AdminLogin() {
   );
 
   return (
-    <div className="relative min-h-screen bg-gray-50 dark:bg-[#0f1829] flex items-center justify-center px-4">
+    <div lang={lang} className="relative min-h-screen bg-gray-50 dark:bg-[#0f1829] flex items-center justify-center px-4">
       <ThemeToggle variant="page" className="absolute right-4 top-4" />
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
           <div className="inline-flex items-center justify-center w-16 h-16 bg-green-700 rounded-2xl mb-4">
-            <Shield className="w-8 h-8 text-white" />
+            <Shield className="w-8 h-8 text-white" aria-hidden="true" />
           </div>
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white">BLA Administration</h1>
-          <p className="text-gray-500 dark:text-gray-400 mt-1">Accès réservé aux administrateurs</p>
+          <p className="text-gray-500 dark:text-gray-400 mt-1">{t('subtitle')}</p>
         </div>
 
         <div className="bg-white dark:bg-[#1a2744] rounded-2xl p-8 shadow-sm dark:shadow-2xl border border-gray-100 dark:border-white/10">
@@ -331,7 +336,7 @@ export default function AdminLogin() {
                 </div>
               )}
               <div>
-                <label htmlFor="admin-email" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Email administrateur</label>
+                <label htmlFor="admin-email" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('emailLabel')}</label>
                 <input
                   id="admin-email"
                   type="email"
@@ -340,13 +345,13 @@ export default function AdminLogin() {
                   aria-describedby={errors.email ? 'admin-email-error' : undefined}
                   {...register('email')}
                   className={`${inputClass} ${errors.email ? 'border-red-400 dark:border-red-500' : 'border-gray-200'}`}
-                  placeholder="vous@exemple.com"
+                  placeholder={t('emailPlaceholder')}
                 />
                 {errors.email && <p id="admin-email-error" role="alert" className="text-red-600 dark:text-red-400 text-sm mt-1">{errors.email.message}</p>}
               </div>
 
               <div>
-                <label htmlFor="admin-password" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Mot de passe</label>
+                <label htmlFor="admin-password" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('passwordLabel')}</label>
                 <input
                   id="admin-password"
                   type="password"
@@ -377,15 +382,15 @@ export default function AdminLogin() {
               <div>
                 {mfa.step === 'totp' && (
                   <>
-                    <p className="text-sm text-gray-700 dark:text-gray-300 mb-2">Code de votre application d'authentification</p>
-                    <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">Google Authenticator ou Microsoft Authenticator : 6 chiffres.</p>
+                    <p className="text-sm text-gray-700 dark:text-gray-300 mb-2">{t('totpTitle')}</p>
+                    <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">{t('totpHint')}</p>
                   </>
                 )}
                 {(mfa.step === 'email-otp' || mfa.step === 'totp-email') && (
-                  <p className="text-sm text-gray-700 dark:text-gray-300 mb-2">Code OTP administrateur (6 chiffres)</p>
+                  <p className="text-sm text-gray-700 dark:text-gray-300 mb-2">{t('emailCodeTitle')}</p>
                 )}
                 {isRecovery && (
-                  <p className="text-sm text-gray-700 dark:text-gray-300 mb-2">Code de récupération (XXXXX-XXXXX)</p>
+                  <p className="text-sm text-gray-700 dark:text-gray-300 mb-2">{t('recoveryTitle')}</p>
                 )}
 
                 <input
@@ -399,7 +404,7 @@ export default function AdminLogin() {
                   }
                   inputMode={isRecovery ? 'text' : 'numeric'}
                   autoComplete="one-time-code"
-                  aria-label={isRecovery ? 'Code de récupération' : 'Code à 6 chiffres'}
+                  aria-label={isRecovery ? t('recoveryLabel') : t('codeLabel')}
                   maxLength={isRecovery ? 11 : 6}
                   autoFocus
                   className={`${inputClass} border-gray-200 ${isRecovery ? 'tracking-widest' : 'tracking-[0.5em]'} text-center`}
@@ -408,9 +413,9 @@ export default function AdminLogin() {
 
                 {mfa.step === 'email-otp' && (
                   <>
-                    <p className="text-xs text-gray-500 dark:text-gray-400 mt-2">Code envoyé sur {mfa.email}</p>
+                    <p className="text-xs text-gray-500 dark:text-gray-400 mt-2">{t('codeSentTo', { email: mfa.email })}</p>
                     <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                      {t('onlyLatestValid')} Pensez à vérifier les courriers indésirables.
+                      {t('onlyLatestValid')} {t('checkSpam')}
                     </p>
                     {sentAtHint}
                   </>
@@ -418,7 +423,7 @@ export default function AdminLogin() {
                 {mfa.step === 'totp-email' && (
                   <>
                     <p className="text-xs text-gray-500 dark:text-gray-400 mt-2">
-                      Seul le code du plus récent e-mail est valide. Pensez à vérifier les courriers indésirables.
+                      {t('latestEmailOnly')} {t('checkSpam')}
                     </p>
                     {sentAtHint}
                   </>
@@ -449,11 +454,11 @@ export default function AdminLogin() {
                     {loading
                       ? t('sending')
                       : cooldown > 0
-                        ? `Je n'ai pas accès à mon application d'authentification (patientez ${cooldown} s)`
-                        : "Je n'ai pas accès à mon application d'authentification"}
+                        ? t('noAppAccessWait', { seconds: cooldown })
+                        : t('noAppAccess')}
                   </button>
                   <button type="button" onClick={() => goToStep('recovery')} className={linkButton}>
-                    Utiliser un code de récupération
+                    {t('useRecovery')}
                   </button>
                 </>
               )}
@@ -464,26 +469,26 @@ export default function AdminLogin() {
                     {loading ? t('sending') : cooldown > 0 ? t('resendIn', { seconds: cooldown }) : t('resend')}
                   </button>
                   <button type="button" onClick={() => goToStep('totp')} className={linkButton}>
-                    Utiliser l'application d'authentification
+                    {t('useApp')}
                   </button>
                 </>
               )}
 
               {isRecovery && (
                 <button type="button" onClick={() => goToStep('totp')} className={linkButton}>
-                  Utiliser l'application d'authentification
+                  {t('useApp')}
                 </button>
               )}
 
               {/* Pendant une requête, revenir en arrière puis se reconnecter enverrait un nouveau code. */}
               <button type="button" onClick={backToCredentials} disabled={loading} className={linkButton}>
-                Retour à la connexion
+                {t('backToLogin')}
               </button>
             </form>
           )}
         </div>
 
-        <p className="text-center text-gray-500 dark:text-gray-400 text-xs mt-6">BLA Admin - Accès non autorisé interdit</p>
+        <p className="text-center text-gray-500 dark:text-gray-400 text-xs mt-6">{t('footer')}</p>
       </div>
     </div>
   );
