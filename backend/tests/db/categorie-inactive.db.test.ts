@@ -39,6 +39,7 @@ jest.mock('../../src/utils/jwt.util', () => ({
 import request from 'supertest';
 import type { Express } from 'express';
 import type { PrismaClient } from '@prisma/client';
+import { countNotifications } from './notifications.helper';
 
 const url = process.env.TEST_DATABASE_URL;
 const describeDb = url ? describe : describe.skip;
@@ -213,6 +214,8 @@ describeDb('PostgreSQL réel : services d’une catégorie désactivée (E1)', (
       providerId: usr.pA, serviceId: svc.visible, description: 'Demande de test pour une catégorie active', scheduledAt: FUTURE,
     });
     expect(ok.status).toBe(201);
+    // Notification du prestataire écrite après la réponse : attendue avant le nettoyage (afterAll).
+    expect(await countNotifications(prisma, { userId: usr.pA, type: 'booking.created' })).toBe(1);
   });
 
   it('prestataire : création impossible dans une sous-catégorie d’une catégorie retirée', async () => {
