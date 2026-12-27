@@ -194,7 +194,7 @@ export default function Reports() {
               )}
               <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
                 {new Date(r.createdAt).toLocaleString('fr-FR')}
-                {r.booking && <> · Réservation {BOOKING_LABELS[r.booking.status] ?? r.booking.status}{r.booking.amount ? ` · ${Number(r.booking.amount).toLocaleString('fr-FR')} ${r.booking.currency ?? 'XOF'}` : ''}{r.booking.transaction ? ` · paiement ${paymentStatusPhrase(r.booking.transaction.status)}` : ''}</>}
+                {r.booking && <> · Réservation <span className="font-mono">{r.booking.id.slice(0, 8)}</span> {BOOKING_LABELS[r.booking.status] ?? r.booking.status}{r.booking.amount ? ` · ${Number(r.booking.amount).toLocaleString('fr-FR')} ${r.booking.currency ?? 'XOF'}` : ''}{r.booking.transaction ? ` · paiement ${paymentStatusPhrase(r.booking.transaction.status)}` : ''}</>}
               </p>
               {open && (
                 <div className="mt-3 flex flex-wrap gap-2">

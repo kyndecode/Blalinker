@@ -11,9 +11,22 @@ import api from '../services/api';
 import { getApiErrorMessage } from '../utils/apiError';
 import { PAYMENT_METHOD_LABELS, paymentMethodLabel } from '../utils/labels';
 
+interface TxPerson { email: string | null; phone: string | null; profile: { firstName: string; lastName: string } | null }
 interface TxRow {
   id: string; bookingId: string; amount: string; commission: string; netAmount: string; currency: string;
   method: string; status: string; paidAt: string | null; releasedAt: string | null; createdAt: string;
+  /** Client qui paie et prestataire payé (renvoyés par l'API) : retrouver un paiement sans connaître sa référence. */
+  payer?: TxPerson | null; payee?: TxPerson | null;
+}
+
+function PersonCell({ person }: { person?: TxPerson | null }) {
+  const name = person?.profile ? `${person.profile.firstName} ${person.profile.lastName}`.trim() : '';
+  return (
+    <td className="px-4 py-3">
+      <div className="text-gray-900 dark:text-white">{name || '-'}</div>
+      {(person?.email ?? person?.phone) && <div className="text-xs text-gray-500 dark:text-gray-400">{person?.email ?? person?.phone}</div>}
+    </td>
+  );
 }
 
 const TX_STATUS: Record<string, { label: string; cls: string }> = {
@@ -65,9 +78,12 @@ export default function Transactions() {
       {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{getApiErrorMessage(error)}</p>}
       {!canRefund && rows.length > 0 && <p className="text-xs text-gray-500 dark:text-gray-400">Remboursements : permission « Rembourser » requise.</p>}
       <div role="region" aria-label="Tableau : Transactions" tabIndex={0} className="relative overflow-x-auto rounded-xl border border-gray-100 dark:border-white/10 bg-white dark:bg-[#1a2744] shadow-sm dark:shadow-none focus:outline-none focus-visible:ring-2 focus-visible:ring-green-500">
-        <table className="w-full min-w-[760px] text-sm">
+        <table className="w-full min-w-[1080px] text-sm">
           <thead><tr className="border-b border-gray-200 dark:border-white/10 text-gray-500 dark:text-gray-400">
             <th scope="col" className="px-4 py-3 text-left font-medium">Référence</th>
+            <th scope="col" className="px-4 py-3 text-left font-medium">Client</th>
+            <th scope="col" className="px-4 py-3 text-left font-medium">Prestataire</th>
+            <th scope="col" className="px-4 py-3 text-left font-medium">Réservation</th>
             <th scope="col" className="px-4 py-3 text-left font-medium">Montant</th>
             <th scope="col" className="px-4 py-3 text-left font-medium">Commission</th>
             <th scope="col" className="px-4 py-3 text-left font-medium">Moyen</th>
@@ -76,11 +92,14 @@ export default function Transactions() {
             <th scope="col" className="px-4 py-3 text-right font-medium"><span className="sr-only">Actions</span></th>
           </tr></thead>
           <tbody>
-            {isLoading && <tr><td colSpan={7} className="px-4 py-6 text-center text-gray-500 dark:text-gray-400">Chargement…</td></tr>}
-            {!isLoading && rows.length === 0 && <tr><td colSpan={7} className="px-4 py-8 text-center text-gray-500 dark:text-gray-400">Aucune transaction ne correspond.</td></tr>}
+            {isLoading && <tr><td colSpan={10} className="px-4 py-6 text-center text-gray-500 dark:text-gray-400">Chargement…</td></tr>}
+            {!isLoading && rows.length === 0 && <tr><td colSpan={10} className="px-4 py-8 text-center text-gray-500 dark:text-gray-400">Aucune transaction ne correspond.</td></tr>}
             {rows.map((t) => (
               <tr key={t.id} className="border-b border-gray-100 dark:border-white/5 hover:bg-gray-50 dark:hover:bg-white/5">
                 <td className="px-4 py-3 font-mono text-xs text-gray-700 dark:text-gray-300">{t.id.slice(0, 8)}</td>
+                <PersonCell person={t.payer} />
+                <PersonCell person={t.payee} />
+                <td className="px-4 py-3 font-mono text-xs text-gray-700 dark:text-gray-300">{t.bookingId ? t.bookingId.slice(0, 8) : '-'}</td>
                 <td className="px-4 py-3 text-gray-900 dark:text-white">{money(t.amount, t.currency)}</td>
                 <td className="px-4 py-3 text-gray-700 dark:text-gray-300">{money(t.commission, t.currency)}</td>
                 <td className="px-4 py-3 text-gray-700 dark:text-gray-300">{paymentMethodLabel(t.method)}</td>
