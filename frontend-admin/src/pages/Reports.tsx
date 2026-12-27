@@ -53,13 +53,23 @@ function DisputeDialog({ report, onClose }: { report: AdminReport | null; onClos
   const [tried, setTried] = useState(false);
   const noteRef = useRef<HTMLTextAreaElement>(null);
   const noteError = tried && note.trim().length < 5 ? 'Justifiez la décision (5 caractères minimum).' : null;
-  const paid = report?.booking?.transaction?.status === 'completed' || report?.booking?.transaction?.status === 'processing';
+  // « Payée » seulement pour un paiement encaissé : le serveur ne libère que ceux-là (A-D14).
+  // Paiement en cours : les fonds seront libérés à l'encaissement, jamais annoncés comme libérés.
+  const txStatus = report?.booking?.transaction?.status;
+  const paid = txStatus === 'completed';
+  const inProgress = txStatus === 'processing';
   const resolve = useMutation({
     mutationFn: () => api.post(`/admin/bookings/${report!.booking!.id}/resolve-dispute`, { outcome, note: note.trim() }).then((r) => r.data),
     onSuccess: (res) => {
-      toast.success(res?.refundRequired
-        ? `${res.message}. Réservation payée : effectuez le remboursement depuis « Transactions ».`
-        : res?.message ?? 'Litige traité');
+      const base = res?.message ?? 'Litige traité';
+      const payment = res?.paymentStatus as string | null | undefined;
+      let detail = '';
+      if (res?.refundRequired) detail = ' Réservation payée : effectuez le remboursement depuis « Transactions ».';
+      else if (res?.fundsReleased === true) detail = ' Paiement encaissé : fonds libérés au prestataire.';
+      else if (payment === 'processing' || (payment === undefined && outcome === 'validate' && inProgress)) {
+        detail = ' Paiement en cours : les fonds seront libérés à l’encaissement.';
+      }
+      toast.success(`${base}.${detail}`.replace(/\.\./g, '.'));
       qc.invalidateQueries({ queryKey: ['admin-reports'] });
       setNote('');
       onClose();
@@ -70,7 +80,9 @@ function DisputeDialog({ report, onClose }: { report: AdminReport | null; onClos
       open={Boolean(report)}
       onClose={onClose}
       title="Arbitrer le litige"
-      description={<>Les deux parties sont prévenues de la décision. Réservation {paid ? <strong>payée</strong> : 'non payée'}.</>}
+      description={<>Les deux parties sont prévenues de la décision. {paid
+        ? <>Réservation <strong>payée</strong>.</>
+        : inProgress ? <>Réservation non payée : <strong>paiement en cours</strong> (pas encore encaissé).</> : 'Réservation non payée.'}</>}
     >
       <form
         onSubmit={(e) => {
@@ -85,7 +97,7 @@ function DisputeDialog({ report, onClose }: { report: AdminReport | null; onClos
           <legend className="mb-1 text-sm font-medium text-gray-700 dark:text-gray-200">Décision</legend>
           <label className="flex items-start gap-2 text-sm">
             <input type="radio" name="outcome" checked={outcome === 'validate'} onChange={() => setOutcome('validate')} className="mt-1" />
-            <span>Mission réalisée : valider{paid ? ' et libérer les fonds au prestataire' : ''}</span>
+            <span>Mission réalisée : valider{paid ? ' et libérer les fonds au prestataire' : inProgress ? ' (fonds libérés à l’encaissement du paiement)' : ''}</span>
           </label>
           <label className="flex items-start gap-2 text-sm">
             <input type="radio" name="outcome" checked={outcome === 'cancel'} onChange={() => setOutcome('cancel')} className="mt-1" />

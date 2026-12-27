@@ -3,6 +3,8 @@
  * - A-D7 : statut de paiement traduit (« paiement encaissé ») et renvoi vers le menu réel
  *   « Transactions » (il n'existe pas d'entrée « Paiements »).
  * - A-D8 : « Classer sans suite » exige un motif (transmis à l'auteur), affiché ensuite.
+ * - A-D14 : « payée » et « libérer les fonds » seulement pour un paiement encaissé (contrat D1 :
+ *   réponse `paymentStatus`, `fundsReleased`).
  */
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -105,5 +107,44 @@ describe('Classer sans suite motivé (A-D8)', () => {
     renderPage();
     const card = await screen.findByRole('article');
     expect(card).toHaveTextContent('Motif : Profil vérifié, aucun manquement.');
+  });
+});
+
+describe('arbitrage selon l’état réel du paiement (A-D14)', () => {
+  async function openDispute(txStatus: string) {
+    apiMock.get.mockResolvedValue({ data: { data: [report('r1', txStatus)], meta: { total: 1, totalPages: 1 } } });
+    renderPage();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Arbitrer le litige' }));
+    return { user, dialog: screen.getByRole('dialog', { name: 'Arbitrer le litige' }) };
+  }
+
+  it('paiement encaissé : « payée » et libération des fonds annoncées', async () => {
+    const { dialog } = await openDispute('completed');
+    expect(dialog).toHaveTextContent('Réservation payée');
+    expect(within(dialog).getByLabelText(/libérer les fonds au prestataire/)).toBeInTheDocument();
+  });
+
+  it('paiement en cours : jamais « payée » ni « libérer les fonds » ; libération à l’encaissement annoncée', async () => {
+    const { user, dialog } = await openDispute('processing');
+    expect(dialog).not.toHaveTextContent(/Réservation payée/);
+    expect(dialog).toHaveTextContent(/paiement en cours/i);
+    expect(within(dialog).queryByLabelText(/libérer les fonds/)).not.toBeInTheDocument();
+    expect(within(dialog).getByLabelText(/fonds libérés à l’encaissement/)).toBeInTheDocument();
+
+    apiMock.post.mockResolvedValue({ data: { message: 'Mission validée', status: 'validated', paymentStatus: 'processing', fundsReleased: false } });
+    await user.type(within(dialog).getByLabelText(/Justification/), 'Travail constaté sur photos');
+    await user.click(within(dialog).getByRole('button', { name: 'Confirmer la décision' }));
+    const message = await screen.findByText(/Mission validée/);
+    expect(message).toHaveTextContent(/libérés à l’encaissement/);
+    expect(message).not.toHaveTextContent(/fonds libérés au prestataire/);
+  });
+
+  it('validation d’un paiement encaissé : fonds libérés confirmés par le serveur', async () => {
+    const { user, dialog } = await openDispute('completed');
+    apiMock.post.mockResolvedValue({ data: { message: 'Mission validée', status: 'validated', paymentStatus: 'completed', fundsReleased: true } });
+    await user.type(within(dialog).getByLabelText(/Justification/), 'Travail constaté sur photos');
+    await user.click(within(dialog).getByRole('button', { name: 'Confirmer la décision' }));
+    expect(await screen.findByText(/Mission validée/)).toHaveTextContent(/fonds libérés au prestataire/);
   });
 });
