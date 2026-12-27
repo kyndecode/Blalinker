@@ -118,7 +118,7 @@ export default function Transactions() {
           </tbody>
         </table>
       </div>
-      {data?.meta && <Pagination page={page} totalPages={data.meta.totalPages} total={data.meta.total} label="transactions" onChange={setPage} />}
+      {data?.meta && <Pagination page={page} totalPages={data.meta.totalPages} total={data.meta.total} noun={{ one: 'transaction', other: 'transactions' }} onChange={setPage} />}
       <ConfirmDialog open={Boolean(refunding)} danger title="Rembourser ce paiement"
         message={refunding ? `${money(refunding.amount, refunding.currency)} : la réservation liée sera annulée. Action journalisée, réservée à la permission « Rembourser ».` : ''}
         confirmLabel="Rembourser" busy={refund.isPending} error={refund.isError ? getApiErrorMessage(refund.error) : null}

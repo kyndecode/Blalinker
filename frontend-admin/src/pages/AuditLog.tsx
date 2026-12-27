@@ -68,7 +68,7 @@ export default function AuditLog() {
           </tbody>
         </table>
       </div>
-      {data?.meta && <Pagination page={page} totalPages={data.meta.totalPages} total={data.meta.total} label="entrées" onChange={setPage} />}
+      {data?.meta && <Pagination page={page} totalPages={data.meta.totalPages} total={data.meta.total} noun={{ one: 'entrée', other: 'entrées' }} onChange={setPage} />}
     </div>
   );
 }

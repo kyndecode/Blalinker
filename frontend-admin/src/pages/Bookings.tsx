@@ -84,7 +84,7 @@ export default function Bookings() {
           </tbody>
         </table>
       </div>
-      {data?.meta && <Pagination page={page} totalPages={data.meta.totalPages} total={data.meta.total} label="réservations" onChange={setPage} />}
+      {data?.meta && <Pagination page={page} totalPages={data.meta.totalPages} total={data.meta.total} noun={{ one: 'réservation', other: 'réservations' }} onChange={setPage} />}
     </div>
   );
 }

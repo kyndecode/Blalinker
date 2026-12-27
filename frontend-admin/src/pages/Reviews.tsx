@@ -180,7 +180,7 @@ export default function Reviews() {
         ))}
       </div>
 
-      {data?.meta && <Pagination page={page} totalPages={data.meta.totalPages} total={data.meta.total} label="avis" onChange={setPage} />}
+      {data?.meta && <Pagination page={page} totalPages={data.meta.totalPages} total={data.meta.total} noun={{ one: 'avis', other: 'avis' }} onChange={setPage} />}
 
       <ConfirmDialog
         open={pending?.kind === 'reject'}

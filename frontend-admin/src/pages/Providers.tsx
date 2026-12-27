@@ -95,7 +95,7 @@ export default function Providers() {
           </tbody>
         </table>
       </div>
-      {data?.meta && <Pagination page={page} totalPages={data.meta.totalPages} total={data.meta.total} label="prestataires" onChange={setPage} />}
+      {data?.meta && <Pagination page={page} totalPages={data.meta.totalPages} total={data.meta.total} noun={{ one: 'prestataire', other: 'prestataires' }} onChange={setPage} />}
     </div>
   );
 }

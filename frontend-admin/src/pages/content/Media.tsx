@@ -96,7 +96,7 @@ export default function Media() {
           </li>
         ))}
       </ul>
-      {data?.meta && <Pagination page={page} totalPages={data.meta.totalPages} total={data.meta.total} label="images" onChange={setPage} />}
+      {data?.meta && <Pagination page={page} totalPages={data.meta.totalPages} total={data.meta.total} noun={{ one: 'image', other: 'images' }} onChange={setPage} />}
       <ConfirmDialog open={Boolean(deleting)} danger title="Retirer l’image"
         message="L’image est retirée de la médiathèque (le fichier reste archivé). Refusé si elle est encore utilisée sur le site."
         confirmLabel="Retirer" busy={remove.isPending} error={remove.isError ? getApiErrorMessage(remove.error) : null}

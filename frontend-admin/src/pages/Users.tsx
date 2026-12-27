@@ -345,7 +345,7 @@ export default function Users() {
         </table>
       </div>
 
-      {data?.meta && <Pagination page={page} totalPages={data.meta.totalPages} total={data.meta.total} label="utilisateurs" onChange={setPage} />}
+      {data?.meta && <Pagination page={page} totalPages={data.meta.totalPages} total={data.meta.total} noun={{ one: 'utilisateur', other: 'utilisateurs' }} onChange={setPage} />}
 
       <UserPanel userId={selected} onClose={closePanel} onStatus={(a) => { updateStatus.reset(); setStatusAction(a); }} />
 

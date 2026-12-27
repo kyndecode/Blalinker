@@ -231,7 +231,7 @@ export default function Reports() {
         })}
       </div>
 
-      {data?.meta && <Pagination page={page} totalPages={data.meta.totalPages} total={data.meta.total} label="signalements" onChange={setPage} />}
+      {data?.meta && <Pagination page={page} totalPages={data.meta.totalPages} total={data.meta.total} noun={{ one: 'signalement', other: 'signalements' }} onChange={setPage} />}
 
       <ConfirmDialog
         open={Boolean(dismissing)}

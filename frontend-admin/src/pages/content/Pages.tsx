@@ -166,7 +166,7 @@ export default function Pages() {
           </tbody>
         </table>
       </div>
-      {data?.meta && <Pagination page={page} totalPages={data.meta.totalPages} total={data.meta.total} label="pages" onChange={setPage} />}
+      {data?.meta && <Pagination page={page} totalPages={data.meta.totalPages} total={data.meta.total} noun={{ one: 'page', other: 'pages' }} onChange={setPage} />}
       <PageEditor pageId={editing} onClose={() => setEditing(null)} />
       <ConfirmDialog open={Boolean(deleting)} danger title="Supprimer la page"
         message={`« ${deleting?.title ?? ''} » ne sera plus servie ; le site reviendra à son texte intégré s'il en a un. Le contenu reste au journal d'audit.`}
