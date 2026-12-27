@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import AccessDenied, { isForbidden } from '../components/AccessDenied';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight, Search, Send, Archive } from 'lucide-react';
@@ -66,6 +66,9 @@ export default function Contacts() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [nextStatus, setNextStatus] = useState<ContactStatus>('read');
   const [adminResponse, setAdminResponse] = useState('');
+  // Après le choix d'une demande (souris ou clavier), le focus va sur son détail.
+  const detailHeadingRef = useRef<HTMLHeadingElement>(null);
+  const focusDetailRef = useRef(false);
 
   const query = useQuery<PaginatedResponse<ContactRequestItem>>({
     queryKey: ['admin-contacts', page, search, status],
@@ -99,7 +102,15 @@ export default function Contacts() {
     },
   });
 
+  useEffect(() => {
+    if (focusDetailRef.current && selectedContact) {
+      focusDetailRef.current = false;
+      detailHeadingRef.current?.focus();
+    }
+  }, [selectedContact]);
+
   const handleSelect = (row: ContactRequestItem) => {
+    focusDetailRef.current = true;
     setSelectedId(row.id);
     setNextStatus(row.status === 'new' ? 'read' : row.status);
     setAdminResponse(row.adminResponse ?? '');
@@ -141,6 +152,7 @@ export default function Contacts() {
                   setSearch(event.target.value);
                   setPage(1);
                 }}
+                aria-label="Rechercher une demande"
                 placeholder="Rechercher nom, email, telephone, sujet..."
                 className="w-full bg-white dark:bg-[#1a2744] border border-gray-200 dark:border-white/10 rounded-lg pl-9 pr-3 py-2 text-sm text-gray-900 dark:text-white
                            focus:outline-none focus:ring-2 focus:ring-green-500"
@@ -194,8 +206,19 @@ export default function Contacts() {
                     onClick={() => handleSelect(row)}
                   >
                     <td className="px-4 py-3">
-                      <p className="text-gray-900 dark:text-white font-medium">{row.firstName} {row.lastName}</p>
-                      <p className="text-gray-500 dark:text-gray-400 text-xs mt-0.5">{row.email}</p>
+                      {/* Bouton : la demande s'ouvre aussi au clavier (Tab puis Entrée ou Espace). */}
+                      <button
+                        type="button"
+                        aria-current={selectedId === row.id ? 'true' : undefined}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          handleSelect(row);
+                        }}
+                        className="block w-full text-left rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-green-500"
+                      >
+                        <span className="block text-gray-900 dark:text-white font-medium">{row.firstName} {row.lastName}</span>
+                        <span className="block text-gray-500 dark:text-gray-400 text-xs mt-0.5">{row.email}</span>
+                      </button>
                     </td>
                     <td className="px-4 py-3 text-gray-700 dark:text-gray-300">{row.subjectLabel ?? row.subject}</td>
                     <td className="px-4 py-3">
@@ -252,7 +275,7 @@ export default function Contacts() {
             <div className="space-y-4">
               <div>
                 <p className="text-xs text-gray-500 dark:text-gray-400">Demande #{selectedContact.id.slice(0, 8)}</p>
-                <h2 className="text-lg font-semibold text-gray-900 dark:text-white mt-1">
+                <h2 ref={detailHeadingRef} tabIndex={-1} className="text-lg font-semibold text-gray-900 dark:text-white mt-1 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-green-500">
                   {selectedContact.subjectLabel ?? selectedContact.subject}
                 </h2>
                 <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
