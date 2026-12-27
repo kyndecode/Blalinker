@@ -27,6 +27,8 @@ declare global {
         permissions: string[];
         /** Application d'authentification (TOTP) configurée ? */
         totpEnabled?: boolean;
+        /** Propriétaire de la plateforme (users.is_owner) */
+        isOwner?: boolean;
       };
     }
   }
@@ -56,7 +58,7 @@ export async function authenticate(req: Request, res: Response, next: NextFuncti
 
     const user = await prisma.user.findFirst({
       where: { id: payload.userId, deletedAt: null },
-      select: { id: true, role: true, status: true, permissions: true, mfaTotpEnabledAt: true },
+      select: { id: true, role: true, status: true, permissions: true, mfaTotpEnabledAt: true, isOwner: true },
     });
 
     if (!user) {
@@ -77,6 +79,7 @@ export async function authenticate(req: Request, res: Response, next: NextFuncti
       status: user.status,
       permissions: Array.isArray(user.permissions) ? (user.permissions as string[]) : [],
       totpEnabled: Boolean(user.mfaTotpEnabledAt),
+      isOwner: user.isOwner,
     };
     next();
   } catch (err) {

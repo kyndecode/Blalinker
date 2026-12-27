@@ -5,10 +5,13 @@
  * 1. Plafond de délégation : hors super-administrateur, on n'accorde que des permissions que
  *    l'on détient soi-même, et on ne modifie, suspend, réinitialise ni supprime un membre qui
  *    a des droits que l'on n'a pas (la déconnexion forcée, sans effet durable, reste permise).
- * 2. Super-administrateur contre super-administrateur : aucun ne peut modifier, suspendre,
- *    réinitialiser (mot de passe, MFA) ni supprimer un autre super-administrateur. Avec
- *    l'interdiction d'agir sur son propre compte, il reste donc toujours au moins un
- *    super-administrateur actif. La déconnexion forcée reste possible (réponse à incident).
+ * 2. Propriétaire (`is_owner`, désigné par lui-même en SQL) : personne d'autre n'agit sur son
+ *    compte, pas même la déconnexion forcée. Un déclencheur en base le protège aussi.
+ * 3. Super-administrateur contre super-administrateur : seul le propriétaire peut modifier,
+ *    suspendre, réinitialiser (mot de passe, MFA) ou supprimer un autre super-administrateur.
+ *    Sans propriétaire désigné, aucun ne le peut. La déconnexion forcée reste possible entre
+ *    super-administrateurs (réponse à incident). Le contrôleur garde au moins un super-admin actif.
+ * 4. Création d'un super-administrateur : réservée au propriétaire dès qu'il est désigné.
  */
 import { PERMISSIONS } from '../../config/permissions';
 
@@ -18,12 +21,14 @@ export interface TeamActor {
   id: string;
   role: string;
   permissions?: string[];
+  isOwner?: boolean;
 }
 
 export interface TeamTarget {
   id: string;
   role: string;
   permissions?: unknown;
+  isOwner?: boolean;
 }
 
 export interface TeamDenial {
@@ -51,7 +56,18 @@ export function permissionsNotHeld(actor: TeamActor, granted: string[]): string[
  * Refus (ou null) pour l'attribution de permissions, à la création comme à la modification.
  * `admins.manage` et la création d'un super-administrateur restent réservés au super-administrateur.
  */
-export function guardGrant(actor: TeamActor, granted: string[], wantsSuperAdmin = false): TeamDenial | null {
+export function guardGrant(
+  actor: TeamActor,
+  granted: string[],
+  wantsSuperAdmin = false,
+  ownerDesignated = false,
+): TeamDenial | null {
+  if (wantsSuperAdmin && ownerDesignated && !(actor.role === 'super_admin' && actor.isOwner)) {
+    return {
+      status: 403,
+      body: { error: 'Seul le propriétaire de la plateforme peut créer un super administrateur.', code: 'OWNER_ONLY' },
+    };
+  }
   if (actor.role !== 'super_admin' && (wantsSuperAdmin || granted.includes(PERMISSIONS.ADMINS_MANAGE))) {
     return {
       status: 403,
@@ -74,9 +90,15 @@ export function guardGrant(actor: TeamActor, granted: string[], wantsSuperAdmin 
 
 /** Refus (ou null) pour une action sur un membre existant de l'équipe. */
 export function guardTeamAction(actor: TeamActor, target: TeamTarget, action: TeamAction): TeamDenial | null {
+  if (target.isOwner && actor.id !== target.id) {
+    return {
+      status: 403,
+      body: { error: 'Le compte du propriétaire de la plateforme ne peut être modifié que par lui-même.', code: 'OWNER_PROTECTED' },
+    };
+  }
   if (target.role === 'super_admin') {
     if (actor.role !== 'super_admin') return SUPER_ADMIN_ONLY;
-    if (actor.id !== target.id && action !== 'force_logout') {
+    if (actor.id !== target.id && action !== 'force_logout' && !actor.isOwner) {
       return {
         status: 403,
         body: {

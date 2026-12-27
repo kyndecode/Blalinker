@@ -325,6 +325,25 @@ export const emailTemplates = {
     `),
   }),
 
+  /** Invitation à rejoindre l'équipe d'administration (lien à usage unique, 48 h maximum). */
+  adminInvitation: (link: string, roleLabel: string, expiresAt: Date) => ({
+    subject: 'Invitation à rejoindre l’équipe Blalinker | BLA',
+    html: baseTemplate(`
+      <h2 style="color:#111827;font-size:20px;margin:0 0 12px">Invitation à l’équipe d’administration</h2>
+      <p style="color:#4b5563;font-size:15px;line-height:1.6">
+        Vous êtes invité à rejoindre l’équipe Blalinker en tant que <strong>${escapeHtml(roleLabel)}</strong>.
+        Ce lien personnel ne fonctionne qu’une fois et expire le
+        <strong>${escapeHtml(expiresAt.toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short', timeZone: 'UTC' }))} (UTC)</strong>.
+      </p>
+      <p style="margin:24px 0">
+        <a href="${escapeHtml(link)}" style="background:#15803d;color:#ffffff;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:700">Accepter l’invitation</a>
+      </p>
+      <p style="color:#6b7280;font-size:13px">
+        Si vous n’attendiez pas cette invitation, ignorez ce message : aucun compte ne sera créé.
+      </p>
+    `),
+  }),
+
   /** Avis envoyé à l'ANCIENNE adresse après un changement d'adresse e-mail (adresse nouvelle masquée). */
   emailChanged: (maskedNewEmail: string) => ({
     subject: 'Adresse e-mail de votre compte modifiée | BLA',

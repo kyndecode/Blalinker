@@ -6,6 +6,8 @@ import { authenticate, requireAdmin } from '../../middlewares/auth.middleware';
 import { captchaGuard } from '../../middlewares/captcha.middleware';
 import { dedicatedLimiter } from '../../middlewares/security.middleware';
 import { honeypot } from '../../middlewares/honeypot.middleware';
+import { invitationsController } from '../admin/invitations.controller';
+import { acceptInvitationSchema, invitationTokenSchema } from '../admin/invitations.schemas';
 import {
   registerSchema,
   verifyOtpSchema,
@@ -168,5 +170,16 @@ router.post('/refresh-token',
 router.post('/logout',
   authController.logout
 );
+
+// Invitations de l'équipe d'administration (public, sans session) : 10 essais / 15 min / IP.
+const invitationPublicLimiter = dedicatedLimiter({
+  prefix: 'rl:invite-public:',
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  code: 'INVITATION_RATE_LIMIT',
+  message: 'Trop de tentatives. Réessayez dans quelques minutes.',
+});
+router.post('/invitations/inspect', invitationPublicLimiter, validate(invitationTokenSchema), invitationsController.inspect);
+router.post('/invitations/accept', invitationPublicLimiter, validate(acceptInvitationSchema), invitationsController.accept);
 
 export default router;

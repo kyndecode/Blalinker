@@ -24,6 +24,19 @@ describe('migrations : RLS défensif', () => {
     expect(sql).not.toMatch(/service_role|postgres\b/i);
   });
 
+  it('toute fonction créée après rls_defensive fixe son search_path (Security Advisor Supabase)', () => {
+    const later = folders.filter((f) => RLS && f > RLS);
+    for (const folder of later) {
+      const sql = statements(folder);
+      const functions = sql.split(/CREATE (?:OR REPLACE )?FUNCTION/i).slice(1);
+      for (const body of functions) {
+        const header = body.slice(0, body.indexOf('$$'));
+        expect({ folder, header, searchPath: /SET search_path\s*=\s*public/i.test(header) })
+          .toEqual({ folder, header, searchPath: true });
+      }
+    }
+  });
+
   it('toute table créée après rls_defensive active RLS dans sa migration', () => {
     const later = folders.filter((f) => RLS && f > RLS);
     for (const folder of later) {

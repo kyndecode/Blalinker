@@ -19,8 +19,13 @@ import { guardGrant, guardTeamAction, type TeamAction, type TeamActor, type Team
 
 const ADMIN_ROLES = ['admin', 'super_admin'] as const;
 
-function actorOf(req: Request): TeamActor {
-  return { id: req.user!.id, role: req.user!.role, permissions: req.user!.permissions ?? [] };
+export function actorOf(req: Request): TeamActor {
+  return { id: req.user!.id, role: req.user!.role, permissions: req.user!.permissions ?? [], isOwner: Boolean(req.user!.isOwner) };
+}
+
+/** Un propriétaire est-il désigné (compte actif non supprimé) ? */
+async function ownerDesignated(): Promise<boolean> {
+  return (await prisma.user.count({ where: { isOwner: true, deletedAt: null } })) > 0;
 }
 
 /**
@@ -40,7 +45,7 @@ function deny(res: Response, denial: TeamDenial) {
 async function loadTarget(req: Request, res: Response, action: TeamAction) {
   const target = await prisma.user.findFirst({
     where: { id: req.params.id, role: { in: [...ADMIN_ROLES] }, deletedAt: null },
-    select: { id: true, role: true, status: true, permissions: true },
+    select: { id: true, role: true, status: true, permissions: true, isOwner: true },
   });
   if (!target) {
     res.status(404).json({ error: 'Membre admin introuvable' });
@@ -102,10 +107,10 @@ export const teamController = {
     // les autres n'accordent que des permissions qu'ils détiennent (plafond de délégation).
     const wantsSuper = data.role === 'super_admin';
     const permissions = resolvePermissions(data.preset, data.permissions);
-    const denial = guardGrant(actorOf(req), permissions, wantsSuper);
-    if (denial) return deny(res, denial);
-
     try {
+      const denial = guardGrant(actorOf(req), permissions, wantsSuper, wantsSuper && await ownerDesignated());
+      if (denial) return deny(res, denial);
+
       const exists = await prisma.user.findFirst({ where: { email: data.email }, select: { id: true } });
       if (exists) return res.status(409).json({ error: 'Cet email est déjà utilisé' });
 
@@ -155,6 +160,16 @@ export const teamController = {
         const denial = guardGrant(actorOf(req), permissions);
         if (denial) return deny(res, denial);
         update.permissions = permissions;
+      }
+
+      // Au moins un super-administrateur ACTIF doit rester.
+      if (target.role === 'super_admin' && data.status === 'suspended') {
+        const otherActive = await prisma.user.count({
+          where: { role: 'super_admin', status: 'active', deletedAt: null, id: { not: target.id } },
+        });
+        if (otherActive < 1) {
+          return res.status(400).json({ error: 'Impossible de suspendre le dernier super administrateur actif.' });
+        }
       }
 
       const updated = await prisma.user.update({

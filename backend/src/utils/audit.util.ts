@@ -1,7 +1,9 @@
 import type { Request } from 'express';
+import { createHmac } from 'crypto';
 import { Prisma } from '@prisma/client';
 import { prisma } from '../config/database';
 import { logger } from '../config/logger';
+import { env } from '../config/env';
 
 interface AuditParams {
   userId?: string;          // auteur de l'action (admin)
@@ -12,6 +14,14 @@ interface AuditParams {
   newData?: unknown;
   ip?: string;
   userAgent?: string;
+}
+
+/**
+ * Empreinte de l'adresse IP (SEC-14) : HMAC-SHA256 avec la clé de chiffrement du serveur, pour
+ * relier des actions sans conserver l'IP (une IPv4 hachée sans clé se retrouverait par force brute).
+ */
+export function hashIp(ip: string): string {
+  return createHmac('sha256', env.ENCRYPTION_KEY).update(ip.trim().toLowerCase()).digest('hex');
 }
 
 /** Écrit une entrée de journal d'audit (best-effort — n'échoue jamais la requête). */
@@ -26,6 +36,7 @@ export async function writeAudit(params: AuditParams): Promise<void> {
         oldData: params.oldData === undefined ? undefined : (params.oldData as Prisma.InputJsonValue),
         newData: params.newData === undefined ? undefined : (params.newData as Prisma.InputJsonValue),
         ipAddress: params.ip ?? null,
+        ipHash: params.ip ? hashIp(params.ip) : null,
         userAgent: params.userAgent ?? null,
       },
     });

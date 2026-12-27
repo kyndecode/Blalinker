@@ -47,6 +47,8 @@ const envSchema = z.object({
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(1),
   APP_URL:      z.preprocess((v) => normalizeUrl(v, 'http://localhost:3000'), z.string().url()),
   CORS_ORIGIN:  z.string().default('http://localhost:5173'),
+  // Adresse de l'administration (liens d'invitation). Facultative : valeur par défaut selon l'environnement.
+  ADMIN_APP_URL: z.string().url().optional(),
 
   // Base de données
   DATABASE_URL: z.string().min(1, 'DATABASE_URL est requise'),
