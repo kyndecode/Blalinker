@@ -62,11 +62,18 @@ function DisputeDialog({ report, onClose }: { report: AdminReport | null; onClos
     mutationFn: () => api.post(`/admin/bookings/${report!.booking!.id}/resolve-dispute`, { outcome, note: note.trim() }).then((r) => r.data),
     onSuccess: (res) => {
       const base = res?.message ?? 'Litige traité';
-      const payment = res?.paymentStatus as string | null | undefined;
+      // État renvoyé par le serveur (null : aucun paiement) ; à défaut, celui affiché sur la carte.
+      const payment: string | null | undefined = res?.paymentStatus !== undefined ? res.paymentStatus : txStatus;
+      const pendingPayment = payment === 'processing' || payment === 'pending';
+      // Le serveur formule déjà l'état des fonds pour une validation : ne pas le répéter.
+      const serverSaysFunds = /fonds|paiement/i.test(base);
       let detail = '';
-      if (res?.refundRequired) detail = ' Réservation payée : effectuez le remboursement depuis « Transactions ».';
-      else if (res?.fundsReleased === true) detail = ' Paiement encaissé : fonds libérés au prestataire.';
-      else if (payment === 'processing' || (payment === undefined && outcome === 'validate' && inProgress)) {
+      if (res?.refundRequired) {
+        detail = pendingPayment
+          ? ' Paiement en cours : à rembourser depuis « Transactions » dès son encaissement.'
+          : ' Réservation payée : effectuez le remboursement depuis « Transactions ».';
+      } else if (!serverSaysFunds && res?.fundsReleased === true) detail = ' Paiement encaissé : fonds libérés au prestataire.';
+      else if (!serverSaysFunds && outcome === 'validate' && (pendingPayment || inProgress)) {
         detail = ' Paiement en cours : les fonds seront libérés à l’encaissement.';
       }
       toast.success(`${base}.${detail}`.replace(/\.\./g, '.'));

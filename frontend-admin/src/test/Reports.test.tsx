@@ -148,3 +148,54 @@ describe('arbitrage selon l’état réel du paiement (A-D14)', () => {
     expect(await screen.findByText(/Mission validée/)).toHaveTextContent(/fonds libérés au prestataire/);
   });
 });
+
+/** Réponses exactes du serveur livré par D1 (6dd73d7, admin.controller resolve-dispute). */
+describe('arbitrage : message fidèle à la réponse réelle du serveur (A-D14)', () => {
+  async function decide(txStatus: string, outcome: 'validate' | 'cancel', data: Record<string, unknown>) {
+    apiMock.get.mockResolvedValue({ data: { data: [report('r1', txStatus)], meta: { total: 1, totalPages: 1 } } });
+    apiMock.post.mockResolvedValue({ data });
+    renderPage();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Arbitrer le litige' }));
+    const dialog = screen.getByRole('dialog', { name: 'Arbitrer le litige' });
+    if (outcome === 'cancel') await user.click(within(dialog).getByLabelText(/Mission non réalisée/));
+    await user.type(within(dialog).getByLabelText(/Justification/), 'Décision motivée');
+    await user.click(within(dialog).getByRole('button', { name: 'Confirmer la décision' }));
+    const status = await screen.findByText(new RegExp(String(data.message).slice(0, 15)));
+    return status.textContent ?? '';
+  }
+  const count = (text: string, re: RegExp) => (text.match(re) ?? []).length;
+
+  it('validation, paiement en cours : l’encaissement à venir est annoncé une seule fois', async () => {
+    const text = await decide('processing', 'validate', {
+      message: 'Mission validée. Paiement en cours : les fonds seront libérés à son encaissement',
+      status: 'validated', refundRequired: false, paymentStatus: 'processing', fundsReleased: false,
+    });
+    expect(count(text, /Paiement en cours/gi)).toBe(1);
+    expect(text).not.toMatch(/fonds libérés au prestataire/);
+  });
+
+  it('validation, paiement encaissé : la libération des fonds est annoncée une seule fois', async () => {
+    const text = await decide('completed', 'validate', {
+      message: 'Mission validée : fonds libérés au prestataire',
+      status: 'validated', refundRequired: false, paymentStatus: 'completed', fundsReleased: true,
+    });
+    expect(count(text, /fonds libérés/gi)).toBe(1);
+  });
+
+  it('annulation, paiement en cours : jamais « payée », suivi du paiement dans « Transactions »', async () => {
+    const text = await decide('processing', 'cancel', {
+      message: 'Réservation annulée', status: 'cancelled', refundRequired: true, paymentStatus: 'processing', fundsReleased: false,
+    });
+    expect(text).not.toMatch(/payée/i);
+    expect(text).toMatch(/Paiement en cours/);
+    expect(text).toContain('« Transactions »');
+  });
+
+  it('annulation, paiement encaissé : remboursement demandé depuis « Transactions »', async () => {
+    const text = await decide('completed', 'cancel', {
+      message: 'Réservation annulée', status: 'cancelled', refundRequired: true, paymentStatus: 'completed', fundsReleased: false,
+    });
+    expect(text).toMatch(/Réservation payée : effectuez le remboursement depuis « Transactions »/);
+  });
+});
