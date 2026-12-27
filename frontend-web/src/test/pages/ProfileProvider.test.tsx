@@ -5,6 +5,7 @@
  * - P-D3 : tarif négatif : « Too small: expected number to be >0 » (anglais technique, champ non
  *   désigné). Attendu : motif traduit sous le champ, focus, rien envoyé ; refus du serveur sous le
  *   champ concerné, dans la langue du site.
+ * - P-D9 : zones « Présentation professionnelle » et « Description » (service) sans libellé relié.
  */
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -107,5 +108,16 @@ describe('profil prestataire : tarifs et champs vérifiés avant l’envoi (P-D3
     await waitFor(() => expect(daily).toHaveAttribute('aria-invalid', 'true'));
     expect(screen.getByText(tr('profile.field_errors.rate'))).toBeInTheDocument();
     expect(screen.queryByText(/Too small/)).not.toBeInTheDocument();
+  });
+});
+
+describe('profil prestataire : zones de texte nommées (P-D9)', () => {
+  it('« Présentation professionnelle » et « Description » du service ont un nom accessible', async () => {
+    mockProvider();
+    renderProfile();
+    const bio = await screen.findByLabelText(trRx('profile.bio_pro'));
+    expect(bio.tagName).toBe('TEXTAREA');
+    const description = screen.getByLabelText(trRx('service_edit.field_description'));
+    expect(description.tagName).toBe('TEXTAREA');
   });
 });

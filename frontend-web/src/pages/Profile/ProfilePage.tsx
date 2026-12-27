@@ -860,8 +860,9 @@ export default function ProfilePage() {
               />
 
               <div className="md:col-span-2">
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">{t('service_edit.field_description')}</label>
+                <label htmlFor="service-description" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">{t('service_edit.field_description')}</label>
                 <textarea
+                  id="service-description"
                   rows={3}
                   className="input resize-none"
                   value={serviceForm.description}
