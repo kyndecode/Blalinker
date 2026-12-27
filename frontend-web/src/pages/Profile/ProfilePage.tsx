@@ -111,6 +111,8 @@ interface CategoryNode {
 }
 
 /** Nom affiché d'une catégorie venue de la base, dans la langue du site (repli : nom en base). */
+const categoryResponseRows = (data: unknown): CategoryNode[] => (Array.isArray(data) ? data as CategoryNode[] : []);
+
 const labelOf = (t: TFunction, node: { name: string; slug?: string }) => (node.slug ? categoryLabel(t, node.slug, node.name) : node.name);
 
 interface ProviderService {
@@ -120,8 +122,12 @@ interface ProviderService {
   price?: number | null;
   priceType?: string | null;
   isActive: boolean;
+  categoryId?: string;
   category?: { id: string; name: string; slug?: string };
 }
+
+/** Sous-catégorie occupée par un service (règle du serveur : un service par sous-catégorie). */
+const serviceCategoryId = (service: ProviderService) => service.category?.id ?? service.categoryId;
 
 interface ProviderServiceCreateInput {
   categoryId: string;
@@ -204,17 +210,21 @@ export default function ProfilePage() {
   });
   const emailChanged = normalizeEmail(watch('email')) !== normalizeEmail(profile?.email);
 
+  // Un service par sous-catégorie : celles déjà proposées sont signalées et non sélectionnables
+  // (avant : la règle n'apparaissait qu'après l'envoi).
+  const takenCategoryIds = useMemo(() => new Set(services.map(serviceCategoryId).filter(Boolean)), [services]);
   const categoryOptions = useMemo(() => {
     return categories.flatMap((parent) => {
       if (Array.isArray(parent.children) && parent.children.length > 0) {
         return parent.children.map((child) => ({
           id: child.id,
           name: `${labelOf(t, parent)} - ${labelOf(t, child)}`,
+          taken: takenCategoryIds.has(child.id),
         }));
       }
-      return [{ id: parent.id, name: labelOf(t, parent) }];
+      return [{ id: parent.id, name: labelOf(t, parent), taken: takenCategoryIds.has(parent.id) }];
     });
-  }, [categories, t]);
+  }, [categories, t, takenCategoryIds]);
 
   const loadProviderData = useCallback(async () => {
     if (!isProvider) return;
@@ -262,12 +272,15 @@ export default function ProfilePage() {
       const serviceRows = (servicesResponse.data?.data ?? []) as ProviderService[];
       setServices(serviceRows);
 
-      const categoryRows = (categoriesResponse.data ?? []) as CategoryNode[];
+      const categoryRows = categoryResponseRows(categoriesResponse.data);
       setCategories(categoryRows);
-      const firstCategory = categoryRows[0]?.children?.[0]?.id ?? categoryRows[0]?.id ?? '';
+      // Choix par défaut : la première sous-catégorie encore libre.
+      const taken = new Set(serviceRows.map(serviceCategoryId).filter(Boolean));
+      const leaves = categoryRows.flatMap((parent) => (parent.children?.length ? parent.children : [parent]));
+      const firstFree = leaves.find((category) => !taken.has(category.id))?.id ?? '';
       setServiceForm((prev) => ({
         ...prev,
-        categoryId: prev.categoryId || firstCategory,
+        categoryId: prev.categoryId && !taken.has(prev.categoryId) ? prev.categoryId : firstFree,
       }));
     } catch (error: unknown) {
       const message = getApiErrorMessage(error, tRef.current('profile.provider_load_error'));
@@ -462,6 +475,10 @@ export default function ProfilePage() {
   const createService = async () => {
     if (!serviceForm.categoryId || !serviceForm.title.trim()) {
       setServiceError(t('profile.service_missing_fields'));
+      return;
+    }
+    if (takenCategoryIds.has(serviceForm.categoryId)) {
+      setServiceError(t('profile.one_service_per_category'));
       return;
     }
 
@@ -839,14 +856,16 @@ export default function ProfilePage() {
                   value={serviceForm.categoryId}
                   onChange={(e) => setServiceForm((prev) => ({ ...prev, categoryId: e.target.value }))}
                   className="input"
+                  aria-describedby="service-category-help"
                 >
                   <option value="">{t('profile.choose_category')}</option>
                   {categoryOptions.map((category) => (
-                    <option key={category.id} value={category.id}>
-                      {category.name}
+                    <option key={category.id} value={category.id} disabled={category.taken}>
+                      {category.taken ? `${category.name} ${t('profile.category_taken')}` : category.name}
                     </option>
                   ))}
                 </select>
+                <p id="service-category-help" className="mt-1 text-xs text-gray-500 dark:text-gray-400">{t('profile.one_service_per_category')}</p>
               </div>
 
               <Input

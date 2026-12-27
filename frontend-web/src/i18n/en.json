@@ -868,7 +868,9 @@
       "radius": "Enter a whole radius, from 1 to 200 km.",
       "rate": "The rate must be greater than 0 (100,000,000 at most).",
       "bio_pro": "The bio must not exceed 3,000 characters."
-    }
+    },
+    "one_service_per_category": "One service per subcategory: for a subcategory you already offer, edit the existing service.",
+    "category_taken": "(already offered)"
   },
   "booking_new": {
     "no_provider_title": "Choose a provider first",

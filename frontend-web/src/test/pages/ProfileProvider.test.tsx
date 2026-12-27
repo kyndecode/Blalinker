@@ -8,8 +8,11 @@
  * - P-D9 : zones « Présentation professionnelle » et « Description » (service) sans libellé relié.
  * - P-D8 : dans l'encadré position / pièce d'identité, l'ancien message d'erreur du fichier restait
  *   affiché à côté du nouveau message GPS : un seul message, celui de la dernière action.
+ * - P-D7 : la règle « un seul service par sous-catégorie » n'était découverte qu'après l'envoi.
+ *   Attendu : règle écrite sous la liste, sous-catégories déjà proposées signalées et non
+ *   sélectionnables, première sous-catégorie libre choisie par défaut.
  */
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -153,5 +156,25 @@ describe('profil prestataire : un seul message dans l’encadré position / piè
     fireEvent.change(kycInput, { target: { files: [new File(['x'], 'piece.png', { type: 'image/png' })] } });
     expect(await screen.findByText(tr('profile.kyc_sent'))).toBeInTheDocument();
     expect(screen.queryByText(tr('profile.location_missing'))).not.toBeInTheDocument();
+  });
+});
+
+describe('profil prestataire : un service par sous-catégorie, annoncé avant l’envoi (P-D7)', () => {
+  const PLUMBING_SERVICE = { id: 'sv1', title: 'Réparation de fuite', price: 15000, isActive: true, category: { id: 's-plomb', name: 'Plomberie', slug: 'plomberie' } };
+
+  it('règle écrite sous la liste et reliée à elle', async () => {
+    mockProvider();
+    renderProfile();
+    const select = await screen.findByLabelText(tr('profile.category'));
+    expect(select).toHaveAccessibleDescription(tr('profile.one_service_per_category'));
+  });
+
+  it('sous-catégorie déjà proposée : signalée, non sélectionnable ; la suivante est choisie', async () => {
+    mockProvider({ services: [PLUMBING_SERVICE] });
+    renderProfile();
+    const select = await screen.findByLabelText(tr('profile.category')) as HTMLSelectElement;
+    const taken = await within(select).findByRole('option', { name: new RegExp(`Plomberie.*${tr('profile.category_taken').replace(/[()]/g, '\\$&')}`) });
+    expect(taken).toBeDisabled();
+    await waitFor(() => expect(select.value).toBe('s-elec'));
   });
 });

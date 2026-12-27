@@ -60,7 +60,9 @@ describe('noms de catégories en anglais (P-D14 / C-D11)', () => {
             : url === '/providers/me/profile' ? { providerProfile: {}, profile: {} }
               : url === '/payouts/me/balance' ? { available: 0, held: 0, pendingWithdrawal: 0 } : { data: [] } }));
     renderAt('/profile', '/profile', <ProfilePage />);
-    expect(await screen.findByRole('option', { name: `${CONSTRUCTION} - ${PLUMBING}` })).toBeInTheDocument();
+    // Sous-catégorie déjà proposée par ce prestataire : signalée en anglais aussi (P-D7).
+    expect(await screen.findByRole('option', { name: `${CONSTRUCTION} - ${PLUMBING} ${en.profile.category_taken}` })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: `${CONSTRUCTION} - ${en.categories_sub.electricite}` })).toBeInTheDocument();
     expect(screen.getByText(new RegExp(`^${PLUMBING} •`))).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(FRENCH_NAMES);
   });

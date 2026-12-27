@@ -868,7 +868,9 @@
       "radius": "Indiquez un rayon entier, de 1 à 200 km.",
       "rate": "Le tarif doit être supérieur à 0 (100 000 000 au maximum).",
       "bio_pro": "La présentation ne doit pas dépasser 3 000 caractères."
-    }
+    },
+    "one_service_per_category": "Un seul service par sous-catégorie : pour une sous-catégorie déjà proposée, modifiez le service existant.",
+    "category_taken": "(déjà proposé)"
   },
   "booking_new": {
     "no_provider_title": "Choisissez d’abord un prestataire",
