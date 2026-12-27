@@ -437,8 +437,9 @@
     },
     "message_too_short": "Message trop court (10 caractères minimum).",
     "message_too_long": "Message trop long (1 500 caractères maximum).",
-    "prefill_provider": "Bonjour, je souhaite contacter le prestataire {{providerId}} avant de confirmer ma réservation.",
-    "phone_invalid_length": "Numéro invalide : {{length}} chiffres attendus."
+    "prefill_provider": "Bonjour, je souhaite contacter le prestataire {{name}} avant de confirmer ma réservation.",
+    "phone_invalid_length": "Numéro invalide : {{length}} chiffres attendus.",
+    "prefill_provider_unknown": "Bonjour, je souhaite contacter un prestataire avant de confirmer ma réservation."
   },
   "about": {
     "title": "À propos de {{brand}}",

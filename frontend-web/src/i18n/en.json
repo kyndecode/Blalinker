@@ -437,8 +437,9 @@
     },
     "message_too_short": "Message too short (at least 10 characters).",
     "message_too_long": "Message too long (1,500 characters maximum).",
-    "prefill_provider": "Hello, I would like to contact provider {{providerId}} before confirming my booking.",
-    "phone_invalid_length": "Invalid number: {{length}} digits expected."
+    "prefill_provider": "Hello, I would like to contact the provider {{name}} before confirming my booking.",
+    "phone_invalid_length": "Invalid number: {{length}} digits expected.",
+    "prefill_provider_unknown": "Hello, I would like to contact a provider before confirming my booking."
   },
   "about": {
     "title": "About {{brand}}",

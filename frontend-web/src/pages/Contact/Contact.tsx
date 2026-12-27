@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
+import { useQuery } from '@tanstack/react-query';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useTranslation } from 'react-i18next';
@@ -93,7 +94,29 @@ export default function Contact() {
     [countries, configuredDefault, activeCountries],
   );
   const subjectFromQuery = searchParams.get('subject');
-  const providerIdFromQuery = searchParams.get('providerId');
+  // Identifiant du prestataire (bouton « Message » de sa fiche) : accepté seulement au format
+  // d'un identifiant, il sert à retrouver son NOM ; il n'apparaît jamais dans le message.
+  const rawProviderId = searchParams.get('providerId');
+  const providerIdFromQuery = rawProviderId && /^[0-9a-f-]{36}$/i.test(rawProviderId) ? rawProviderId : null;
+  const providerQuery = useQuery({
+    queryKey: ['provider', providerIdFromQuery],
+    queryFn: () => api.get(`/providers/${providerIdFromQuery}`).then((r) => r.data),
+    enabled: Boolean(providerIdFromQuery),
+    retry: false,
+  });
+  const providerName = useMemo(() => {
+    const raw = providerQuery.data as { data?: unknown } | undefined;
+    const provider = (raw && typeof raw === 'object' && 'data' in raw ? raw.data : raw) as {
+      profile?: { firstName?: string; lastName?: string } | null;
+      providerProfile?: { businessName?: string | null } | null;
+      firstName?: string;
+      lastName?: string;
+    } | undefined;
+    const business = provider?.providerProfile?.businessName?.trim();
+    const person = [provider?.profile?.firstName ?? provider?.firstName, provider?.profile?.lastName ?? provider?.lastName].filter(Boolean).join(' ').trim();
+    return business || person;
+  }, [providerQuery.data]);
+  const providerSettled = !providerIdFromQuery || providerQuery.isSuccess || providerQuery.isError;
   const defaultSubject = CONTACT_SUBJECTS.includes(subjectFromQuery as typeof CONTACT_SUBJECTS[number])
     ? (subjectFromQuery as typeof CONTACT_SUBJECTS[number])
     : 'support_account';
@@ -126,17 +149,17 @@ export default function Contact() {
 
   useEffect(() => {
     setValue('subject', defaultSubject, { shouldValidate: true });
-    if (providerIdFromQuery) {
+    if (providerIdFromQuery && providerSettled) {
       const currentMessage = getValues('message');
       if (!currentMessage) {
         setValue(
           'message',
-          t('contact.prefill_provider', { providerId: providerIdFromQuery }),
+          providerName ? t('contact.prefill_provider', { name: providerName }) : t('contact.prefill_provider_unknown'),
           { shouldValidate: true }
         );
       }
     }
-  }, [defaultSubject, providerIdFromQuery, setValue, getValues, t]);
+  }, [defaultSubject, providerIdFromQuery, providerSettled, providerName, setValue, getValues, t]);
 
   useEffect(() => {
     if (!isAuthenticated) return;
@@ -213,7 +236,8 @@ export default function Contact() {
 
           <FormMessage tone="error" className="mt-4">{submitError}</FormMessage>
           <FormMessage tone="success" className="mt-4">
-            {successPayload ? t('contact.success', { requestId: successPayload.requestId }) : null}
+            {/* Référence courte, la même que dans l'administration (« Demande #a046bed8 »). */}
+            {successPayload ? t('contact.success', { requestId: String(successPayload.requestId ?? '').slice(0, 8) }) : null}
           </FormMessage>
 
           <form onSubmit={handleSubmit(onSubmit)} className="mt-5 space-y-4" noValidate>
