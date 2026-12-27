@@ -148,6 +148,10 @@ describeDb('PostgreSQL réel : fenêtre de tolérance du renouvellement de sessi
     expect(reuse.status).toBe(401);
     expect(await sessions()).toBe(0);
     expect((await refresh(other.refreshToken)).status).toBe(401);
+    // Vol présumé : trace dans le journal d'audit (aucun jeton enregistré).
+    const logs = await prisma.auditLog.findMany({ where: { userId, action: 'auth.refresh.reuse_detected' } });
+    expect(logs.length).toBeGreaterThanOrEqual(1);
+    expect(JSON.stringify(logs)).not.toContain(t0.refreshToken);
   });
 
   it('autre navigateur dans la fenêtre : aucun jeton remis (409), sessions intactes', async () => {

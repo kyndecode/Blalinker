@@ -189,7 +189,7 @@ export const authController = {
   async resetPassword(req: Request, res: Response) {
     try {
       const { phone, email, code, password } = req.body;
-      const result = await authService.resetPassword(phone, email, code, password);
+      const result = await authService.resetPassword(phone, email, code, password, { ip: req.ip });
       res.json(result);
     } catch (err: unknown) {
       sendAuthError(res, err);

@@ -645,8 +645,12 @@ export class AuthService {
         throw Object.assign(new Error('Session déjà renouvelée par une autre requête.'), { status: 409, code: 'REFRESH_RACE' });
       }
       // Jeton déjà utilisé hors de cette fenêtre : possible vol — révoquer toute la famille.
-      await prisma.userSession.deleteMany({ where: { userId: payload.userId } });
+      const { count: closed } = await prisma.userSession.deleteMany({ where: { userId: payload.userId } });
       disconnectUser(payload.userId);
+      await writeAudit({
+        userId: payload.userId, action: 'auth.refresh.reuse_detected', entity: 'user', entityId: payload.userId,
+        newData: { sessionsClosed: closed },
+      });
       throw Object.assign(new Error('Session invalide. Reconnectez-vous.'), { status: 401 });
     }
 
@@ -840,7 +844,8 @@ export class AuthService {
     phone: string | undefined,
     email: string | undefined,
     code: string,
-    newPassword: string
+    newPassword: string,
+    ctx: { ip?: string } = {},
   ) {
     const user = await this._findUserByContact(phone, email);
     // Message générique pour ne pas distinguer "utilisateur inconnu" de "code invalide"
@@ -858,6 +863,7 @@ export class AuthService {
 
     // Sécurité : invalider toutes les sessions existantes après changement de mot de passe
     await prisma.userSession.deleteMany({ where: { userId: user.id } });
+    await writeAudit({ userId: user.id, action: 'auth.password.reset', entity: 'user', entityId: user.id, ip: ctx.ip });
 
     logger.info(`Mot de passe réinitialisé: ${user.id}`);
     return { message: 'Mot de passe réinitialisé. Vous pouvez vous connecter.' };
