@@ -1016,7 +1016,8 @@
     "your_rating": "Votre note",
     "rating_out_of_5": "Note sur 5",
     "comment": "Commentaire (facultatif)",
-    "review_submit": "Envoyer mon avis"
+    "review_submit": "Envoyer mon avis",
+    "reject_reason": "Motif (facultatif), transmis au client"
   },
   "dashboard": {
     "find_provider": "Trouver un prestataire",

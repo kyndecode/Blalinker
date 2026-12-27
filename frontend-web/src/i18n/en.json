@@ -1016,7 +1016,8 @@
     "your_rating": "Your rating",
     "rating_out_of_5": "Rating out of 5",
     "comment": "Comment (optional)",
-    "review_submit": "Submit my review"
+    "review_submit": "Submit my review",
+    "reject_reason": "Reason (optional), sent to the client"
   },
   "dashboard": {
     "find_provider": "Find a provider",

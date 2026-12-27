@@ -6,7 +6,7 @@ import api from '../../services/api';
 import { useAuthStore } from '../../store/authStore';
 import { useSiteConfig } from '../../hooks/useSiteConfig';
 import { getApiErrorMessage } from '../../utils/apiError';
-import { CancelDialog, ConfirmDialog, DisputeDialog, ReviewDialog } from '../../components/booking/BookingDialogs';
+import { CancelDialog, ConfirmDialog, DisputeDialog, RejectDialog, ReviewDialog } from '../../components/booking/BookingDialogs';
 import { ReportDialog } from '../../components/report/ReportDialog';
 import { FormMessage } from '../../components/common/FormMessage';
 import { useTranslation } from 'react-i18next';
@@ -55,9 +55,12 @@ const TIMELINE: Array<{ status: BookingStatus; labelKey: string }> = [
 ];
 
 type Transition = 'accept' | 'reject' | 'start' | 'complete' | 'validate';
-/** Fenêtres de confirmation : booking_detail.<action>_title, <action>_message, <action>. */
-const CONFIRMATIONS: Record<Transition, { danger?: boolean }> = {
-  accept: {}, reject: { danger: true }, start: {}, complete: {}, validate: {},
+/**
+ * Fenêtres de confirmation : booking_detail.<action>_title, <action>_message, <action>.
+ * « reject » a sa propre fenêtre, avec un motif facultatif transmis au client (P-D13).
+ */
+const CONFIRMATIONS: Partial<Record<Transition, { danger?: boolean }>> = {
+  accept: {}, start: {}, complete: {}, validate: {},
 };
 
 function SkeletonBlock({ className = '' }: { className?: string }) {
@@ -369,10 +372,12 @@ export default function BookingDetail() {
           title={t(`booking_detail.${dialog}_title`)}
           message={t(`booking_detail.${dialog}_message`)}
           confirmLabel={t(`booking_detail.${dialog}`)}
-          danger={CONFIRMATIONS[dialog as Transition].danger}
+          danger={CONFIRMATIONS[dialog as Transition]?.danger}
           onConfirm={() => action.mutate({ path: dialog as Transition })}
         />
       )}
+      <RejectDialog open={dialog === 'reject'} onClose={() => setDialog(null)} busy={action.isPending} error={actionError}
+        onSubmit={(reason) => action.mutate({ path: 'reject', body: reason ? { reason } : {} })} />
       <CancelDialog open={dialog === 'cancel'} onClose={() => setDialog(null)} busy={action.isPending} error={actionError}
         onSubmit={(reason) => action.mutate({ path: 'cancel', body: reason ? { reason } : {} })} />
       <DisputeDialog open={dialog === 'dispute'} onClose={() => setDialog(null)} busy={action.isPending} error={actionError}

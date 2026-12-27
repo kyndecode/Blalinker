@@ -50,22 +50,41 @@ export function ConfirmDialog({
   );
 }
 
-/** Annulation avec motif facultatif (transmis à l'autre partie). */
-export function CancelDialog({ open, onClose, busy, error, onSubmit }: BaseDialogProps & { onSubmit: (reason: string) => void }) {
-  const { t } = useTranslation();
+/** Fenêtre d'une action motivée : motif facultatif (500 caractères), transmis à l'autre partie. */
+function ReasonDialog({ open, onClose, busy, error, onSubmit, id, title, description, label, submitLabel }: BaseDialogProps & {
+  onSubmit: (reason: string) => void; id: string; title: string; description: string; label: string; submitLabel: string;
+}) {
   const [reason, setReason] = useState('');
   return (
-    <Modal open={open} onClose={onClose} title={t('booking_dialogs.cancel_title')} description={t('booking_dialogs.cancel_description')}>
+    <Modal open={open} onClose={onClose} title={title} description={description}>
       <form onSubmit={(e) => { e.preventDefault(); onSubmit(reason.trim()); }} className="space-y-3">
         <div>
-          <label htmlFor="cancel-reason" className={labelClass}>{t('booking_dialogs.cancel_reason')}</label>
-          <textarea id="cancel-reason" rows={3} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} className={fieldClass} />
-          <p className="mt-1 text-xs text-gray-500">{reason.length}/500</p>
+          <label htmlFor={id} className={labelClass}>{label}</label>
+          <textarea id={id} rows={3} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} aria-describedby={`${id}-count`} className={fieldClass} />
+          <p id={`${id}-count`} className="mt-1 text-xs text-gray-500 dark:text-gray-400">{reason.length}/500</p>
         </div>
         <DialogError error={error} />
-        <DialogButtons onClose={onClose} busy={busy} submitLabel={t('booking_dialogs.cancel_title')} danger />
+        <DialogButtons onClose={onClose} busy={busy} submitLabel={submitLabel} danger />
       </form>
     </Modal>
+  );
+}
+
+/** Annulation avec motif facultatif (transmis à l'autre partie). */
+export function CancelDialog(props: BaseDialogProps & { onSubmit: (reason: string) => void }) {
+  const { t } = useTranslation();
+  return (
+    <ReasonDialog {...props} id="cancel-reason" title={t('booking_dialogs.cancel_title')} description={t('booking_dialogs.cancel_description')}
+      label={t('booking_dialogs.cancel_reason')} submitLabel={t('booking_dialogs.cancel_title')} />
+  );
+}
+
+/** Refus d'une demande par le prestataire, avec motif facultatif transmis au client (P-D13). */
+export function RejectDialog(props: BaseDialogProps & { onSubmit: (reason: string) => void }) {
+  const { t } = useTranslation();
+  return (
+    <ReasonDialog {...props} id="reject-reason" title={t('booking_detail.reject_title')} description={t('booking_detail.reject_message')}
+      label={t('booking_dialogs.reject_reason')} submitLabel={t('booking_detail.reject')} />
   );
 }
 
