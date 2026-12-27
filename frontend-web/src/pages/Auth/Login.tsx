@@ -12,7 +12,7 @@ import { FormMessage } from '../../components/common/FormMessage';
 import api from '../../services/api';
 import { googleErrorKey, requestGoogleIdToken } from '../../services/googleAuth';
 import { clearFlashNotice, peekFlashNotice } from '../../utils/flashNotice';
-import { getApiErrorMessage } from '../../utils/apiError';
+import { getApiErrorCode, getApiErrorMessage } from '../../utils/apiError';
 import { Mail, Smartphone } from 'lucide-react';
 import { deliveryText, parseDelivery, type OtpDelivery } from '../../utils/otpDelivery';
 
@@ -75,6 +75,13 @@ export default function Login() {
         navigate(afterLogin);
       }
     } catch (err: unknown) {
+      // Compte inscrit dont le code n'a pas été saisi (le serveur ne le dit qu'après le bon mot de
+      // passe) : page du code pour la même adresse ou le même numéro, avec « Renvoyer le code ».
+      if (getApiErrorCode(err) === 'ACCOUNT_PENDING') {
+        const query = new URLSearchParams({ [isPhone ? 'phone' : 'email']: data.identifier.trim() });
+        navigate(`/verify?${query.toString()}`, { state: { pending: true } });
+        return;
+      }
       // Mauvais identifiants, compte suspendu, trop de tentatives, serveur ou réseau : message précis.
       setApiError(getApiErrorMessage(err));
     }

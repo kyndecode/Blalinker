@@ -57,17 +57,22 @@ function duplicateField(code: string | undefined, serverMessage: string | undefi
   return undefined;
 }
 
+/** Retire le sigle technique « OTP » d'un message du serveur (« le code OTP reçu » -> « le code reçu »). */
+function withoutJargon(message: string): string {
+  return message.replace(/\s*\bOTP\b/g, '');
+}
+
 function fieldErrorsOf(errors: unknown): Record<string, string> {
   const out: Record<string, string> = {};
   if (Array.isArray(errors)) {
     for (const item of errors as Array<{ path?: unknown; field?: unknown; message?: unknown }>) {
       const field = Array.isArray(item?.path) ? item.path.join('.') : typeof item?.field === 'string' ? item.field : 'root';
-      if (typeof item?.message === 'string' && !out[field]) out[field] = item.message;
+      if (typeof item?.message === 'string' && !out[field]) out[field] = withoutJargon(item.message);
     }
   } else if (errors && typeof errors === 'object') {
     for (const [field, list] of Object.entries(errors as Record<string, unknown>)) {
       const first = Array.isArray(list) ? list.find((x) => typeof x === 'string') : typeof list === 'string' ? list : undefined;
-      if (typeof first === 'string' && first.trim()) out[field] = first.trim();
+      if (typeof first === 'string' && first.trim()) out[field] = withoutJargon(first.trim());
     }
   }
   return out;
@@ -83,7 +88,8 @@ export function classifyApiError(error: unknown): ClassifiedApiError {
   const data = e?.response?.data ?? {};
   const code = typeof data.code === 'string' ? data.code : undefined;
   const french = siteLanguage() === 'fr';
-  const rawServerMessage = typeof data.error === 'string' && data.error.trim() ? data.error.trim() : undefined;
+  // Le sigle « OTP » n'est pas compris du public : « Code OTP incorrect » devient « Code incorrect ».
+  const rawServerMessage = typeof data.error === 'string' && data.error.trim() ? withoutJargon(data.error.trim()) : undefined;
   // Texte du serveur (français) : seulement sur le site français.
   const serverMessage = french ? rawServerMessage : undefined;
   const rawFieldErrors = fieldErrorsOf(data.errors);

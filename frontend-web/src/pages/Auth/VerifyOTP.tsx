@@ -8,7 +8,7 @@ import Logo from '../../components/common/Logo';
 import { FormMessage } from '../../components/common/FormMessage';
 import { useAuthStore } from '../../store/authStore';
 import api from '../../services/api';
-import { getApiErrorMessage } from '../../utils/apiError';
+import { classifyApiError, getApiErrorMessage } from '../../utils/apiError';
 import { deliveryText, parseDelivery, type OtpDelivery } from '../../utils/otpDelivery';
 
 const PAGE = 'bg-gray-50 dark:bg-gray-950 flex justify-center px-4 py-8 sm:py-12';
@@ -31,6 +31,8 @@ export default function VerifyOTP() {
   const email = params.get('email') || '';
 
   const [delivery, setDelivery] = useState<OtpDelivery | null>(() => parseDelivery((location.state as { delivery?: unknown } | null)?.delivery));
+  // Arrivée depuis la connexion d'un compte pas encore vérifié : on explique quoi faire.
+  const pending = Boolean((location.state as { pending?: unknown } | null)?.pending);
   const [code, setCode] = useState('');
   const [fieldError, setFieldError] = useState('');
   const [error, setError] = useState('');
@@ -73,7 +75,9 @@ export default function VerifyOTP() {
       setUser(res.data.user);
       navigate('/dashboard');
     } catch (err: unknown) {
-      setError(getApiErrorMessage(err, t('auth.otp_invalid')));
+      // Code refusé sans détail (site anglais : le texte du serveur est en français) : « Code incorrect ».
+      const failure = classifyApiError(err);
+      setError(failure.kind === 'validation' && failure.generic ? t('auth.otp_invalid') : getApiErrorMessage(err, t('auth.otp_invalid')));
       setCode('');
       inputRef.current?.focus();
     } finally {
@@ -128,6 +132,7 @@ export default function VerifyOTP() {
 
         <FormMessage tone="error" className="mb-5">{error}</FormMessage>
         <FormMessage tone="success" className="mb-5">{notice}</FormMessage>
+        <FormMessage tone="info" className="mb-5">{pending && !notice ? t('auth.pending_verify_notice') : null}</FormMessage>
 
         <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
           <Input

@@ -69,7 +69,7 @@
     "google_continue": "Continue with Google",
     "google_loading": "Google sign-in...",
     "google_unavailable": "Google sign-in is currently unavailable.",
-    "otp_not_password_hint": "You will receive a verification OTP code. Your password is never sent by email.",
+    "otp_not_password_hint": "You will receive a verification code. Your password is never sent by email.",
     "reset_code_sent": "If an account matches, a reset code has been sent.",
     "password_mismatch": "The two passwords do not match.",
     "reset_success": "Password reset. You can now sign in.",
@@ -103,7 +103,8 @@
     "otp_sent_both": "Code sent by SMS to {{phone}} and by email to {{email}}.",
     "otp_sent_unknown": "Enter the 6-digit code we sent you. Remember to check your spam folder.",
     "otp_incomplete": "Enter all 6 digits of the code.",
-    "otp_resent": "New code sent."
+    "otp_resent": "New code sent.",
+    "pending_verify_notice": "Your account is not activated yet. Enter the code you received when signing up. Code expired or missing? Request a new one with \"Resend code\"."
   },
   "search": {
     "title": "Find a provider",
@@ -460,7 +461,7 @@
     "subtitle": "Key answers for both clients and providers.",
     "q1": {
       "question": "How do I create a {{brand}} account?",
-      "answer": "Click \"Sign up\", choose your role, enter first name, last name, email and phone, then validate the OTP code."
+      "answer": "Click \"Sign up\", choose your role, enter first name, last name, email and phone, then enter the verification code you receive."
     },
     "q2": {
       "question": "Are phone and email mandatory?",

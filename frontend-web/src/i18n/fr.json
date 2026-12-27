@@ -69,7 +69,7 @@
     "google_continue": "Continuer avec Google",
     "google_loading": "Connexion Google...",
     "google_unavailable": "Connexion Google indisponible pour le moment.",
-    "otp_not_password_hint": "Vous recevrez un code OTP de vérification. Votre mot de passe ne vous est jamais envoyé par e-mail.",
+    "otp_not_password_hint": "Vous recevrez un code de vérification. Votre mot de passe ne vous est jamais envoyé par e-mail.",
     "reset_code_sent": "Si un compte correspond, un code de réinitialisation a été envoyé.",
     "password_mismatch": "Les deux mots de passe ne sont pas identiques.",
     "reset_success": "Mot de passe réinitialisé. Vous pouvez vous connecter.",
@@ -103,7 +103,8 @@
     "otp_sent_both": "Code envoyé par SMS au {{phone}} et par e-mail à {{email}}.",
     "otp_sent_unknown": "Saisissez le code à 6 chiffres que nous vous avons envoyé. Pensez à vérifier vos courriers indésirables.",
     "otp_incomplete": "Saisissez les 6 chiffres du code.",
-    "otp_resent": "Nouveau code envoyé."
+    "otp_resent": "Nouveau code envoyé.",
+    "pending_verify_notice": "Votre compte n’est pas encore activé. Saisissez le code reçu lors de l’inscription. Code expiré ou introuvable ? Demandez-en un nouveau avec « Renvoyer le code »."
   },
   "search": {
     "title": "Trouver un prestataire",
@@ -460,7 +461,7 @@
     "subtitle": "Les réponses essentielles pour clients et prestataires.",
     "q1": {
       "question": "Comment créer un compte sur {{brand}} ?",
-      "answer": "Cliquez sur « Créer un compte », choisissez votre rôle, renseignez nom, prénom, e-mail et téléphone, puis validez le code OTP reçu."
+      "answer": "Cliquez sur « Créer un compte », choisissez votre rôle, renseignez nom, prénom, e-mail et téléphone, puis saisissez le code de vérification reçu."
     },
     "q2": {
       "question": "Le téléphone et l'e-mail sont-ils obligatoires ?",
