@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
 import AccessDenied, { isForbidden } from '../components/AccessDenied';
+import CategoryIcon, { isCategoryImage } from '../components/CategoryIcon';
 import ConfirmDialog from '../components/ui/ConfirmDialog';
 import Modal from '../components/ui/Modal';
 import { useToast } from '../components/ui/Toast';
@@ -21,10 +22,16 @@ export function slugify(value: string): string {
   return value.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 100);
 }
 
-function Icon({ value, name }: { value: string | null; name: string }) {
-  return value && /^https:\/\//i.test(value)
-    ? <img src={value} alt="" className="h-10 w-10 rounded-lg object-cover" />
-    : <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-gray-100 dark:bg-white/10 text-xl" aria-hidden="true">{value || name.charAt(0)}</div>;
+/**
+ * Pastille d'icône : la même icône vectorielle que sur le site (jamais le texte brut de la clé),
+ * taille fixe, jamais rétrécie ni débordante : aucun chevauchement possible avec le texte voisin.
+ */
+function Icon({ value, slug }: { value: string | null; slug: string }) {
+  return (
+    <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-gray-100 dark:bg-white/10" aria-hidden="true" data-testid="category-icon">
+      <CategoryIcon value={value} slug={slug} className={isCategoryImage(value) ? 'h-10 w-10' : 'h-6 w-6'} />
+    </div>
+  );
 }
 
 function Editor({ item, all, onClose }: { item: Category | 'new' | null; all: Category[]; onClose: () => void }) {
@@ -109,12 +116,18 @@ export default function Categories() {
 
   const row = (c: Category, child = false) => (
     <li key={c.id} className={`flex flex-wrap items-center gap-3 rounded-xl border border-gray-100 dark:border-white/10 bg-white dark:bg-[#1a2744] shadow-sm dark:shadow-none p-3 ${child ? 'ml-6 sm:ml-10' : ''}`}>
-      <Icon value={c.iconUrl} name={c.name} />
-      <div className="min-w-0 flex-1">
-        <p className="font-semibold text-gray-900 dark:text-white">{c.name} {!c.isActive && <span className="ml-1 rounded-full bg-gray-100 dark:bg-white/10 px-2 py-0.5 text-xs font-normal text-gray-700 dark:text-gray-300">Inactive</span>}</p>
-        <p className="text-xs text-gray-500 dark:text-gray-400">/{c.slug} · {c._count?.services ?? 0} prestation(s) · ordre {c.sortOrder}</p>
+      {/* Icône + texte : le bloc texte peut rétrécir (min-w-0) et tronque ; les boutons passent dessous s'il manque de place. */}
+      <div className="flex min-w-0 flex-1 basis-60 items-center gap-3">
+        <Icon value={c.iconUrl} slug={c.slug} />
+        <div className="min-w-0 flex-1">
+          <p className="flex min-w-0 items-center gap-2">
+            <span className="truncate font-semibold text-gray-900 dark:text-white" title={c.name}>{c.name}</span>
+            {!c.isActive && <span className="shrink-0 rounded-full bg-gray-100 dark:bg-white/10 px-2 py-0.5 text-xs font-normal text-gray-700 dark:text-gray-300">Inactive</span>}
+          </p>
+          <p className="truncate text-xs text-gray-500 dark:text-gray-400" title={`/${c.slug}`}>/{c.slug} · {c._count?.services ?? 0} prestation(s) · ordre {c.sortOrder}</p>
+        </div>
       </div>
-      <div className="flex gap-2">
+      <div className="flex shrink-0 flex-wrap gap-2">
         <button onClick={() => setEditing(c)} aria-label={`Modifier ${c.name}`} className="rounded-lg border border-gray-200 dark:border-white/15 px-3 py-1 text-xs">Modifier</button>
         <button onClick={() => toggle.mutate(c)} className="rounded-lg border border-gray-200 dark:border-white/15 px-3 py-1 text-xs">{c.isActive ? 'Désactiver' : 'Activer'}</button>
         <button onClick={() => { remove.reset(); setDeleting(c); }} aria-label={`Supprimer ${c.name}`} className="rounded-lg border border-red-300 dark:border-red-500/40 px-3 py-1 text-xs text-red-700 dark:text-red-300">Supprimer</button>
