@@ -6,8 +6,10 @@
  *   désigné). Attendu : motif traduit sous le champ, focus, rien envoyé ; refus du serveur sous le
  *   champ concerné, dans la langue du site.
  * - P-D9 : zones « Présentation professionnelle » et « Description » (service) sans libellé relié.
+ * - P-D8 : dans l'encadré position / pièce d'identité, l'ancien message d'erreur du fichier restait
+ *   affiché à côté du nouveau message GPS : un seul message, celui de la dernière action.
  */
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -16,7 +18,8 @@ import { useAuthStore } from '../../store/authStore';
 import { tr, trRx } from '../tr';
 
 const { getMock, putMock, postMock } = vi.hoisted(() => ({ getMock: vi.fn(), putMock: vi.fn(), postMock: vi.fn() }));
-vi.mock('../../services/api', () => ({ default: { get: getMock, patch: vi.fn(), post: postMock, put: putMock, delete: vi.fn(), postForm: vi.fn() } }));
+const { postFormMock } = vi.hoisted(() => ({ postFormMock: vi.fn() }));
+vi.mock('../../services/api', () => ({ default: { get: getMock, patch: vi.fn(), post: postMock, put: putMock, delete: vi.fn(), postForm: postFormMock } }));
 
 const CATEGORIES = [
   { id: 'c-bat', name: 'Bâtiment & Travaux', slug: 'batiment', children: [
@@ -119,5 +122,36 @@ describe('profil prestataire : zones de texte nommées (P-D9)', () => {
     expect(bio.tagName).toBe('TEXTAREA');
     const description = screen.getByLabelText(trRx('service_edit.field_description'));
     expect(description.tagName).toBe('TEXTAREA');
+  });
+});
+
+describe('profil prestataire : un seul message dans l’encadré position / pièce (P-D8)', () => {
+  it('erreur d’envoi de la pièce puis position enregistrée : l’ancienne erreur disparaît', async () => {
+    mockProvider();
+    postFormMock.mockRejectedValueOnce({ response: { status: 503, data: { error: tr('errors.codes.STORAGE_UNAVAILABLE'), code: 'STORAGE_UNAVAILABLE' } } });
+    const user = userEvent.setup();
+    const { container } = renderProfile();
+    await screen.findByRole('button', { name: tr('profile.use_my_location') });
+    const file = new File(['x'], 'piece.png', { type: 'image/png' });
+    const kycInput = container.querySelector<HTMLInputElement>('input[type="file"][accept*="pdf"]')!;
+    fireEvent.change(kycInput, { target: { files: [file] } });
+    expect(await screen.findByText(tr('errors.codes.STORAGE_UNAVAILABLE'))).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: tr('profile.use_my_location') }));
+    await user.click(screen.getByRole('button', { name: tr('profile.save_location') }));
+    expect(await screen.findByText(tr('profile.location_saved_pending'))).toBeInTheDocument();
+    expect(screen.queryByText(tr('errors.codes.STORAGE_UNAVAILABLE'))).not.toBeInTheDocument();
+  });
+
+  it('message de position puis envoi d’une pièce : le message de position disparaît', async () => {
+    mockProvider();
+    postFormMock.mockResolvedValueOnce({ data: {} });
+    const user = userEvent.setup();
+    const { container } = renderProfile();
+    await user.click(await screen.findByRole('button', { name: tr('profile.save_location') }));
+    expect(await screen.findByText(tr('profile.location_missing'))).toBeInTheDocument();
+    const kycInput = container.querySelector<HTMLInputElement>('input[type="file"][accept*="pdf"]')!;
+    fireEvent.change(kycInput, { target: { files: [new File(['x'], 'piece.png', { type: 'image/png' })] } });
+    expect(await screen.findByText(tr('profile.kyc_sent'))).toBeInTheDocument();
+    expect(screen.queryByText(tr('profile.location_missing'))).not.toBeInTheDocument();
   });
 });

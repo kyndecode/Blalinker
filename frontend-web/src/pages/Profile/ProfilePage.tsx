@@ -376,8 +376,11 @@ export default function ProfilePage() {
     }
   };
 
+  // Encadré position / pièce d'identité : un seul message, celui de la dernière action (avant :
+  // l'ancienne erreur du fichier restait affichée à côté du message de position).
   const useMyGPS = () => {
     setLocMsg(null);
+    setKycMsg(null);
     if (!('geolocation' in navigator)) { setLocMsg({ tone: 'error', text: t('profile.geo_unavailable') }); return; }
     navigator.geolocation.getCurrentPosition(
       (pos) => setProviderLocation((p) => ({ ...p, latitude: pos.coords.latitude, longitude: pos.coords.longitude })),
@@ -387,6 +390,7 @@ export default function ProfilePage() {
   };
 
   const saveLocation = async () => {
+    setKycMsg(null);
     if (providerLocation.latitude == null || providerLocation.longitude == null) {
       setLocMsg({ tone: 'error', text: t('profile.location_missing') });
       return;
@@ -426,6 +430,7 @@ export default function ProfilePage() {
   };
 
   const uploadKyc = async (file: File) => {
+    setLocMsg(null);
     const sizeError = tooLarge(file, t, locale);
     if (sizeError) { setKycMsg({ tone: 'error', text: sizeError }); return; }
     setKycUploading(true);
