@@ -61,7 +61,7 @@ function PageEditor({ pageId, onClose }: { pageId: string | 'new' | null; onClos
 
   return (
     <Modal open={Boolean(pageId)} onClose={onClose} title={isNew ? 'Nouvelle page' : 'Modifier la page'} size="lg">
-      {!isNew && isLoading ? <p className="text-sm text-gray-400">Chargement…</p> : (
+      {!isNew && isLoading ? <p className="text-sm text-gray-500 dark:text-gray-400">Chargement…</p> : (
         <form onSubmit={(e) => { e.preventDefault(); if (!save.isPending) save.mutate(); }} className="space-y-3" noValidate>
           <div className="grid gap-3 sm:grid-cols-3">
             <TextField label="Identifiant (adresse)" required value={draft.slug} onChange={set('slug')} error={errors.slug}
@@ -78,7 +78,7 @@ function PageEditor({ pageId, onClose }: { pageId: string | 'new' | null; onClos
           <div role="tablist" aria-label="Édition ou aperçu" className="flex gap-1">
             {(['edit', 'preview'] as const).map((t) => (
               <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
-                className={`rounded-md px-3 py-1 text-xs ${tab === t ? 'bg-green-700 text-white' : 'text-gray-300 hover:bg-white/10'}`}>
+                className={`rounded-md px-3 py-1 text-xs ${tab === t ? 'bg-green-700 text-white' : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/10'}`}>
                 {t === 'edit' ? 'Rédaction' : 'Aperçu'}
               </button>
             ))}
@@ -87,15 +87,15 @@ function PageEditor({ pageId, onClose }: { pageId: string | 'new' | null; onClos
             <TextArea label="Contenu" required rows={14} value={draft.body} onChange={set('body')} error={errors.body} maxLength={50_000}
               hint="## Titre, - liste, **gras**, *italique*, [lien](https://… ou /chemin), ![image](https://…). Le HTML n’est pas interprété." />
           ) : (
-            <div className="max-h-96 overflow-y-auto rounded-lg border border-white/10 bg-[#0f1b33] p-4" data-testid="page-preview">
+            <div className="max-h-96 overflow-y-auto rounded-lg border border-gray-200 dark:border-white/10 bg-white dark:bg-[#0f1b33] p-4" data-testid="page-preview">
               <h1 className="text-xl font-bold">{draft.title || 'Sans titre'}</h1>
-              {draft.summary && <p className="mt-1 text-gray-300">{draft.summary}</p>}
+              {draft.summary && <p className="mt-1 text-gray-700 dark:text-gray-300">{draft.summary}</p>}
               <Markdown source={draft.body} className="mt-4" />
             </div>
           )}
-          {save.isError && !Object.keys(errors).length && <p role="alert" className="text-sm text-red-400">{getApiErrorMessage(save.error)}</p>}
+          {save.isError && !Object.keys(errors).length && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{getApiErrorMessage(save.error)}</p>}
           <div className="flex justify-end gap-3 pt-2">
-            <button type="button" onClick={onClose} className="rounded-lg border border-white/15 px-4 py-2 text-sm">Annuler</button>
+            <button type="button" onClick={onClose} className="rounded-lg border border-gray-200 dark:border-white/15 px-4 py-2 text-sm">Annuler</button>
             <button type="submit" disabled={save.isPending} className="rounded-lg bg-green-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
               {save.isPending ? 'Enregistrement…' : 'Enregistrer'}
             </button>
@@ -129,17 +129,17 @@ export default function Pages() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-white">Pages du site</h1>
-          <p className="text-sm text-gray-400">Sans page publiée, le site affiche son texte intégré.</p>
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Pages du site</h1>
+          <p className="text-sm text-gray-500 dark:text-gray-400">Sans page publiée, le site affiche son texte intégré.</p>
         </div>
         <button onClick={() => setEditing('new')} className="inline-flex items-center gap-2 rounded-lg bg-green-700 px-4 py-2 text-sm font-semibold text-white hover:bg-green-800">
           <Plus className="h-4 w-4" aria-hidden="true" /> Nouvelle page
         </button>
       </div>
-      {error && <p role="alert" className="text-sm text-red-400">{getApiErrorMessage(error)}</p>}
-      <div role="region" aria-label="Tableau : Pages de contenu" tabIndex={0} className="relative overflow-x-auto rounded-xl border border-white/10 bg-[#1a2744] focus:outline-none focus-visible:ring-2 focus-visible:ring-green-500">
+      {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{getApiErrorMessage(error)}</p>}
+      <div role="region" aria-label="Tableau : Pages de contenu" tabIndex={0} className="relative overflow-x-auto rounded-xl border border-gray-100 dark:border-white/10 bg-white dark:bg-[#1a2744] shadow-sm dark:shadow-none focus:outline-none focus-visible:ring-2 focus-visible:ring-green-500">
         <table className="w-full min-w-[640px] text-sm">
-          <thead><tr className="border-b border-white/10 text-gray-400">
+          <thead><tr className="border-b border-gray-200 dark:border-white/10 text-gray-500 dark:text-gray-400">
             <th scope="col" className="px-4 py-3 text-left font-medium">Titre</th>
             <th scope="col" className="px-4 py-3 text-left font-medium">Adresse</th>
             <th scope="col" className="px-4 py-3 text-left font-medium">Langue</th>
@@ -148,18 +148,18 @@ export default function Pages() {
             <th scope="col" className="px-4 py-3"><span className="sr-only">Actions</span></th>
           </tr></thead>
           <tbody>
-            {isLoading && <tr><td colSpan={6} className="px-4 py-6 text-center text-gray-400">Chargement…</td></tr>}
-            {!isLoading && rows.length === 0 && <tr><td colSpan={6} className="px-4 py-8 text-center text-gray-400">Aucune page : le site utilise ses textes intégrés.</td></tr>}
+            {isLoading && <tr><td colSpan={6} className="px-4 py-6 text-center text-gray-500 dark:text-gray-400">Chargement…</td></tr>}
+            {!isLoading && rows.length === 0 && <tr><td colSpan={6} className="px-4 py-8 text-center text-gray-500 dark:text-gray-400">Aucune page : le site utilise ses textes intégrés.</td></tr>}
             {rows.map((p) => (
-              <tr key={p.id} className="border-b border-white/5 hover:bg-white/5">
-                <td className="px-4 py-3 text-white">{p.title}</td>
-                <td className="px-4 py-3 text-gray-300">{RESERVED_SLUGS[p.slug] ?? `/page/${p.slug}`}</td>
-                <td className="px-4 py-3 uppercase text-gray-300">{p.locale}</td>
+              <tr key={p.id} className="border-b border-gray-100 dark:border-white/5 hover:bg-gray-50 dark:hover:bg-white/5">
+                <td className="px-4 py-3 text-gray-900 dark:text-white">{p.title}</td>
+                <td className="px-4 py-3 text-gray-700 dark:text-gray-300">{RESERVED_SLUGS[p.slug] ?? `/page/${p.slug}`}</td>
+                <td className="px-4 py-3 uppercase text-gray-700 dark:text-gray-300">{p.locale}</td>
                 <td className="px-4 py-3"><span className={`rounded-full px-2 py-0.5 text-xs ${STATUS_BADGE[p.status]?.cls ?? ''}`}>{STATUS_BADGE[p.status]?.label ?? p.status}</span></td>
-                <td className="px-4 py-3 text-gray-400">{new Date(p.updatedAt).toLocaleDateString('fr-FR')}</td>
+                <td className="px-4 py-3 text-gray-500 dark:text-gray-400">{new Date(p.updatedAt).toLocaleDateString('fr-FR')}</td>
                 <td className="px-4 py-3 text-right whitespace-nowrap">
-                  <button onClick={() => setEditing(p.id)} aria-label={`Modifier ${p.title}`} className="mr-2 rounded-lg border border-white/15 px-3 py-1 text-xs">Modifier</button>
-                  <button onClick={() => { remove.reset(); setDeleting(p); }} aria-label={`Supprimer ${p.title}`} className="rounded-lg border border-red-500/40 px-3 py-1 text-xs text-red-300">Supprimer</button>
+                  <button onClick={() => setEditing(p.id)} aria-label={`Modifier ${p.title}`} className="mr-2 rounded-lg border border-gray-200 dark:border-white/15 px-3 py-1 text-xs">Modifier</button>
+                  <button onClick={() => { remove.reset(); setDeleting(p); }} aria-label={`Supprimer ${p.title}`} className="rounded-lg border border-red-300 dark:border-red-500/40 px-3 py-1 text-xs text-red-700 dark:text-red-300">Supprimer</button>
                 </td>
               </tr>
             ))}

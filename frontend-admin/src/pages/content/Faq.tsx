@@ -45,9 +45,9 @@ function FaqEditor({ item, onClose }: { item: FaqItem | 'new' | null; onClose: (
         <TextField label="Question" required value={draft.question} onChange={set('question')} error={errors.question} maxLength={300} />
         <TextArea label="Réponse" required rows={6} value={draft.answer} onChange={set('answer')} error={errors.answer} maxLength={5000}
           hint="Markdown restreint : **gras**, listes, [lien](https://…)." />
-        {save.isError && !Object.keys(errors).length && <p role="alert" className="text-sm text-red-400">{getApiErrorMessage(save.error)}</p>}
+        {save.isError && !Object.keys(errors).length && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{getApiErrorMessage(save.error)}</p>}
         <div className="flex justify-end gap-3">
-          <button type="button" onClick={onClose} className="rounded-lg border border-white/15 px-4 py-2 text-sm">Annuler</button>
+          <button type="button" onClick={onClose} className="rounded-lg border border-gray-200 dark:border-white/15 px-4 py-2 text-sm">Annuler</button>
           <button type="submit" disabled={save.isPending} className="rounded-lg bg-green-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{save.isPending ? 'Enregistrement…' : 'Enregistrer'}</button>
         </div>
       </form>
@@ -75,31 +75,31 @@ export default function Faq() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-white">Foire aux questions</h1>
-          <p className="text-sm text-gray-400">Sans question publiée dans une langue, le site affiche sa FAQ intégrée.</p>
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Foire aux questions</h1>
+          <p className="text-sm text-gray-500 dark:text-gray-400">Sans question publiée dans une langue, le site affiche sa FAQ intégrée.</p>
         </div>
         <div className="flex gap-2">
-          <select aria-label="Langue" value={locale} onChange={(e) => setLocale(e.target.value)} className="rounded-lg border border-white/10 bg-[#1a2744] px-3 py-2 text-sm text-white">
+          <select aria-label="Langue" value={locale} onChange={(e) => setLocale(e.target.value)} className="rounded-lg border border-gray-200 dark:border-white/10 bg-white dark:bg-[#1a2744] px-3 py-2 text-sm text-gray-900 dark:text-white">
             {LOCALES.map((l) => <option key={l.value} value={l.value}>{l.label}</option>)}
           </select>
           <button onClick={() => setEditing('new')} className="inline-flex items-center gap-2 rounded-lg bg-green-700 px-4 py-2 text-sm font-semibold text-white"><Plus className="h-4 w-4" aria-hidden="true" /> Ajouter</button>
         </div>
       </div>
-      {error && <p role="alert" className="text-sm text-red-400">{getApiErrorMessage(error)}</p>}
-      {isLoading && <p className="text-sm text-gray-400">Chargement…</p>}
-      {!isLoading && items.length === 0 && <p className="rounded-xl border border-dashed border-white/15 p-8 text-center text-sm text-gray-400">Aucune question dans cette langue.</p>}
+      {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{getApiErrorMessage(error)}</p>}
+      {isLoading && <p className="text-sm text-gray-500 dark:text-gray-400">Chargement…</p>}
+      {!isLoading && items.length === 0 && <p className="rounded-xl border border-dashed border-gray-200 dark:border-white/15 p-8 text-center text-sm text-gray-500 dark:text-gray-400">Aucune question dans cette langue.</p>}
       <ul className="space-y-2">
         {items.map((q) => (
-          <li key={q.id} className="rounded-xl border border-white/10 bg-[#1a2744] p-4">
+          <li key={q.id} className="rounded-xl border border-gray-100 dark:border-white/10 bg-white dark:bg-[#1a2744] shadow-sm dark:shadow-none p-4">
             <div className="flex flex-wrap items-start justify-between gap-2">
-              <p className="font-medium text-white">{q.question}</p>
+              <p className="font-medium text-gray-900 dark:text-white">{q.question}</p>
               <span className={`rounded-full px-2 py-0.5 text-xs ${STATUS_BADGE[q.status]?.cls ?? ''}`}>{STATUS_BADGE[q.status]?.label}</span>
             </div>
-            <p className="mt-1 line-clamp-2 text-sm text-gray-300">{q.answer}</p>
-            <p className="mt-1 text-xs text-gray-400">{q.category ? `${q.category} · ` : ''}ordre {q.sortOrder}</p>
+            <p className="mt-1 line-clamp-2 text-sm text-gray-700 dark:text-gray-300">{q.answer}</p>
+            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{q.category ? `${q.category} · ` : ''}ordre {q.sortOrder}</p>
             <div className="mt-2 flex gap-2">
-              <button onClick={() => setEditing(q)} className="rounded-lg border border-white/15 px-3 py-1 text-xs">Modifier</button>
-              <button onClick={() => { remove.reset(); setDeleting(q); }} className="rounded-lg border border-red-500/40 px-3 py-1 text-xs text-red-300">Supprimer</button>
+              <button onClick={() => setEditing(q)} className="rounded-lg border border-gray-200 dark:border-white/15 px-3 py-1 text-xs">Modifier</button>
+              <button onClick={() => { remove.reset(); setDeleting(q); }} className="rounded-lg border border-red-300 dark:border-red-500/40 px-3 py-1 text-xs text-red-700 dark:text-red-300">Supprimer</button>
             </div>
           </li>
         ))}

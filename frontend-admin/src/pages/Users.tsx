@@ -25,10 +25,10 @@ interface UserDetail extends UserRow {
 }
 
 const STATUS: Record<string, { label: string; cls: string }> = {
-  active: { label: 'Actif', cls: 'bg-green-900/50 text-green-400' },
-  pending: { label: 'En attente', cls: 'bg-yellow-900/50 text-yellow-400' },
-  suspended: { label: 'Suspendu', cls: 'bg-orange-900/50 text-orange-400' },
-  banned: { label: 'Banni', cls: 'bg-red-900/50 text-red-400' },
+  active: { label: 'Actif', cls: 'bg-green-100 dark:bg-green-900/50 text-green-800 dark:text-green-400' },
+  pending: { label: 'En attente', cls: 'bg-yellow-100 dark:bg-yellow-900/50 text-yellow-800 dark:text-yellow-400' },
+  suspended: { label: 'Suspendu', cls: 'bg-orange-100 dark:bg-orange-900/50 text-orange-800 dark:text-orange-400' },
+  banned: { label: 'Banni', cls: 'bg-red-100 dark:bg-red-900/50 text-red-800 dark:text-red-400' },
 };
 const ROLES: Record<string, string> = { client: 'Client', provider: 'Prestataire', admin: 'Équipe', super_admin: 'Super-admin' };
 const STAFF = ['admin', 'super_admin'];
@@ -60,26 +60,26 @@ function UserActivity({ userId }: { userId: string }) {
     queryFn: () => api.get(`/admin/users/${userId}/activity`).then((r) => r.data),
   });
   return (
-    <section aria-labelledby="activity-title" className="rounded-xl border border-white/10 p-4">
+    <section aria-labelledby="activity-title" className="rounded-xl border border-gray-200 dark:border-white/10 p-4">
       <h3 id="activity-title" className="mb-2 font-semibold">Connexions</h3>
-      {isLoading && <p className="text-gray-400">Chargement…</p>}
-      {error && <p role="alert" className="text-red-400">{getApiErrorMessage(error)}</p>}
+      {isLoading && <p className="text-gray-500 dark:text-gray-400">Chargement…</p>}
+      {error && <p role="alert" className="text-red-600 dark:text-red-400">{getApiErrorMessage(error)}</p>}
       {data && (
         <>
-          <p className="text-gray-300">
+          <p className="text-gray-700 dark:text-gray-300">
             {data.sessions.length} session(s) ouverte(s){data.failedAttempts > 0 ? ` · ${data.failedAttempts} échec(s) récent(s)` : ''}
             {data.lockedUntil && new Date(data.lockedUntil) > new Date() ? ` · verrouillé jusqu’au ${new Date(data.lockedUntil).toLocaleString('fr-FR')}` : ''}
           </p>
           {data.logins.length === 0
-            ? <p className="mt-1 text-gray-400">Aucune connexion enregistrée depuis la mise en place de l’historique.</p>
+            ? <p className="mt-1 text-gray-500 dark:text-gray-400">Aucune connexion enregistrée depuis la mise en place de l’historique.</p>
             : (
               <ul className="mt-2 max-h-48 space-y-1 overflow-y-auto text-xs">
                 {data.logins.map((l, i) => (
                   <li key={i} className="flex flex-wrap gap-x-3">
-                    <span className={l.success ? 'text-green-400' : 'text-red-400'}>{l.success ? 'Réussie' : 'Échec'}</span>
-                    <span className="text-gray-300">{new Date(l.at).toLocaleString('fr-FR')}</span>
-                    {l.method && <span className="text-gray-400">{METHOD_LABELS[l.method] ?? l.method}</span>}
-                    {l.ip && <span className="text-gray-400">{l.ip}</span>}
+                    <span className={l.success ? 'text-green-700 dark:text-green-400' : 'text-red-600 dark:text-red-400'}>{l.success ? 'Réussie' : 'Échec'}</span>
+                    <span className="text-gray-700 dark:text-gray-300">{new Date(l.at).toLocaleString('fr-FR')}</span>
+                    {l.method && <span className="text-gray-500 dark:text-gray-400">{METHOD_LABELS[l.method] ?? l.method}</span>}
+                    {l.ip && <span className="text-gray-500 dark:text-gray-400">{l.ip}</span>}
                   </li>
                 ))}
               </ul>
@@ -131,43 +131,43 @@ function UserPanel({ userId, onClose, onStatus }: { userId: string | null; onClo
 
   return (
     <Modal open={Boolean(userId)} onClose={onClose} title={user ? fullName(user) : 'Utilisateur'} size="lg">
-      {isLoading && <p className="text-sm text-gray-400">Chargement…</p>}
-      {error && <p role="alert" className="text-sm text-red-400">{getApiErrorMessage(error)}</p>}
+      {isLoading && <p className="text-sm text-gray-500 dark:text-gray-400">Chargement…</p>}
+      {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{getApiErrorMessage(error)}</p>}
       {user && (
         <div className="space-y-5 text-sm">
           <dl className="grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2">
-            <div><dt className="text-gray-400">Rôle</dt><dd>{ROLES[user.role] ?? user.role}</dd></div>
-            <div><dt className="text-gray-400">Statut</dt><dd><span className={`rounded-full px-2 py-0.5 text-xs ${STATUS[user.status]?.cls ?? ''}`}>{STATUS[user.status]?.label ?? user.status}</span></dd></div>
-            <div><dt className="text-gray-400">E-mail</dt><dd className="break-all">{user.email ?? 'Non renseigné'}</dd></div>
-            <div><dt className="text-gray-400">Téléphone</dt><dd>{user.phone ?? 'Non renseigné'}</dd></div>
-            <div><dt className="text-gray-400">Ville</dt><dd>{[p?.city, p?.country].filter(Boolean).join(', ') || 'Non renseignée'}</dd></div>
-            <div><dt className="text-gray-400">Dernière connexion</dt><dd>{user.lastLoginAt ? new Date(user.lastLoginAt).toLocaleString('fr-FR') : 'Jamais'}</dd></div>
+            <div><dt className="text-gray-500 dark:text-gray-400">Rôle</dt><dd>{ROLES[user.role] ?? user.role}</dd></div>
+            <div><dt className="text-gray-500 dark:text-gray-400">Statut</dt><dd><span className={`rounded-full px-2 py-0.5 text-xs ${STATUS[user.status]?.cls ?? ''}`}>{STATUS[user.status]?.label ?? user.status}</span></dd></div>
+            <div><dt className="text-gray-500 dark:text-gray-400">E-mail</dt><dd className="break-all">{user.email ?? 'Non renseigné'}</dd></div>
+            <div><dt className="text-gray-500 dark:text-gray-400">Téléphone</dt><dd>{user.phone ?? 'Non renseigné'}</dd></div>
+            <div><dt className="text-gray-500 dark:text-gray-400">Ville</dt><dd>{[p?.city, p?.country].filter(Boolean).join(', ') || 'Non renseignée'}</dd></div>
+            <div><dt className="text-gray-500 dark:text-gray-400">Dernière connexion</dt><dd>{user.lastLoginAt ? new Date(user.lastLoginAt).toLocaleString('fr-FR') : 'Jamais'}</dd></div>
             {user._count && (
-              <div className="sm:col-span-2"><dt className="text-gray-400">Activité</dt>
+              <div className="sm:col-span-2"><dt className="text-gray-500 dark:text-gray-400">Activité</dt>
                 <dd>{user._count.clientBookings} réservation(s) client · {user._count.providerBookings} mission(s) · {user._count.receivedReviews} avis reçu(s)</dd></div>
             )}
           </dl>
 
           {!isStaff && (
-            <section aria-labelledby="kyc-title" className="rounded-xl border border-white/10 p-4">
+            <section aria-labelledby="kyc-title" className="rounded-xl border border-gray-200 dark:border-white/10 p-4">
               <h3 id="kyc-title" className="mb-2 font-semibold">Vérification d’identité</h3>
-              <p className="text-gray-300">
+              <p className="text-gray-700 dark:text-gray-300">
                 {p?.idVerified
                   ? `Identité vérifiée${p.idVerifiedAt ? ` le ${new Date(p.idVerifiedAt).toLocaleDateString('fr-FR')}` : ''}.`
                   : p?.hasIdDocument ? 'Pièce déposée, en attente de vérification.' : 'Aucune pièce déposée.'}
               </p>
               {p?.dateOfBirth !== undefined && (
-                <p className="mt-1 text-gray-400">Date de naissance : {p.dateOfBirth ? new Date(p.dateOfBirth).toLocaleDateString('fr-FR') : 'non renseignée'}</p>
+                <p className="mt-1 text-gray-500 dark:text-gray-400">Date de naissance : {p.dateOfBirth ? new Date(p.dateOfBirth).toLocaleDateString('fr-FR') : 'non renseignée'}</p>
               )}
               {p?.hasIdDocument && (
                 <div className="mt-3 flex flex-wrap gap-2">
-                  <button onClick={() => viewDocument.mutate()} disabled={viewDocument.isPending} className="rounded-lg border border-blue-500/40 px-3 py-1.5 text-xs font-semibold text-blue-300 hover:bg-blue-500/10 disabled:opacity-50">
+                  <button onClick={() => viewDocument.mutate()} disabled={viewDocument.isPending} className="rounded-lg border border-blue-200 dark:border-blue-500/40 px-3 py-1.5 text-xs font-semibold text-blue-700 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-500/10 disabled:opacity-50">
                     {viewDocument.isPending ? 'Ouverture…' : 'Voir la pièce (lien temporaire)'}
                   </button>
                   {!p.idVerified && (
                     <button onClick={() => { verify.reset(); setApproving(true); }} className="rounded-lg bg-green-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-green-800">Valider l’identité</button>
                   )}
-                  <button onClick={() => { verify.reset(); setRejecting(true); }} className="rounded-lg border border-red-500/40 px-3 py-1.5 text-xs font-semibold text-red-300 hover:bg-red-500/10">Refuser la pièce</button>
+                  <button onClick={() => { verify.reset(); setRejecting(true); }} className="rounded-lg border border-red-300 dark:border-red-500/40 px-3 py-1.5 text-xs font-semibold text-red-700 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-500/10">Refuser la pièce</button>
                 </div>
               )}
             </section>
@@ -176,11 +176,11 @@ function UserPanel({ userId, onClose, onStatus }: { userId: string | null; onClo
           {!isStaff && (
             <div className="flex flex-wrap gap-2">
               {user.status !== 'active' && <button onClick={() => onStatus({ user, next: 'active' })} className="rounded-lg bg-green-700 px-3 py-1.5 text-xs font-semibold text-white">Réactiver</button>}
-              {user.status !== 'suspended' && <button onClick={() => onStatus({ user, next: 'suspended' })} className="rounded-lg border border-orange-500/40 px-3 py-1.5 text-xs font-semibold text-orange-300">Suspendre</button>}
-              {user.status !== 'banned' && <button onClick={() => onStatus({ user, next: 'banned' })} className="rounded-lg border border-red-500/40 px-3 py-1.5 text-xs font-semibold text-red-300">Bannir</button>}
+              {user.status !== 'suspended' && <button onClick={() => onStatus({ user, next: 'suspended' })} className="rounded-lg border border-orange-300 dark:border-orange-500/40 px-3 py-1.5 text-xs font-semibold text-orange-700 dark:text-orange-300">Suspendre</button>}
+              {user.status !== 'banned' && <button onClick={() => onStatus({ user, next: 'banned' })} className="rounded-lg border border-red-300 dark:border-red-500/40 px-3 py-1.5 text-xs font-semibold text-red-700 dark:text-red-300">Bannir</button>}
             </div>
           )}
-          {isStaff && <p className="text-gray-400">Compte de l’équipe : géré depuis la page « Équipe ».</p>}
+          {isStaff && <p className="text-gray-500 dark:text-gray-400">Compte de l’équipe : géré depuis la page « Équipe ».</p>}
           <UserActivity userId={user.id} />
         </div>
       )}
@@ -246,28 +246,28 @@ export default function Users() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold text-white">Utilisateurs</h1>
+        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Utilisateurs</h1>
         <ExportButton dataset="users" params={{ search, status, role }} />
       </div>
 
       <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
         <div className="relative flex-1 sm:max-w-sm">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" aria-hidden="true" />
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500 dark:text-gray-400" aria-hidden="true" />
           <label htmlFor="users-search" className="sr-only">Rechercher</label>
           <input
             id="users-search"
             value={search}
             onChange={(e) => { setSearch(e.target.value); setPage(1); }}
             placeholder="Rechercher e-mail / téléphone…"
-            className="w-full rounded-lg border border-white/10 bg-[#1a2744] py-2 pl-9 pr-4 text-sm text-white focus:outline-none focus:ring-2 focus:ring-green-500"
+            className="w-full rounded-lg border border-gray-200 dark:border-white/10 bg-white dark:bg-[#1a2744] py-2 pl-9 pr-4 text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-green-500"
           />
         </div>
-        <select aria-label="Filtrer par rôle" value={role} onChange={(e) => { setRole(e.target.value); setPage(1); }} className="rounded-lg border border-white/10 bg-[#1a2744] px-3 py-2 text-sm text-white">
+        <select aria-label="Filtrer par rôle" value={role} onChange={(e) => { setRole(e.target.value); setPage(1); }} className="rounded-lg border border-gray-200 dark:border-white/10 bg-white dark:bg-[#1a2744] px-3 py-2 text-sm text-gray-900 dark:text-white">
           <option value="">Tous les rôles</option>
           <option value="client">Clients</option>
           <option value="provider">Prestataires</option>
         </select>
-        <select aria-label="Filtrer par statut" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} className="rounded-lg border border-white/10 bg-[#1a2744] px-3 py-2 text-sm text-white">
+        <select aria-label="Filtrer par statut" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} className="rounded-lg border border-gray-200 dark:border-white/10 bg-white dark:bg-[#1a2744] px-3 py-2 text-sm text-gray-900 dark:text-white">
           <option value="">Tous les statuts</option>
           <option value="pending">En attente</option>
           <option value="active">Actifs</option>
@@ -276,12 +276,12 @@ export default function Users() {
         </select>
       </div>
 
-      {error && <p role="alert" className="text-sm text-red-400">{getApiErrorMessage(error)}</p>}
+      {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{getApiErrorMessage(error)}</p>}
 
-      <div role="region" aria-label="Tableau : Utilisateurs" tabIndex={0} className="relative overflow-x-auto rounded-xl border border-white/10 bg-[#1a2744] focus:outline-none focus-visible:ring-2 focus-visible:ring-green-500">
+      <div role="region" aria-label="Tableau : Utilisateurs" tabIndex={0} className="relative overflow-x-auto rounded-xl border border-gray-100 dark:border-white/10 bg-white dark:bg-[#1a2744] shadow-sm dark:shadow-none focus:outline-none focus-visible:ring-2 focus-visible:ring-green-500">
         <table className="w-full min-w-[640px] text-sm">
           <thead>
-            <tr className="border-b border-white/10 text-gray-400">
+            <tr className="border-b border-gray-200 dark:border-white/10 text-gray-500 dark:text-gray-400">
               <th scope="col" className="px-4 py-3 text-left font-medium">Utilisateur</th>
               <th scope="col" className="px-4 py-3 text-left font-medium">Contact</th>
               <th scope="col" className="px-4 py-3 text-left font-medium">Rôle</th>
@@ -293,22 +293,22 @@ export default function Users() {
           <tbody>
             {isLoading
               ? Array.from({ length: 8 }).map((_, i) => (
-                <tr key={i} className="border-b border-white/10"><td colSpan={6} className="px-4 py-3"><div className="h-4 w-3/4 animate-pulse rounded bg-white/10" /></td></tr>
+                <tr key={i} className="border-b border-gray-200 dark:border-white/10"><td colSpan={6} className="px-4 py-3"><div className="h-4 w-3/4 animate-pulse rounded bg-gray-200 dark:bg-white/10" /></td></tr>
               ))
               : (data?.data ?? []).map((u) => (
-                <tr key={u.id} className="border-b border-white/5 hover:bg-white/5">
-                  <td className="px-4 py-3 text-white">{fullName(u)}</td>
-                  <td className="px-4 py-3 text-gray-300">{u.email ?? u.phone ?? '-'}</td>
-                  <td className="px-4 py-3 text-gray-300">{ROLES[u.role] ?? u.role}</td>
+                <tr key={u.id} className="border-b border-gray-100 dark:border-white/5 hover:bg-gray-50 dark:hover:bg-white/5">
+                  <td className="px-4 py-3 text-gray-900 dark:text-white">{fullName(u)}</td>
+                  <td className="px-4 py-3 text-gray-700 dark:text-gray-300">{u.email ?? u.phone ?? '-'}</td>
+                  <td className="px-4 py-3 text-gray-700 dark:text-gray-300">{ROLES[u.role] ?? u.role}</td>
                   <td className="px-4 py-3"><span className={`rounded-full px-2 py-0.5 text-xs font-medium ${STATUS[u.status]?.cls ?? ''}`}>{STATUS[u.status]?.label ?? u.status}</span></td>
-                  <td className="px-4 py-3 text-gray-400">{new Date(u.createdAt).toLocaleDateString('fr-FR')}</td>
+                  <td className="px-4 py-3 text-gray-500 dark:text-gray-400">{new Date(u.createdAt).toLocaleDateString('fr-FR')}</td>
                   <td className="px-4 py-3 text-right">
-                    <button onClick={() => setSelected(u.id)} aria-label={`Ouvrir la fiche de ${fullName(u)}`} className="rounded-lg border border-white/15 px-3 py-1 text-xs text-gray-200 hover:bg-white/10">Ouvrir</button>
+                    <button onClick={() => setSelected(u.id)} aria-label={`Ouvrir la fiche de ${fullName(u)}`} className="rounded-lg border border-gray-200 dark:border-white/15 px-3 py-1 text-xs text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-white/10">Ouvrir</button>
                   </td>
                 </tr>
               ))}
             {!isLoading && (data?.data?.length ?? 0) === 0 && (
-              <tr><td colSpan={6} className="px-4 py-8 text-center text-gray-400">Aucun utilisateur ne correspond.</td></tr>
+              <tr><td colSpan={6} className="px-4 py-8 text-center text-gray-500 dark:text-gray-400">Aucun utilisateur ne correspond.</td></tr>
             )}
           </tbody>
         </table>

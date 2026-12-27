@@ -26,10 +26,10 @@ const REASON_LABELS: Record<string, string> = {
   no_show: 'Absence', harassment: 'Harcèlement', other: 'Autre',
 };
 const STATUS_LABELS: Record<ReportStatus, { label: string; cls: string }> = {
-  pending: { label: 'Nouveau', cls: 'bg-red-900/50 text-red-300' },
-  reviewed: { label: 'En examen', cls: 'bg-yellow-900/50 text-yellow-300' },
-  resolved: { label: 'Résolu', cls: 'bg-green-900/50 text-green-300' },
-  dismissed: { label: 'Classé sans suite', cls: 'bg-white/10 text-gray-300' },
+  pending: { label: 'Nouveau', cls: 'bg-red-100 dark:bg-red-900/50 text-red-800 dark:text-red-300' },
+  reviewed: { label: 'En examen', cls: 'bg-yellow-100 dark:bg-yellow-900/50 text-yellow-800 dark:text-yellow-300' },
+  resolved: { label: 'Résolu', cls: 'bg-green-100 dark:bg-green-900/50 text-green-800 dark:text-green-300' },
+  dismissed: { label: 'Classé sans suite', cls: 'bg-gray-100 dark:bg-white/10 text-gray-700 dark:text-gray-300' },
 };
 const BOOKING_LABELS: Record<string, string> = {
   pending: 'en attente', accepted: 'acceptée', in_progress: 'en cours', completed: 'terminée', validated: 'validée',
@@ -79,7 +79,7 @@ function DisputeDialog({ report, onClose }: { report: AdminReport | null; onClos
         noValidate
       >
         <fieldset className="space-y-2">
-          <legend className="mb-1 text-sm font-medium text-gray-200">Décision</legend>
+          <legend className="mb-1 text-sm font-medium text-gray-700 dark:text-gray-200">Décision</legend>
           <label className="flex items-start gap-2 text-sm">
             <input type="radio" name="outcome" checked={outcome === 'validate'} onChange={() => setOutcome('validate')} className="mt-1" />
             <span>Mission réalisée : valider{paid ? ' et libérer les fonds au prestataire' : ''}</span>
@@ -90,14 +90,14 @@ function DisputeDialog({ report, onClose }: { report: AdminReport | null; onClos
           </label>
         </fieldset>
         <div>
-          <label htmlFor="dispute-note" className="mb-1 block text-sm font-medium text-gray-200">Justification (journalisée)</label>
+          <label htmlFor="dispute-note" className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-200">Justification (journalisée)</label>
           <textarea id="dispute-note" ref={noteRef} aria-invalid={Boolean(noteError)} aria-describedby="dispute-note-help" rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)}
-            className="w-full rounded-lg border border-white/10 bg-[#0f1b33] px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-green-500" />
-          <p id="dispute-note-help" role={noteError ? 'alert' : undefined} className={`mt-1 text-xs ${noteError ? 'text-red-400' : 'text-gray-400'}`}>{noteError ?? '5 caractères minimum.'}</p>
+            className="w-full rounded-lg border border-gray-200 dark:border-white/10 bg-white dark:bg-[#0f1b33] px-3 py-2 text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-green-500" />
+          <p id="dispute-note-help" role={noteError ? 'alert' : undefined} className={`mt-1 text-xs ${noteError ? 'text-red-600 dark:text-red-400' : 'text-gray-500 dark:text-gray-400'}`}>{noteError ?? '5 caractères minimum.'}</p>
         </div>
-        {resolve.isError && <p role="alert" className="text-sm text-red-400">{getApiErrorMessage(resolve.error)}</p>}
+        {resolve.isError && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{getApiErrorMessage(resolve.error)}</p>}
         <div className="flex gap-3">
-          <button type="button" onClick={onClose} className="flex-1 rounded-lg border border-white/15 py-2 text-sm">Annuler</button>
+          <button type="button" onClick={onClose} className="flex-1 rounded-lg border border-gray-200 dark:border-white/15 py-2 text-sm">Annuler</button>
           <button type="submit" disabled={resolve.isPending} className="flex-1 rounded-lg bg-green-700 py-2 text-sm font-semibold text-white disabled:opacity-50">
             {resolve.isPending ? 'Traitement…' : 'Confirmer la décision'}
           </button>
@@ -136,11 +136,11 @@ export default function Reports() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold text-white">Signalements et litiges</h1>
-        <label className="flex items-center gap-2 text-sm text-gray-300">
+        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Signalements et litiges</h1>
+        <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
           Statut
           <select value={status} onChange={(e) => { setStatus(e.target.value as ReportStatus | ''); setPage(1); }}
-            className="rounded-lg border border-white/10 bg-[#1a2744] px-3 py-2 text-sm text-white">
+            className="rounded-lg border border-gray-200 dark:border-white/10 bg-white dark:bg-[#1a2744] px-3 py-2 text-sm text-gray-900 dark:text-white">
             <option value="pending">Nouveaux</option>
             <option value="reviewed">En examen</option>
             <option value="resolved">Résolus</option>
@@ -150,28 +150,28 @@ export default function Reports() {
         </label>
       </div>
 
-      {error && !isForbidden(error) && <p role="alert" className="text-sm text-red-400">{getApiErrorMessage(error)}</p>}
+      {error && !isForbidden(error) && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{getApiErrorMessage(error)}</p>}
 
       <div className="space-y-3">
-        {isLoading && Array.from({ length: 4 }).map((_, i) => <div key={i} className="h-24 animate-pulse rounded-xl bg-white/5" />)}
-        {!isLoading && rows.length === 0 && <p className="rounded-xl border border-dashed border-white/15 p-8 text-center text-sm text-gray-400">Aucun signalement dans cette catégorie.</p>}
+        {isLoading && Array.from({ length: 4 }).map((_, i) => <div key={i} className="h-24 animate-pulse rounded-xl bg-gray-100 dark:bg-white/5" />)}
+        {!isLoading && rows.length === 0 && <p className="rounded-xl border border-dashed border-gray-200 dark:border-white/15 p-8 text-center text-sm text-gray-500 dark:text-gray-400">Aucun signalement dans cette catégorie.</p>}
         {rows.map((r) => {
           const disputed = r.booking?.status === 'disputed';
           const open = r.status === 'pending' || r.status === 'reviewed';
           return (
-            <article key={r.id} className={`rounded-xl border bg-[#1a2744] p-4 ${disputed ? 'border-orange-500/50' : 'border-white/10'}`}>
+            <article key={r.id} className={`rounded-xl border bg-white dark:bg-[#1a2744] shadow-sm dark:shadow-none p-4 ${disputed ? 'border-orange-300 dark:border-orange-500/50' : 'border-gray-200 dark:border-white/10'}`}>
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0 text-sm">
-                  <p className="text-white"><span className="text-gray-400">Signalé :</span> {who(r.reported)}</p>
-                  <p className="text-gray-300"><span className="text-gray-400">Par :</span> {who(r.reporter)}</p>
+                  <p className="text-gray-900 dark:text-white"><span className="text-gray-500 dark:text-gray-400">Signalé :</span> {who(r.reported)}</p>
+                  <p className="text-gray-700 dark:text-gray-300"><span className="text-gray-500 dark:text-gray-400">Par :</span> {who(r.reporter)}</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="rounded-full bg-orange-900/40 px-2 py-0.5 text-xs text-orange-300">{REASON_LABELS[r.reason] ?? r.reason}</span>
+                  <span className="rounded-full bg-orange-100 dark:bg-orange-900/40 px-2 py-0.5 text-xs text-orange-800 dark:text-orange-300">{REASON_LABELS[r.reason] ?? r.reason}</span>
                   <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${STATUS_LABELS[r.status].cls}`}>{STATUS_LABELS[r.status].label}</span>
                 </div>
               </div>
-              {r.description && <p className="mt-3 whitespace-pre-line text-sm text-gray-200">{r.description}</p>}
-              <p className="mt-2 text-xs text-gray-400">
+              {r.description && <p className="mt-3 whitespace-pre-line text-sm text-gray-700 dark:text-gray-200">{r.description}</p>}
+              <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
                 {new Date(r.createdAt).toLocaleString('fr-FR')}
                 {r.booking && <> · Réservation {BOOKING_LABELS[r.booking.status] ?? r.booking.status}{r.booking.amount ? ` · ${Number(r.booking.amount).toLocaleString('fr-FR')} ${r.booking.currency ?? 'XOF'}` : ''}{r.booking.transaction ? ` · paiement ${r.booking.transaction.status}` : ''}</>}
               </p>
@@ -181,12 +181,12 @@ export default function Reports() {
                     <button onClick={() => setArbitrating(r)} className="rounded-lg bg-orange-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-orange-800">Arbitrer le litige</button>
                   )}
                   {r.status === 'pending' && (
-                    <button onClick={() => update.mutate({ id: r.id, next: 'reviewed' })} className="rounded-lg border border-white/15 px-3 py-1.5 text-xs text-gray-200 hover:bg-white/5">Prendre en charge</button>
+                    <button onClick={() => update.mutate({ id: r.id, next: 'reviewed' })} className="rounded-lg border border-gray-200 dark:border-white/15 px-3 py-1.5 text-xs text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-white/5">Prendre en charge</button>
                   )}
                   {!disputed && (
                     <>
                       <button onClick={() => update.mutate({ id: r.id, next: 'resolved' })} className="rounded-lg bg-green-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-green-800">Marquer résolu</button>
-                      <button onClick={() => setDismissing(r)} className="rounded-lg border border-white/15 px-3 py-1.5 text-xs text-gray-300 hover:bg-white/5">Classer sans suite</button>
+                      <button onClick={() => setDismissing(r)} className="rounded-lg border border-gray-200 dark:border-white/15 px-3 py-1.5 text-xs text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-white/5">Classer sans suite</button>
                     </>
                   )}
                 </div>

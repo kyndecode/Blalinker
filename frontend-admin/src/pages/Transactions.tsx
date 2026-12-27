@@ -15,11 +15,11 @@ interface TxRow {
 }
 
 const TX_STATUS: Record<string, { label: string; cls: string }> = {
-  pending: { label: 'En attente', cls: 'bg-yellow-900/50 text-yellow-300' },
-  processing: { label: 'En cours', cls: 'bg-blue-900/50 text-blue-300' },
-  completed: { label: 'Payée', cls: 'bg-green-900/50 text-green-300' },
-  failed: { label: 'Échec', cls: 'bg-red-900/50 text-red-300' },
-  refunded: { label: 'Remboursée', cls: 'bg-white/10 text-gray-300' },
+  pending: { label: 'En attente', cls: 'bg-yellow-100 dark:bg-yellow-900/50 text-yellow-800 dark:text-yellow-300' },
+  processing: { label: 'En cours', cls: 'bg-blue-100 dark:bg-blue-900/50 text-blue-800 dark:text-blue-300' },
+  completed: { label: 'Payée', cls: 'bg-green-100 dark:bg-green-900/50 text-green-800 dark:text-green-300' },
+  failed: { label: 'Échec', cls: 'bg-red-100 dark:bg-red-900/50 text-red-800 dark:text-red-300' },
+  refunded: { label: 'Remboursée', cls: 'bg-gray-100 dark:bg-white/10 text-gray-700 dark:text-gray-300' },
 };
 const METHODS: Record<string, string> = {
   wave: 'Wave', orange_money: 'Orange Money', free_money: 'Free Money', mtn_momo: 'MTN MoMo', cash: 'Espèces', bank_transfer: 'Virement',
@@ -49,7 +49,7 @@ export default function Transactions() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold text-white">Transactions</h1>
+        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Transactions</h1>
         <ExportButton dataset="transactions" params={filters} />
       </div>
       <FilterBar>
@@ -61,10 +61,10 @@ export default function Transactions() {
           { value: 'createdAt:desc', label: 'Plus récentes' }, { value: 'amount:desc', label: 'Montant décroissant' }, { value: 'paidAt:desc', label: 'Paiement le plus récent' },
         ]} />
       </FilterBar>
-      {error && <p role="alert" className="text-sm text-red-400">{getApiErrorMessage(error)}</p>}
-      <div role="region" aria-label="Tableau : Transactions" tabIndex={0} className="relative overflow-x-auto rounded-xl border border-white/10 bg-[#1a2744] focus:outline-none focus-visible:ring-2 focus-visible:ring-green-500">
+      {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{getApiErrorMessage(error)}</p>}
+      <div role="region" aria-label="Tableau : Transactions" tabIndex={0} className="relative overflow-x-auto rounded-xl border border-gray-100 dark:border-white/10 bg-white dark:bg-[#1a2744] shadow-sm dark:shadow-none focus:outline-none focus-visible:ring-2 focus-visible:ring-green-500">
         <table className="w-full min-w-[760px] text-sm">
-          <thead><tr className="border-b border-white/10 text-gray-400">
+          <thead><tr className="border-b border-gray-200 dark:border-white/10 text-gray-500 dark:text-gray-400">
             <th scope="col" className="px-4 py-3 text-left font-medium">Référence</th>
             <th scope="col" className="px-4 py-3 text-left font-medium">Montant</th>
             <th scope="col" className="px-4 py-3 text-left font-medium">Commission</th>
@@ -74,22 +74,22 @@ export default function Transactions() {
             <th scope="col" className="px-4 py-3 text-right font-medium"><span className="sr-only">Actions</span></th>
           </tr></thead>
           <tbody>
-            {isLoading && <tr><td colSpan={7} className="px-4 py-6 text-center text-gray-400">Chargement…</td></tr>}
-            {!isLoading && rows.length === 0 && <tr><td colSpan={7} className="px-4 py-8 text-center text-gray-400">Aucune transaction ne correspond.</td></tr>}
+            {isLoading && <tr><td colSpan={7} className="px-4 py-6 text-center text-gray-500 dark:text-gray-400">Chargement…</td></tr>}
+            {!isLoading && rows.length === 0 && <tr><td colSpan={7} className="px-4 py-8 text-center text-gray-500 dark:text-gray-400">Aucune transaction ne correspond.</td></tr>}
             {rows.map((t) => (
-              <tr key={t.id} className="border-b border-white/5 hover:bg-white/5">
-                <td className="px-4 py-3 font-mono text-xs text-gray-300">{t.id.slice(0, 8)}</td>
-                <td className="px-4 py-3 text-white">{money(t.amount, t.currency)}</td>
-                <td className="px-4 py-3 text-gray-300">{money(t.commission, t.currency)}</td>
-                <td className="px-4 py-3 text-gray-300">{METHODS[t.method] ?? t.method}</td>
+              <tr key={t.id} className="border-b border-gray-100 dark:border-white/5 hover:bg-gray-50 dark:hover:bg-white/5">
+                <td className="px-4 py-3 font-mono text-xs text-gray-700 dark:text-gray-300">{t.id.slice(0, 8)}</td>
+                <td className="px-4 py-3 text-gray-900 dark:text-white">{money(t.amount, t.currency)}</td>
+                <td className="px-4 py-3 text-gray-700 dark:text-gray-300">{money(t.commission, t.currency)}</td>
+                <td className="px-4 py-3 text-gray-700 dark:text-gray-300">{METHODS[t.method] ?? t.method}</td>
                 <td className="px-4 py-3">
                   <span className={`rounded-full px-2 py-0.5 text-xs ${TX_STATUS[t.status]?.cls ?? ''}`}>{TX_STATUS[t.status]?.label ?? t.status}</span>
-                  {t.releasedAt && <span className="ml-1 text-xs text-gray-400">fonds libérés</span>}
+                  {t.releasedAt && <span className="ml-1 text-xs text-gray-500 dark:text-gray-400">fonds libérés</span>}
                 </td>
-                <td className="px-4 py-3 text-gray-400">{new Date(t.createdAt).toLocaleDateString('fr-FR')}</td>
+                <td className="px-4 py-3 text-gray-500 dark:text-gray-400">{new Date(t.createdAt).toLocaleDateString('fr-FR')}</td>
                 <td className="px-4 py-3 text-right">
                   {t.status === 'completed' && !t.releasedAt && (
-                    <button onClick={() => { refund.reset(); setRefunding(t); }} className="rounded-lg border border-red-500/40 px-3 py-1 text-xs text-red-300 hover:bg-red-500/10">Rembourser</button>
+                    <button onClick={() => { refund.reset(); setRefunding(t); }} className="rounded-lg border border-red-300 dark:border-red-500/40 px-3 py-1 text-xs text-red-700 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-500/10">Rembourser</button>
                   )}
                 </td>
               </tr>

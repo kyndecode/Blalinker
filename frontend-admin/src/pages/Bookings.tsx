@@ -14,14 +14,14 @@ interface BookingRow {
 }
 
 export const BOOKING_STATUS: Record<string, { label: string; cls: string }> = {
-  pending: { label: 'En attente', cls: 'bg-yellow-900/50 text-yellow-300' },
-  accepted: { label: 'Acceptée', cls: 'bg-blue-900/50 text-blue-300' },
-  in_progress: { label: 'En cours', cls: 'bg-blue-900/50 text-blue-300' },
-  completed: { label: 'Terminée', cls: 'bg-green-900/50 text-green-300' },
-  validated: { label: 'Validée', cls: 'bg-green-900/50 text-green-300' },
-  rejected: { label: 'Refusée', cls: 'bg-red-900/50 text-red-300' },
-  cancelled: { label: 'Annulée', cls: 'bg-white/10 text-gray-300' },
-  disputed: { label: 'En litige', cls: 'bg-orange-900/50 text-orange-300' },
+  pending: { label: 'En attente', cls: 'bg-yellow-100 dark:bg-yellow-900/50 text-yellow-800 dark:text-yellow-300' },
+  accepted: { label: 'Acceptée', cls: 'bg-blue-100 dark:bg-blue-900/50 text-blue-800 dark:text-blue-300' },
+  in_progress: { label: 'En cours', cls: 'bg-blue-100 dark:bg-blue-900/50 text-blue-800 dark:text-blue-300' },
+  completed: { label: 'Terminée', cls: 'bg-green-100 dark:bg-green-900/50 text-green-800 dark:text-green-300' },
+  validated: { label: 'Validée', cls: 'bg-green-100 dark:bg-green-900/50 text-green-800 dark:text-green-300' },
+  rejected: { label: 'Refusée', cls: 'bg-red-100 dark:bg-red-900/50 text-red-800 dark:text-red-300' },
+  cancelled: { label: 'Annulée', cls: 'bg-gray-100 dark:bg-white/10 text-gray-700 dark:text-gray-300' },
+  disputed: { label: 'En litige', cls: 'bg-orange-100 dark:bg-orange-900/50 text-orange-800 dark:text-orange-300' },
 };
 
 const who = (p: Person) => `${p.firstName} ${p.lastName}`.trim() || p.email || '-';
@@ -43,7 +43,7 @@ export default function Bookings() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold text-white">Réservations</h1>
+        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Réservations</h1>
         <ExportButton dataset="bookings" params={filters} />
       </div>
       <FilterBar>
@@ -57,10 +57,10 @@ export default function Bookings() {
           { value: 'scheduledAt:asc', label: 'Date prévue' }, { value: 'amount:desc', label: 'Montant décroissant' },
         ]} />
       </FilterBar>
-      {error && <p role="alert" className="text-sm text-red-400">{getApiErrorMessage(error)}</p>}
-      <div role="region" aria-label="Tableau : Réservations" tabIndex={0} className="relative overflow-x-auto rounded-xl border border-white/10 bg-[#1a2744] focus:outline-none focus-visible:ring-2 focus-visible:ring-green-500">
+      {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{getApiErrorMessage(error)}</p>}
+      <div role="region" aria-label="Tableau : Réservations" tabIndex={0} className="relative overflow-x-auto rounded-xl border border-gray-100 dark:border-white/10 bg-white dark:bg-[#1a2744] shadow-sm dark:shadow-none focus:outline-none focus-visible:ring-2 focus-visible:ring-green-500">
         <table className="w-full min-w-[720px] text-sm">
-          <thead><tr className="border-b border-white/10 text-gray-400">
+          <thead><tr className="border-b border-gray-200 dark:border-white/10 text-gray-500 dark:text-gray-400">
             <th scope="col" className="px-4 py-3 text-left font-medium">Service</th>
             <th scope="col" className="px-4 py-3 text-left font-medium">Client</th>
             <th scope="col" className="px-4 py-3 text-left font-medium">Prestataire</th>
@@ -69,16 +69,16 @@ export default function Bookings() {
             <th scope="col" className="px-4 py-3 text-left font-medium">Créée</th>
           </tr></thead>
           <tbody>
-            {isLoading && <tr><td colSpan={6} className="px-4 py-6 text-center text-gray-400">Chargement…</td></tr>}
-            {!isLoading && rows.length === 0 && <tr><td colSpan={6} className="px-4 py-8 text-center text-gray-400">Aucune réservation ne correspond.</td></tr>}
+            {isLoading && <tr><td colSpan={6} className="px-4 py-6 text-center text-gray-500 dark:text-gray-400">Chargement…</td></tr>}
+            {!isLoading && rows.length === 0 && <tr><td colSpan={6} className="px-4 py-8 text-center text-gray-500 dark:text-gray-400">Aucune réservation ne correspond.</td></tr>}
             {rows.map((b) => (
-              <tr key={b.id} className="border-b border-white/5 hover:bg-white/5">
-                <td className="px-4 py-3 text-white">{b.service?.name ?? '-'}</td>
-                <td className="px-4 py-3 text-gray-300">{who(b.client)}</td>
-                <td className="px-4 py-3 text-gray-300">{who(b.provider)}</td>
-                <td className="px-4 py-3 text-gray-300">{b.amount ? `${Number(b.amount).toLocaleString('fr-FR')} ${b.currency}` : '-'}</td>
+              <tr key={b.id} className="border-b border-gray-100 dark:border-white/5 hover:bg-gray-50 dark:hover:bg-white/5">
+                <td className="px-4 py-3 text-gray-900 dark:text-white">{b.service?.name ?? '-'}</td>
+                <td className="px-4 py-3 text-gray-700 dark:text-gray-300">{who(b.client)}</td>
+                <td className="px-4 py-3 text-gray-700 dark:text-gray-300">{who(b.provider)}</td>
+                <td className="px-4 py-3 text-gray-700 dark:text-gray-300">{b.amount ? `${Number(b.amount).toLocaleString('fr-FR')} ${b.currency}` : '-'}</td>
                 <td className="px-4 py-3"><span className={`rounded-full px-2 py-0.5 text-xs ${BOOKING_STATUS[b.status]?.cls ?? ''}`}>{BOOKING_STATUS[b.status]?.label ?? b.status}</span></td>
-                <td className="px-4 py-3 text-gray-400">{new Date(b.createdAt).toLocaleDateString('fr-FR')}</td>
+                <td className="px-4 py-3 text-gray-500 dark:text-gray-400">{new Date(b.createdAt).toLocaleDateString('fr-FR')}</td>
               </tr>
             ))}
           </tbody>

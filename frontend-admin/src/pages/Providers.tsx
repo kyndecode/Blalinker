@@ -30,8 +30,8 @@ export default function Providers() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-2xl font-bold text-white">Prestataires</h1>
-        <p className="text-sm text-gray-400">Vérification d’identité et changements de statut : fiche de l’utilisateur (page Utilisateurs).</p>
+        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Prestataires</h1>
+        <p className="text-sm text-gray-500 dark:text-gray-400">Vérification d’identité et changements de statut : fiche de l’utilisateur (page Utilisateurs).</p>
       </div>
       <FilterBar>
         <SearchInput value={filters.search} onChange={set('search')} placeholder="Nom, e-mail, téléphone…" />
@@ -39,10 +39,10 @@ export default function Providers() {
         <SelectFilter label="Identité" value={filters.verified} onChange={set('verified')} options={[{ value: '', label: 'Toutes' }, { value: 'true', label: 'Vérifiée' }, { value: 'false', label: 'Non vérifiée' }]} />
         <SelectFilter label="Tri" value={filters.sort} onChange={set('sort')} options={[{ value: 'createdAt:desc', label: 'Inscription récente' }, { value: 'lastLoginAt:desc', label: 'Connexion récente' }]} />
       </FilterBar>
-      {error && <p role="alert" className="text-sm text-red-400">{getApiErrorMessage(error)}</p>}
-      <div role="region" aria-label="Tableau : Prestataires" tabIndex={0} className="relative overflow-x-auto rounded-xl border border-white/10 bg-[#1a2744] focus:outline-none focus-visible:ring-2 focus-visible:ring-green-500">
+      {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{getApiErrorMessage(error)}</p>}
+      <div role="region" aria-label="Tableau : Prestataires" tabIndex={0} className="relative overflow-x-auto rounded-xl border border-gray-100 dark:border-white/10 bg-white dark:bg-[#1a2744] shadow-sm dark:shadow-none focus:outline-none focus-visible:ring-2 focus-visible:ring-green-500">
         <table className="w-full min-w-[760px] text-sm">
-          <thead><tr className="border-b border-white/10 text-gray-400">
+          <thead><tr className="border-b border-gray-200 dark:border-white/10 text-gray-500 dark:text-gray-400">
             <th scope="col" className="px-4 py-3 text-left font-medium">Nom</th>
             <th scope="col" className="px-4 py-3 text-left font-medium">Contact</th>
             <th scope="col" className="px-4 py-3 text-left font-medium">Ville</th>
@@ -52,17 +52,17 @@ export default function Providers() {
             <th scope="col" className="px-4 py-3 text-left font-medium">Statut</th>
           </tr></thead>
           <tbody>
-            {isLoading && <tr><td colSpan={7} className="px-4 py-6 text-center text-gray-400">Chargement…</td></tr>}
-            {!isLoading && rows.length === 0 && <tr><td colSpan={7} className="px-4 py-8 text-center text-gray-400">Aucun prestataire ne correspond.</td></tr>}
+            {isLoading && <tr><td colSpan={7} className="px-4 py-6 text-center text-gray-500 dark:text-gray-400">Chargement…</td></tr>}
+            {!isLoading && rows.length === 0 && <tr><td colSpan={7} className="px-4 py-8 text-center text-gray-500 dark:text-gray-400">Aucun prestataire ne correspond.</td></tr>}
             {rows.map((p) => (
-              <tr key={p.id} className="border-b border-white/5 hover:bg-white/5">
-                <td className="px-4 py-3 text-white">{p.profile ? `${p.profile.firstName} ${p.profile.lastName}` : '-'}</td>
-                <td className="px-4 py-3 text-gray-300">{p.email ?? p.phone ?? '-'}</td>
-                <td className="px-4 py-3 text-gray-300">{p.profile?.city ?? '-'}</td>
-                <td className="px-4 py-3 text-gray-300">{p.providerProfile && p.providerProfile.ratingCount > 0 ? `${Number(p.providerProfile.ratingAverage).toFixed(1)} (${p.providerProfile.ratingCount})` : '-'}</td>
-                <td className="px-4 py-3 text-gray-300">{p.providerProfile?.completedJobs ?? 0}</td>
-                <td className="px-4 py-3">{p.profile?.idVerified ? <span className="rounded-full bg-green-900/50 px-2 py-0.5 text-xs text-green-300">Vérifiée</span> : <span className="rounded-full bg-white/10 px-2 py-0.5 text-xs text-gray-300">Non vérifiée</span>}</td>
-                <td className="px-4 py-3 text-gray-300">{STATUS[p.status] ?? p.status}</td>
+              <tr key={p.id} className="border-b border-gray-100 dark:border-white/5 hover:bg-gray-50 dark:hover:bg-white/5">
+                <td className="px-4 py-3 text-gray-900 dark:text-white">{p.profile ? `${p.profile.firstName} ${p.profile.lastName}` : '-'}</td>
+                <td className="px-4 py-3 text-gray-700 dark:text-gray-300">{p.email ?? p.phone ?? '-'}</td>
+                <td className="px-4 py-3 text-gray-700 dark:text-gray-300">{p.profile?.city ?? '-'}</td>
+                <td className="px-4 py-3 text-gray-700 dark:text-gray-300">{p.providerProfile && p.providerProfile.ratingCount > 0 ? `${Number(p.providerProfile.ratingAverage).toFixed(1)} (${p.providerProfile.ratingCount})` : '-'}</td>
+                <td className="px-4 py-3 text-gray-700 dark:text-gray-300">{p.providerProfile?.completedJobs ?? 0}</td>
+                <td className="px-4 py-3">{p.profile?.idVerified ? <span className="rounded-full bg-green-100 dark:bg-green-900/50 px-2 py-0.5 text-xs text-green-800 dark:text-green-300">Vérifiée</span> : <span className="rounded-full bg-gray-100 dark:bg-white/10 px-2 py-0.5 text-xs text-gray-700 dark:text-gray-300">Non vérifiée</span>}</td>
+                <td className="px-4 py-3 text-gray-700 dark:text-gray-300">{STATUS[p.status] ?? p.status}</td>
               </tr>
             ))}
           </tbody>

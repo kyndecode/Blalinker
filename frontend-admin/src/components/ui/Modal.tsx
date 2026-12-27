@@ -56,13 +56,13 @@ export default function Modal({ open, title, onClose, children, description, siz
         aria-labelledby={titleId}
         aria-describedby={description ? descId : undefined}
         tabIndex={-1}
-        className={`w-full ${size === 'lg' ? 'sm:max-w-2xl' : 'sm:max-w-md'} max-h-[90vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl border border-white/10 bg-[#1a2744] p-5 text-white shadow-2xl focus:outline-none`}
+        className={`w-full ${size === 'lg' ? 'sm:max-w-2xl' : 'sm:max-w-md'} max-h-[90vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl border border-gray-100 dark:border-white/10 bg-white dark:bg-[#1a2744] p-5 text-gray-900 dark:text-white shadow-2xl focus:outline-none`}
       >
         <div className="mb-3 flex items-start justify-between gap-4">
           <h2 id={titleId} className="text-lg font-semibold">{title}</h2>
-          <button type="button" data-modal-close onClick={onClose} aria-label="Fermer" className="rounded p-1 text-gray-400 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-500">✕</button>
+          <button type="button" data-modal-close onClick={onClose} aria-label="Fermer" className="rounded p-1 text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-500">✕</button>
         </div>
-        {description && <div id={descId} className="mb-4 text-sm text-gray-300">{description}</div>}
+        {description && <div id={descId} className="mb-4 text-sm text-gray-700 dark:text-gray-300">{description}</div>}
         {children}
       </div>
     </div>

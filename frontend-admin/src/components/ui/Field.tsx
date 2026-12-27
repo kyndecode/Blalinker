@@ -1,20 +1,20 @@
 import { useEffect, useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
 
-const base = 'w-full rounded-lg border bg-[#0f1b33] px-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-green-500 disabled:opacity-60';
-const border = (error?: string) => (error ? 'border-red-500/70' : 'border-white/10');
+const base = 'w-full rounded-lg border bg-white dark:bg-[#0f1b33] px-3 py-2 text-sm text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-green-500 disabled:opacity-60';
+const border = (error?: string) => (error ? 'border-red-400 dark:border-red-500/70' : 'border-gray-200 dark:border-white/10');
 
 interface Common { label: string; error?: string; hint?: ReactNode; required?: boolean }
 
 function Wrapper({ id, label, error, hint, required, children }: Common & { id: string; children: ReactNode }) {
   return (
     <div>
-      <label htmlFor={id} className="mb-1 block text-sm font-medium text-gray-200">
-        {label}{required && <span className="ml-0.5 text-red-400" aria-hidden="true">*</span>}
+      <label htmlFor={id} className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-200">
+        {label}{required && <span className="ml-0.5 text-red-600 dark:text-red-400" aria-hidden="true">*</span>}
       </label>
       {children}
       {error
-        ? <p id={`${id}-err`} role="alert" className="mt-1 text-xs text-red-400">{error}</p>
-        : hint ? <p id={`${id}-hint`} className="mt-1 text-xs text-gray-400">{hint}</p> : null}
+        ? <p id={`${id}-err`} role="alert" className="mt-1 text-xs text-red-600 dark:text-red-400">{error}</p>
+        : hint ? <p id={`${id}-hint`} className="mt-1 text-xs text-gray-500 dark:text-gray-400">{hint}</p> : null}
     </div>
   );
 }
@@ -53,7 +53,7 @@ export function CheckboxField({ label, checked, onChange, hint }: { label: strin
   return (
     <div className="flex items-start gap-2">
       <input id={id} type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="mt-1 h-4 w-4 accent-green-600" />
-      <label htmlFor={id} className="text-sm text-gray-200">{label}{hint && <span className="block text-xs text-gray-400">{hint}</span>}</label>
+      <label htmlFor={id} className="text-sm text-gray-700 dark:text-gray-200">{label}{hint && <span className="block text-xs text-gray-500 dark:text-gray-400">{hint}</span>}</label>
     </div>
   );
 }
@@ -78,9 +78,9 @@ export const STATUS_OPTIONS = [
 ] as const;
 
 export const STATUS_BADGE: Record<string, { label: string; cls: string }> = {
-  draft: { label: 'Brouillon', cls: 'bg-white/10 text-gray-300' },
-  published: { label: 'Publié', cls: 'bg-green-900/50 text-green-300' },
-  unpublished: { label: 'Non publié', cls: 'bg-orange-900/50 text-orange-300' },
+  draft: { label: 'Brouillon', cls: 'bg-gray-100 dark:bg-white/10 text-gray-700 dark:text-gray-300' },
+  published: { label: 'Publié', cls: 'bg-green-100 dark:bg-green-900/50 text-green-800 dark:text-green-300' },
+  unpublished: { label: 'Non publié', cls: 'bg-orange-100 dark:bg-orange-900/50 text-orange-800 dark:text-orange-300' },
 };
 
 export const LOCALES = [

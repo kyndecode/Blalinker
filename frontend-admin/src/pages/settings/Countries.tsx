@@ -41,9 +41,9 @@ function Editor({ item, onClose }: { item: Country | 'new' | null; onClose: () =
           <TextField label="Ordre d’affichage" type="number" min={0} value={d.sortOrder} onChange={set('sortOrder')} error={errors.sortOrder} />
         </div>
         <CheckboxField label="Pays actif" hint="Affiché sur le site (accueil, inscription, contact)." checked={d.isActive} onChange={(v) => setD((x) => ({ ...x, isActive: v }))} />
-        {save.isError && !Object.keys(errors).length && <p role="alert" className="text-sm text-red-400">{getApiErrorMessage(save.error)}</p>}
+        {save.isError && !Object.keys(errors).length && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{getApiErrorMessage(save.error)}</p>}
         <div className="flex justify-end gap-3">
-          <button type="button" onClick={onClose} className="rounded-lg border border-white/15 px-4 py-2 text-sm">Annuler</button>
+          <button type="button" onClick={onClose} className="rounded-lg border border-gray-200 dark:border-white/15 px-4 py-2 text-sm">Annuler</button>
           <button type="submit" disabled={save.isPending} className="rounded-lg bg-green-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{save.isPending ? 'Enregistrement…' : 'Enregistrer'}</button>
         </div>
       </form>
@@ -70,15 +70,15 @@ export default function Countries() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-white">Pays desservis</h1>
-          <p className="text-sm text-gray-400">Aucun pays n’est présupposé : seuls les pays actifs apparaissent sur le site.</p>
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Pays desservis</h1>
+          <p className="text-sm text-gray-500 dark:text-gray-400">Aucun pays n’est présupposé : seuls les pays actifs apparaissent sur le site.</p>
         </div>
         <button onClick={() => setEditing('new')} className="inline-flex items-center gap-2 rounded-lg bg-green-700 px-4 py-2 text-sm font-semibold text-white"><Plus className="h-4 w-4" aria-hidden="true" /> Ajouter un pays</button>
       </div>
-      {error && <p role="alert" className="text-sm text-red-400">{getApiErrorMessage(error)}</p>}
-      <div role="region" aria-label="Tableau : Pays" tabIndex={0} className="relative overflow-x-auto rounded-xl border border-white/10 bg-[#1a2744] focus:outline-none focus-visible:ring-2 focus-visible:ring-green-500">
+      {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{getApiErrorMessage(error)}</p>}
+      <div role="region" aria-label="Tableau : Pays" tabIndex={0} className="relative overflow-x-auto rounded-xl border border-gray-100 dark:border-white/10 bg-white dark:bg-[#1a2744] shadow-sm dark:shadow-none focus:outline-none focus-visible:ring-2 focus-visible:ring-green-500">
         <table className="w-full min-w-[560px] text-sm">
-          <thead><tr className="border-b border-white/10 text-gray-400">
+          <thead><tr className="border-b border-gray-200 dark:border-white/10 text-gray-500 dark:text-gray-400">
             <th scope="col" className="px-4 py-3 text-left font-medium">Pays</th>
             <th scope="col" className="px-4 py-3 text-left font-medium">Indicatif</th>
             <th scope="col" className="px-4 py-3 text-left font-medium">Devise</th>
@@ -87,18 +87,18 @@ export default function Countries() {
             <th scope="col" className="px-4 py-3"><span className="sr-only">Actions</span></th>
           </tr></thead>
           <tbody>
-            {isLoading && <tr><td colSpan={6} className="px-4 py-6 text-center text-gray-400">Chargement…</td></tr>}
-            {!isLoading && items.length === 0 && <tr><td colSpan={6} className="px-4 py-8 text-center text-gray-400">Aucun pays configuré.</td></tr>}
+            {isLoading && <tr><td colSpan={6} className="px-4 py-6 text-center text-gray-500 dark:text-gray-400">Chargement…</td></tr>}
+            {!isLoading && items.length === 0 && <tr><td colSpan={6} className="px-4 py-8 text-center text-gray-500 dark:text-gray-400">Aucun pays configuré.</td></tr>}
             {items.map((c) => (
-              <tr key={c.code} className="border-b border-white/5">
-                <td className="px-4 py-3 text-white">{c.name} <span className="text-gray-400">({c.code})</span></td>
-                <td className="px-4 py-3 text-gray-300">{c.dialCode}</td>
-                <td className="px-4 py-3 text-gray-300">{c.currency}</td>
-                <td className="px-4 py-3 uppercase text-gray-300">{c.defaultLocale}</td>
-                <td className="px-4 py-3">{c.isActive ? <span className="rounded-full bg-green-900/50 px-2 py-0.5 text-xs text-green-300">Actif</span> : <span className="rounded-full bg-white/10 px-2 py-0.5 text-xs text-gray-300">Inactif</span>}</td>
+              <tr key={c.code} className="border-b border-gray-100 dark:border-white/5">
+                <td className="px-4 py-3 text-gray-900 dark:text-white">{c.name} <span className="text-gray-500 dark:text-gray-400">({c.code})</span></td>
+                <td className="px-4 py-3 text-gray-700 dark:text-gray-300">{c.dialCode}</td>
+                <td className="px-4 py-3 text-gray-700 dark:text-gray-300">{c.currency}</td>
+                <td className="px-4 py-3 uppercase text-gray-700 dark:text-gray-300">{c.defaultLocale}</td>
+                <td className="px-4 py-3">{c.isActive ? <span className="rounded-full bg-green-100 dark:bg-green-900/50 px-2 py-0.5 text-xs text-green-800 dark:text-green-300">Actif</span> : <span className="rounded-full bg-gray-100 dark:bg-white/10 px-2 py-0.5 text-xs text-gray-700 dark:text-gray-300">Inactif</span>}</td>
                 <td className="px-4 py-3 text-right whitespace-nowrap">
-                  <button onClick={() => setEditing(c)} className="mr-2 rounded-lg border border-white/15 px-3 py-1 text-xs">Modifier</button>
-                  <button onClick={() => { remove.reset(); setDeleting(c); }} className="rounded-lg border border-red-500/40 px-3 py-1 text-xs text-red-300">Supprimer</button>
+                  <button onClick={() => setEditing(c)} className="mr-2 rounded-lg border border-gray-200 dark:border-white/15 px-3 py-1 text-xs">Modifier</button>
+                  <button onClick={() => { remove.reset(); setDeleting(c); }} className="rounded-lg border border-red-300 dark:border-red-500/40 px-3 py-1 text-xs text-red-700 dark:text-red-300">Supprimer</button>
                 </td>
               </tr>
             ))}

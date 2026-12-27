@@ -24,7 +24,7 @@ export function slugify(value: string): string {
 function Icon({ value, name }: { value: string | null; name: string }) {
   return value && /^https:\/\//i.test(value)
     ? <img src={value} alt="" className="h-10 w-10 rounded-lg object-cover" />
-    : <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-white/10 text-xl" aria-hidden="true">{value || name.charAt(0)}</div>;
+    : <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-gray-100 dark:bg-white/10 text-xl" aria-hidden="true">{value || name.charAt(0)}</div>;
 }
 
 function Editor({ item, all, onClose }: { item: Category | 'new' | null; all: Category[]; onClose: () => void }) {
@@ -70,9 +70,9 @@ function Editor({ item, all, onClose }: { item: Category | 'new' | null; all: Ca
           {parents.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
         </SelectField>
         <CheckboxField label="Active" hint="Une catégorie inactive disparaît du site sans être supprimée." checked={d.isActive} onChange={(v) => setD((x) => ({ ...x, isActive: v }))} />
-        {save.isError && !Object.keys(errors).length && <p role="alert" className="text-sm text-red-400">{getApiErrorMessage(save.error)}</p>}
+        {save.isError && !Object.keys(errors).length && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{getApiErrorMessage(save.error)}</p>}
         <div className="flex justify-end gap-3">
-          <button type="button" onClick={onClose} className="rounded-lg border border-white/15 px-4 py-2 text-sm">Annuler</button>
+          <button type="button" onClick={onClose} className="rounded-lg border border-gray-200 dark:border-white/15 px-4 py-2 text-sm">Annuler</button>
           <button type="submit" disabled={save.isPending} className="rounded-lg bg-green-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{save.isPending ? 'Enregistrement…' : 'Enregistrer'}</button>
         </div>
       </form>
@@ -108,16 +108,16 @@ export default function Categories() {
   if (isForbidden(error)) return <AccessDenied permission="Gérer catégories" />;
 
   const row = (c: Category, child = false) => (
-    <li key={c.id} className={`flex flex-wrap items-center gap-3 rounded-xl border border-white/10 bg-[#1a2744] p-3 ${child ? 'ml-6 sm:ml-10' : ''}`}>
+    <li key={c.id} className={`flex flex-wrap items-center gap-3 rounded-xl border border-gray-100 dark:border-white/10 bg-white dark:bg-[#1a2744] shadow-sm dark:shadow-none p-3 ${child ? 'ml-6 sm:ml-10' : ''}`}>
       <Icon value={c.iconUrl} name={c.name} />
       <div className="min-w-0 flex-1">
-        <p className="font-semibold text-white">{c.name} {!c.isActive && <span className="ml-1 rounded-full bg-white/10 px-2 py-0.5 text-xs font-normal text-gray-300">Inactive</span>}</p>
-        <p className="text-xs text-gray-400">/{c.slug} · {c._count?.services ?? 0} prestation(s) · ordre {c.sortOrder}</p>
+        <p className="font-semibold text-gray-900 dark:text-white">{c.name} {!c.isActive && <span className="ml-1 rounded-full bg-gray-100 dark:bg-white/10 px-2 py-0.5 text-xs font-normal text-gray-700 dark:text-gray-300">Inactive</span>}</p>
+        <p className="text-xs text-gray-500 dark:text-gray-400">/{c.slug} · {c._count?.services ?? 0} prestation(s) · ordre {c.sortOrder}</p>
       </div>
       <div className="flex gap-2">
-        <button onClick={() => setEditing(c)} aria-label={`Modifier ${c.name}`} className="rounded-lg border border-white/15 px-3 py-1 text-xs">Modifier</button>
-        <button onClick={() => toggle.mutate(c)} className="rounded-lg border border-white/15 px-3 py-1 text-xs">{c.isActive ? 'Désactiver' : 'Activer'}</button>
-        <button onClick={() => { remove.reset(); setDeleting(c); }} aria-label={`Supprimer ${c.name}`} className="rounded-lg border border-red-500/40 px-3 py-1 text-xs text-red-300">Supprimer</button>
+        <button onClick={() => setEditing(c)} aria-label={`Modifier ${c.name}`} className="rounded-lg border border-gray-200 dark:border-white/15 px-3 py-1 text-xs">Modifier</button>
+        <button onClick={() => toggle.mutate(c)} className="rounded-lg border border-gray-200 dark:border-white/15 px-3 py-1 text-xs">{c.isActive ? 'Désactiver' : 'Activer'}</button>
+        <button onClick={() => { remove.reset(); setDeleting(c); }} aria-label={`Supprimer ${c.name}`} className="rounded-lg border border-red-300 dark:border-red-500/40 px-3 py-1 text-xs text-red-700 dark:text-red-300">Supprimer</button>
       </div>
     </li>
   );
@@ -126,14 +126,14 @@ export default function Categories() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-white">Catégories</h1>
-          <p className="text-sm text-gray-400">Les catégories actives de premier niveau apparaissent sur l’accueil du site.</p>
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Catégories</h1>
+          <p className="text-sm text-gray-500 dark:text-gray-400">Les catégories actives de premier niveau apparaissent sur l’accueil du site.</p>
         </div>
         <button onClick={() => setEditing('new')} className="inline-flex items-center gap-2 rounded-lg bg-green-700 px-4 py-2 text-sm font-semibold text-white"><Plus className="h-4 w-4" aria-hidden="true" /> Nouvelle catégorie</button>
       </div>
-      {error && <p role="alert" className="text-sm text-red-400">{getApiErrorMessage(error)}</p>}
-      {isLoading && <p className="text-sm text-gray-400">Chargement…</p>}
-      {!isLoading && categories.length === 0 && <p className="rounded-xl border border-dashed border-white/15 p-8 text-center text-sm text-gray-400">Aucune catégorie pour le moment.</p>}
+      {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{getApiErrorMessage(error)}</p>}
+      {isLoading && <p className="text-sm text-gray-500 dark:text-gray-400">Chargement…</p>}
+      {!isLoading && categories.length === 0 && <p className="rounded-xl border border-dashed border-gray-200 dark:border-white/15 p-8 text-center text-sm text-gray-500 dark:text-gray-400">Aucune catégorie pour le moment.</p>}
       <ul className="space-y-2">
         {tree.map(({ root, children }) => [row(root), ...children.map((c) => row(c, true))])}
       </ul>

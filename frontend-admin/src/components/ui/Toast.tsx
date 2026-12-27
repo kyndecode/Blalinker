@@ -11,9 +11,9 @@ interface ToastApi {
 const ToastContext = createContext<ToastApi | null>(null);
 
 const STYLES: Record<ToastKind, string> = {
-  success: 'border-green-500/40 bg-green-900/90 text-green-100',
-  error: 'border-red-500/40 bg-red-900/90 text-red-100',
-  info: 'border-blue-500/40 bg-blue-900/90 text-blue-100',
+  success: 'border-green-200 dark:border-green-500/40 bg-green-50 dark:bg-green-900/90 text-green-800 dark:text-green-100',
+  error: 'border-red-200 dark:border-red-500/40 bg-red-50 dark:bg-red-900/90 text-red-800 dark:text-red-100',
+  info: 'border-blue-200 dark:border-blue-500/40 bg-blue-50 dark:bg-blue-900/90 text-blue-800 dark:text-blue-100',
 };
 
 /** Retours d'action (succès / échec) annoncés aux lecteurs d'écran (aria-live). */
