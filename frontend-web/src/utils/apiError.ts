@@ -7,8 +7,9 @@
  * validation gardent le détail par champ, pour être affichées à côté du champ concerné.
  *
  * Langue : le serveur répond en français. Le message vient d'abord du CODE renvoyé
- * (errors.codes.<CODE>, traduit) ; le texte du serveur n'est repris que sur le site français ;
- * sinon, message de la catégorie (traduit). « Adresse ou numéro déjà utilisés » est rattaché
+ * (errors.codes.<CODE>, traduit) ; le texte du serveur n'est repris que sur le site français
+ * (sauf pour les codes de SITE_TEXT_CODES, où le texte du site fait foi) ; sinon, message de la
+ * catégorie (traduit). « Adresse ou numéro déjà utilisés » est rattaché
  * au champ concerné (e-mail, téléphone).
  */
 import i18next from 'i18next';
@@ -39,6 +40,13 @@ function siteLanguage(): 'fr' | 'en' {
   const language = i18next.isInitialized ? (i18next.resolvedLanguage ?? i18next.language ?? 'fr') : 'fr';
   return language.toLowerCase().startsWith('en') ? 'en' : 'fr';
 }
+
+/**
+ * Codes dont le texte du site fait foi, même sur le site français (E3) : le serveur n'y apporte
+ * aucun détail, et le site emploie les mots de ses propres écrans (« sous-catégorie »…). Les
+ * autres codes gardent le texte du serveur en français (il peut préciser une taille, un format).
+ */
+const SITE_TEXT_CODES = new Set(['SERVICE_ALREADY_EXISTS', 'SERVICE_CATEGORY_INACTIVE', 'CATEGORY_UNAVAILABLE', 'BOOKING_DATE_PASSED']);
 
 /** Message traduit d'un code serveur connu, sinon undefined. */
 function codeMessage(code: string | undefined): string | undefined {
@@ -113,7 +121,7 @@ export function classifyApiError(error: unknown): ClassifiedApiError {
   const own = (kind: ApiErrorKind, message: string | undefined, key: string, fallback: string): ClassifiedApiError => {
     // Site français : le texte précis du serveur d'abord (il peut porter un détail), sinon
     // celui du code. Site anglais : le texte du code (le serveur répond en français).
-    const precise = french ? (message ?? byCode) : (byCode ?? message);
+    const precise = french && !(code && SITE_TEXT_CODES.has(code) && byCode) ? (message ?? byCode) : (byCode ?? message);
     return { ...base, kind, message: precise ?? tr(key, fallback), generic: !precise };
   };
 

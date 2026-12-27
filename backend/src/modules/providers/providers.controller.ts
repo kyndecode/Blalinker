@@ -19,9 +19,9 @@ import type {
 import { kycStatusOf } from '../../utils/kyc.util';
 import { CATEGORY_UNAVAILABLE, visibleCategorySql, visibleCategoryWhere } from '../../utils/categoryVisibility';
 
-/** Un seul service par catégorie et par prestataire (P-D15 : code d'erreur précis). */
+/** Un seul service par sous-catégorie et par prestataire (P-D15 : code d'erreur précis ; E3 : même mot que le site). */
 const SERVICE_ALREADY_EXISTS = {
-  error: 'Vous proposez déjà un service dans cette catégorie : modifiez-le plutôt que d’en créer un nouveau.',
+  error: 'Vous proposez déjà un service dans cette sous-catégorie : modifiez-le plutôt que d’en créer un nouveau.',
   code: 'SERVICE_ALREADY_EXISTS',
 } as const;
 const serviceCategorySelect = { category: { select: { id: true, name: true, slug: true } } } as const;

@@ -233,7 +233,9 @@ describe('profil prestataire : doublon et suppression d’un service (P-D15, P-D
     await user.type(screen.getByLabelText(tr('profile.service_title')), 'Fuite');
     await user.type(screen.getByLabelText(tr('service_edit.field_price')), '15000');
     await user.click(screen.getByRole('button', { name: tr('profile.add_service') }));
-    expect(await screen.findByText(DUPLICATE)).toBeInTheDocument();
+    // E3 : le texte du site (traduction du code, « sous-catégorie ») prime sur celui du serveur.
+    expect(await screen.findByText(tr('errors.codes.SERVICE_ALREADY_EXISTS'))).toBeInTheDocument();
+    expect(screen.queryByText(DUPLICATE)).not.toBeInTheDocument();
     const taken = await within(select).findByRole('option', { name: new RegExp(`Plomberie.*${tr('profile.category_taken').replace(/[()]/g, '\\$&')}`) });
     expect(taken).toBeDisabled();
   });

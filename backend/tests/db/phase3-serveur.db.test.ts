@@ -321,7 +321,8 @@ describeDb('PostgreSQL réel : corrections serveur de la phase 3 (voie D1)', () 
       const res = await create(ids.child, `Autre plomberie ${RUN}`);
       expect(res.status).toBe(409);
       expect(res.body.code).toBe('SERVICE_ALREADY_EXISTS');
-      expect(res.body.error).toMatch(/déjà un service dans cette catégorie/);
+      // E3 : même mot que la règle affichée par le site (« un service par sous-catégorie »).
+      expect(res.body.error).toMatch(/déjà un service dans cette sous-catégorie/);
     });
 
     it('P-D4 : service sans réservation : vraiment supprimé, la sous-catégorie est libérée', async () => {

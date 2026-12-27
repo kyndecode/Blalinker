@@ -84,6 +84,14 @@ describe('adresse ou numéro déjà utilisés', () => {
 });
 
 describe('site en français', () => {
+  it('E3 : codes dont le texte du site fait foi : traduction du code, jamais le texte du serveur', () => {
+    const duplicate = getApiErrorMessage(httpError(409, { error: 'Vous proposez déjà un service dans cette catégorie : modifiez-le plutôt que d’en créer un nouveau.', code: 'SERVICE_ALREADY_EXISTS' }));
+    expect(duplicate).toBe(fr.errors.codes.SERVICE_ALREADY_EXISTS);
+    expect(duplicate).toMatch(/sous-catégorie/);
+    const inactive = getApiErrorMessage(httpError(409, { error: 'Texte du serveur', code: 'SERVICE_CATEGORY_INACTIVE' }));
+    expect(inactive).toBe(fr.errors.codes.SERVICE_CATEGORY_INACTIVE);
+  });
+
   it('message précis du serveur (français) gardé ; texte du code seulement s’il manque', () => {
     expect(getApiErrorMessage(httpError(403, { error: 'Mot de passe actuel requis.', code: 'CURRENT_PASSWORD_REQUIRED' }))).toBe('Mot de passe actuel requis.');
     expect(getApiErrorMessage(httpError(403, { code: 'CURRENT_PASSWORD_REQUIRED' }))).toBe(fr.errors.codes.CURRENT_PASSWORD_REQUIRED);
