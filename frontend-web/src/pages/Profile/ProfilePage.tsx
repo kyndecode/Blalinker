@@ -16,6 +16,7 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { formatLocale } from '../../utils/locale';
+import { categoryLabel } from '../../utils/categories';
 
 function buildSchema(t: TFunction) {
   return z.object({
@@ -105,8 +106,12 @@ interface ProviderProfileData {
 interface CategoryNode {
   id: string;
   name: string;
-  children?: Array<{ id: string; name: string }>;
+  slug?: string;
+  children?: Array<{ id: string; name: string; slug?: string }>;
 }
+
+/** Nom affiché d'une catégorie venue de la base, dans la langue du site (repli : nom en base). */
+const labelOf = (t: TFunction, node: { name: string; slug?: string }) => (node.slug ? categoryLabel(t, node.slug, node.name) : node.name);
 
 interface ProviderService {
   id: string;
@@ -115,7 +120,7 @@ interface ProviderService {
   price?: number | null;
   priceType?: string | null;
   isActive: boolean;
-  category?: { id: string; name: string };
+  category?: { id: string; name: string; slug?: string };
 }
 
 interface ProviderServiceCreateInput {
@@ -204,12 +209,12 @@ export default function ProfilePage() {
       if (Array.isArray(parent.children) && parent.children.length > 0) {
         return parent.children.map((child) => ({
           id: child.id,
-          name: `${parent.name} - ${child.name}`,
+          name: `${labelOf(t, parent)} - ${labelOf(t, child)}`,
         }));
       }
-      return [{ id: parent.id, name: parent.name }];
+      return [{ id: parent.id, name: labelOf(t, parent) }];
     });
-  }, [categories]);
+  }, [categories, t]);
 
   const loadProviderData = useCallback(async () => {
     if (!isProvider) return;
@@ -900,7 +905,7 @@ export default function ProfilePage() {
                     <div>
                       <p className="font-semibold text-gray-900 dark:text-white">{service.title}</p>
                       <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-                        {service.category?.name || t('profile.no_category')} • {service.price ? `${Number(service.price).toLocaleString(locale)} XOF` : t('profile.no_price')}
+                        {service.category?.name ? labelOf(t, service.category) : t('profile.no_category')} • {service.price ? `${Number(service.price).toLocaleString(locale)} XOF` : t('profile.no_price')}
                       </p>
                     </div>
                     <span className={`badge ${service.isActive ? 'badge-green' : 'badge-gray'}`}>

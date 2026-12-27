@@ -8,6 +8,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { Calendar, Clock, MapPin, FileText, ArrowLeft, Loader2, Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatLocale } from '../../utils/locale';
+import { categoryLabel } from '../../utils/categories';
 import api from '../../services/api';
 import { Input } from '../../components/common/Input';
 
@@ -24,7 +25,7 @@ interface ProviderService {
   description?: string | null;
   price?: number | string | null;
   priceType?: string | null;
-  category?: { name?: string };
+  category?: { name?: string; slug?: string };
 }
 
 /** Champs renvoyés par le serveur → champs du formulaire. */
@@ -200,7 +201,9 @@ export default function BookingNew() {
             )}
             {activeService && (
               <p className="text-xs text-gray-500 dark:text-gray-400">
-                {activeService.category?.name ? `${activeService.category.name} • ` : ''}
+                {activeService.category?.name
+                  ? `${activeService.category.slug ? categoryLabel(t, activeService.category.slug, activeService.category.name) : activeService.category.name} • `
+                  : ''}
                 {activeServicePrice ? `${activeServicePrice.toLocaleString(locale)} XOF` : t('booking.price_tbd')}
               </p>
             )}

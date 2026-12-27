@@ -10,11 +10,13 @@ import api from '../../services/api';
 import { formatLocale } from '../../utils/locale';
 import { usePageMeta } from '../../components/layout/MetaManager';
 import { BRAND_NAME } from '../../config/site';
+import { categoryLabel } from '../../utils/categories';
 
 type ProviderCategory = {
   id?: string | number;
   name?: string;
-  category?: { name?: string };
+  slug?: string;
+  category?: { name?: string; slug?: string };
 };
 
 /** Avis publié (GET /providers/:id/reviews) : nom abrégé de l'auteur, jamais son identifiant. */
@@ -75,6 +77,14 @@ export default function ProviderProfile() {
   const bio = profile?.bio ?? provider?.bio ?? '';
   const city = profile?.city ?? provider?.city ?? '';
   const categories: ProviderCategory[] = provider?.categories ?? provider?.services ?? [];
+  // Une étiquette par catégorie (deux services de plomberie : « Plomberie » une seule fois),
+  // dans la langue du site (le nom en base est en français).
+  const categoryTags = Array.from(new Map(categories.flatMap((cat) => {
+    const name = cat.category?.name ?? cat.name;
+    const slug = cat.category?.slug ?? cat.slug;
+    if (!name) return [];
+    return [[slug ?? name, slug ? categoryLabel(t, slug, name) : name] as const];
+  })));
   const reviewsQuery = useQuery<{ data: ProviderReview[]; meta: { total: number } }>({
     queryKey: ['provider-reviews', id],
     queryFn: () => api.get(`/providers/${id}/reviews`, { params: { limit: 10 } }).then((r) => r.data),
@@ -233,18 +243,18 @@ export default function ProviderProfile() {
       </div>
 
       {/* Categories / Services */}
-      {categories.length > 0 && (
+      {categoryTags.length > 0 && (
         <div className="bg-white dark:bg-gray-800 rounded-2xl p-6 shadow-sm border border-gray-100 dark:border-gray-700">
           <h2 className="text-sm font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wide mb-3">
             {t('provider_page.services')}
           </h2>
           <div className="flex flex-wrap gap-2">
-            {categories.map((cat) => (
+            {categoryTags.map(([key, label]) => (
               <span
-                key={cat.id ?? cat.name}
+                key={key}
                 className="px-3 py-1 rounded-full text-sm font-medium bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400 border border-green-100 dark:border-green-800"
               >
-                {cat.name ?? cat.category?.name}
+                {label}
               </span>
             ))}
           </div>

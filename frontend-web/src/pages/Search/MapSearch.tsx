@@ -8,7 +8,7 @@ import 'leaflet/dist/leaflet.css';
 import { ProviderCard, type ProviderData } from '../../components/provider/ProviderCard';
 import { Button } from '../../components/common/Button';
 import api from '../../services/api';
-import { categoryLabel, subcategoryLabel } from '../../utils/categories';
+import { categoryLabel, categoryNameLabeler, subcategoryLabel } from '../../utils/categories';
 import { formatLocale } from '../../utils/locale';
 
 interface Category {
@@ -92,6 +92,8 @@ export default function MapSearch() {
   });
 
   const activeParent = allCategories.find((category) => category.slug === categorySlug) ?? null;
+  // Les cartes de prestataires ne reçoivent que les noms en base : traduits via l'arbre.
+  const labelOfCategoryName = useMemo(() => categoryNameLabeler(t, allCategories), [t, allCategories]);
   const subcategories = activeParent?.children ?? [];
 
   useEffect(() => {
@@ -418,7 +420,7 @@ export default function MapSearch() {
             {data?.data.map((provider) => (
               <ProviderCard
                 key={provider.id}
-                provider={provider}
+                provider={{ ...provider, categories: (provider.categories ?? []).map(labelOfCategoryName) }}
                 onBook={(id) => navigate(`/bookings/new?provider=${id}`)}
               />
             ))}
