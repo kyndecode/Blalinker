@@ -60,6 +60,7 @@ describeDb('PostgreSQL réel : corrections serveur de la phase 3 (voie D1)', () 
     parent: '', child: '', child2: '', serviceVerified: '', serviceUnavail: '',
   };
   const extraUsers: string[] = [];
+  const extraCategories: string[] = [];
   const auth = (userId: string) => ({ Authorization: `Bearer uid:${userId}` });
   const api = (path: string) => `/api/v1${path}`;
   const mk = (data: Parameters<PrismaClient['user']['create']>[0]['data']) =>
@@ -127,7 +128,7 @@ describeDb('PostgreSQL réel : corrections serveur de la phase 3 (voie D1)', () 
     await prisma.auditLog.deleteMany({ where: { OR: [{ userId: { in: users } }, { entityId: { in: users } }] } });
     await prisma.userSession.deleteMany({ where: { userId: { in: users } } });
     await prisma.user.deleteMany({ where: { id: { in: users } } });
-    await prisma.category.deleteMany({ where: { id: { in: [ids.child, ids.child2] } } });
+    await prisma.category.deleteMany({ where: { id: { in: [ids.child, ids.child2, ...extraCategories] } } });
     await prisma.category.deleteMany({ where: { id: ids.parent } });
     await prisma.$disconnect();
   });
@@ -457,6 +458,48 @@ describeDb('PostgreSQL réel : corrections serveur de la phase 3 (voie D1)', () 
       expect(res.body.errors.businessName[0]).toMatch(/nom commercial/i);
       expect(res.body.errors.country[0]).toMatch(/pays/i);
       expect(JSON.stringify(res.body.errors)).not.toMatch(/Too (small|big)|Invalid input|expected /);
+    });
+  });
+  // ─── C-D13 : recherche saisie en anglais ───────────────────────────────────
+  describe('C-D13 : « plumber », « hairdresser », « hair salon » trouvent les catégories françaises', () => {
+    /** Catégorie par défaut (slug réel) : réutilisée si elle existe, sinon créée puis supprimée. */
+    const category = async (slug: string, name: string) => {
+      const found = await prisma.category.findUnique({ where: { slug }, select: { id: true } });
+      if (found) return found.id;
+      const created = (await prisma.category.create({ data: { name, slug }, select: { id: true } })).id;
+      extraCategories.push(created);
+      return created;
+    };
+    const ids2 = { hair: '', plumbing: '' };
+
+    beforeAll(async () => {
+      const coiffeur = await category('coiffeur', 'Coiffeur');
+      const plomberie = await category('plomberie', 'Plomberie');
+      ids2.hair = (await prisma.providerService.create({
+        data: { providerId: ids.pVerified, categoryId: coiffeur, title: `Tresses et coupes ${RUN}`, price: 8000 },
+      })).id;
+      ids2.plumbing = (await prisma.providerService.create({
+        data: { providerId: ids.pUnavail, categoryId: plomberie, title: `Réparation de fuites ${RUN}`, price: 9000 },
+      })).id;
+    });
+
+    const found = async (q: string) => {
+      const res = await request(app).get(api('/search')).query({ q, limit: 50 });
+      expect(res.status).toBe(200);
+      return res.body.data.map((i: { id: string }) => i.id) as string[];
+    };
+
+    it('recherche : les mots anglais du site donnent des résultats', async () => {
+      expect(await found('hairdresser')).toContain(ids2.hair);
+      expect(await found('hair salon')).toContain(ids2.hair);
+      expect(await found('plumber')).toContain(ids2.plumbing);
+      expect(await found('hairdreser')).toContain(ids2.hair); // faute de frappe
+    });
+
+    it('suggestions : la catégorie correspondant au mot anglais est proposée', async () => {
+      const res = await request(app).get(api('/search/suggest')).query({ q: 'hairdresser' });
+      expect(res.status).toBe(200);
+      expect(res.body.categories.map((c: { slug: string }) => c.slug)).toContain('coiffeur');
     });
   });
 });

@@ -5,6 +5,7 @@ import { prisma } from '../../config/database';
 import { logger } from '../../config/logger';
 import { paginate } from '../../utils/pagination.util';
 import { coarseCoordinate, coarseDistanceKm } from '../../utils/serializers';
+import { englishCategorySlugs } from './englishTerms';
 
 /**
  * Recherche publique tolérante aux fautes de frappe (lot 4).
@@ -78,9 +79,15 @@ export async function runSearch(q: SearchQuery) {
   const titleN = norm(Prisma.sql`s.title`);
   const catN = norm(Prisma.sql`c.name`);
   const bizN = norm(Prisma.sql`coalesce(pp.business_name, '')`);
+  // Saisie en anglais (« plumber », « hair salon ») : catégorie correspondante, ou sous-catégorie
+  // d'une catégorie principale correspondante (C-D13).
+  const englishSlugs = text ? englishCategorySlugs(text) : [];
+  const english = englishSlugs.length
+    ? Prisma.sql`CASE WHEN c.slug = ANY(${englishSlugs}::text[]) OR pc.slug = ANY(${englishSlugs}::text[]) THEN 1 ELSE 0 END`
+    : Prisma.sql`0`;
   const score = text
     ? Prisma.sql`GREATEST(word_similarity(${text}, ${titleN}), word_similarity(${text}, ${catN}), word_similarity(${text}, ${bizN}),
-        CASE WHEN ${titleN} LIKE ${`%${text}%`} OR ${catN} LIKE ${`%${text}%`} THEN 1 ELSE 0 END)`
+        CASE WHEN ${titleN} LIKE ${`%${text}%`} OR ${catN} LIKE ${`%${text}%`} THEN 1 ELSE 0 END, ${english})`
     : Prisma.sql`0`;
   const distance = distanceSql(q.lat, q.lng);
 
@@ -123,6 +130,7 @@ export async function runSearch(q: SearchQuery) {
              (${distance})::float AS distance_km
       FROM provider_services s
       JOIN categories c ON c.id = s.category_id
+      LEFT JOIN categories pc ON pc.id = c.parent_id
       JOIN users u ON u.id = s.provider_id
       LEFT JOIN profiles p ON p.user_id = u.id
       LEFT JOIN provider_profiles pp ON pp.user_id = u.id
@@ -224,9 +232,20 @@ export const searchController = {
           GROUP BY ${norm(Prisma.sql`p.city`)}
           ORDER BY score DESC LIMIT 5`,
       ]);
+      // Saisie en anglais : catégories correspondantes en tête (le site affiche leur nom traduit
+      // par leur slug).
+      const englishSlugs = englishCategorySlugs(text);
+      const english = englishSlugs.length
+        ? await prisma.category.findMany({
+          where: { slug: { in: englishSlugs }, isActive: true },
+          select: { name: true, slug: true },
+          orderBy: { sortOrder: 'asc' },
+        })
+        : [];
+      const similar = categories.filter((c) => c.score >= threshold && !englishSlugs.includes(c.slug)).map(({ name, slug }) => ({ name, slug }));
       res.set('Cache-Control', 'public, max-age=60');
       return res.json({
-        categories: categories.filter((c) => c.score >= threshold).map(({ name, slug }) => ({ name, slug })),
+        categories: [...english, ...similar].slice(0, 5),
         services: services.filter((s) => s.score >= threshold).map(({ title, providers }) => ({ title, providers })),
         cities: cities.filter((c) => c.score >= 0.45).map(({ city, providers }) => ({ city, providers })),
       });
