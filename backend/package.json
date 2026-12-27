@@ -20,7 +20,9 @@
     "db:reset": "prisma migrate reset --force",
     "admin:reset-mfa": "tsx scripts/reset-admin-mfa.ts",
     "kyc:protect-documents": "tsx scripts/kyc-protect-documents.ts",
-    "db:diagnostic": "tsx scripts/diagnostic-dataset.ts"
+    "db:diagnostic": "tsx scripts/diagnostic-dataset.ts",
+    "seed:test-data": "tsx scripts/seed-public-test-data.ts",
+    "clean:test-data": "tsx scripts/clean-test-data.ts"
   },
   "dependencies": {
     "@prisma/client": "^5.10.0",
