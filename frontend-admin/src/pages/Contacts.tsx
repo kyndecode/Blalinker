@@ -177,7 +177,7 @@ export default function Contacts() {
               </thead>
               <tbody>
                 {query.isLoading && Array.from({ length: 8 }).map((_, index) => (
-                  <tr key={index} className="border-b border-white/10/60">
+                  <tr key={index} className="border-b border-gray-100 dark:border-white/10">
                     <td colSpan={4} className="px-4 py-3">
                       <div className="h-4 w-2/3 bg-gray-200 dark:bg-white/10 rounded animate-pulse" />
                     </td>
@@ -188,7 +188,7 @@ export default function Contacts() {
                   <tr
                     key={row.id}
                     /* Ligne choisie survolée en sombre : même teinte qu'avant le thème (règle tbody tr:hover). */
-                    className={`border-b border-white/10/60 cursor-pointer transition-colors ${
+                    className={`border-b border-gray-100 dark:border-white/10 cursor-pointer transition-colors ${
                       selectedId === row.id ? 'bg-green-50 dark:bg-white/10 dark:hover:bg-gray-800/40' : 'hover:bg-gray-50 dark:hover:bg-white/5'
                     }`}
                     onClick={() => handleSelect(row)}

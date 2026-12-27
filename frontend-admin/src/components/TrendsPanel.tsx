@@ -48,9 +48,11 @@ export default function TrendsPanel() {
       </div>
       <figure>
         <figcaption className="mb-2 text-xs text-gray-500 dark:text-gray-400">Activité quotidienne, 30 derniers jours (inscriptions et réservations)</figcaption>
-        <div className="flex h-24 items-end gap-[2px]" aria-hidden="true">
+        {/* Chaque colonne prend toute la hauteur du graphique (h-full) : sans hauteur définie, les
+            hauteurs en % des barres valaient 0 et le graphique restait vide. */}
+        <div className="flex h-24 gap-[2px]" aria-hidden="true" data-testid="daily-chart">
           {data.daily.map((d) => (
-            <div key={d.day} className="flex flex-1 flex-col justify-end" title={`${new Date(d.day).toLocaleDateString('fr-FR')} : ${d.signups} inscription(s), ${d.bookings} réservation(s)`}>
+            <div key={d.day} className="flex h-full flex-1 flex-col justify-end" title={`${new Date(d.day).toLocaleDateString('fr-FR')} : ${d.signups} inscription(s), ${d.bookings} réservation(s)`}>
               <div className="bg-green-500/80" style={{ height: `${(d.bookings / max) * 100}%` }} />
               <div className="bg-blue-500/70" style={{ height: `${(d.signups / max) * 100}%` }} />
             </div>
@@ -60,12 +62,15 @@ export default function TrendsPanel() {
           <span><span className="mr-1 inline-block h-2 w-2 bg-green-500" aria-hidden="true" />Réservations</span>
           <span><span className="mr-1 inline-block h-2 w-2 bg-blue-500" aria-hidden="true" />Inscriptions</span>
         </p>
-        {/* Équivalent textuel pour les lecteurs d'écran */}
-        <table className="sr-only">
-          <caption>Activité quotidienne</caption>
-          <thead><tr><th scope="col">Jour</th><th scope="col">Inscriptions</th><th scope="col">Réservations</th></tr></thead>
-          <tbody>{data.daily.map((d) => <tr key={d.day}><td>{d.day}</td><td>{d.signups}</td><td>{d.bookings}</td></tr>)}</tbody>
-        </table>
+        {/* Équivalent textuel pour les lecteurs d'écran. sr-only sur un bloc qui ENVELOPPE le tableau :
+            un tableau ignore height:1px et allongeait la page d'environ 1 200 px de vide. */}
+        <div className="sr-only" data-testid="daily-table">
+          <table>
+            <caption>Activité quotidienne</caption>
+            <thead><tr><th scope="col">Jour</th><th scope="col">Inscriptions</th><th scope="col">Réservations</th></tr></thead>
+            <tbody>{data.daily.map((d) => <tr key={d.day}><td>{d.day}</td><td>{d.signups}</td><td>{d.bookings}</td></tr>)}</tbody>
+          </table>
+        </div>
       </figure>
     </section>
   );
