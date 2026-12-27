@@ -4,7 +4,11 @@ import { BrowserRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import App from './App';
 import { ToastProvider } from './components/ui/Toast';
+import { initTheme } from './store/themeStore';
 import './styles/globals.css';
+
+// Thème déjà posé par public/theme-init.js ; réalignement et suivi des autres onglets.
+initTheme();
 
 const queryClient = new QueryClient({
   defaultOptions: {

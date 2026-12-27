@@ -9,6 +9,7 @@ import {
 import { useAdminAuthStore } from '../store/adminAuthStore';
 import api from '../services/api';
 import { logoutAdmin } from '../services/logout';
+import ThemeToggle from './ThemeToggle';
 
 interface NavItem { to: string; icon: LucideIcon; label: string; permission?: string }
 interface NavGroup { title: string; items: NavItem[] }
@@ -160,7 +161,7 @@ export default function AdminLayout() {
   );
 
   return (
-    <div className="flex min-h-screen bg-[#0f1829] text-sm">
+    <div className="flex min-h-screen bg-gray-50 dark:bg-[#0f1829] text-sm">
       <a href="#admin-main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-green-600 focus:px-3 focus:py-2 focus:text-white">Aller au contenu</a>
 
       {/* Ordinateur : barre latérale fixe */}
@@ -188,6 +189,7 @@ export default function AdminLayout() {
           </button>
           <div className="flex-1" />
           <HealthIndicator />
+          <ThemeToggle />
           <div className="ml-2 flex items-center gap-2">
             <span className="hidden max-w-[200px] truncate text-xs text-white/60 md:block">{user?.email}</span>
             <div className="flex h-8 w-8 items-center justify-center rounded-full bg-green-700 text-xs font-bold text-white" aria-hidden="true">{initials}</div>
@@ -197,7 +199,7 @@ export default function AdminLayout() {
           </div>
         </header>
 
-        <main id="admin-main" className="flex-1 overflow-auto bg-[#0f1829]">
+        <main id="admin-main" className="flex-1 overflow-auto bg-gray-50 dark:bg-[#0f1829]">
           <div className="mx-auto max-w-7xl p-3 sm:p-6">
             <Outlet />
           </div>
