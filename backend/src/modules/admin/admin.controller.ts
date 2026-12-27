@@ -22,6 +22,7 @@ import { notifyUser, notifyUsers } from '../notifications/notifications.service'
 import { bookingWhere, sortOrder, transactionWhere, userWhere } from './insights.controller';
 import { isCloudinaryConfigured, parseCloudinaryUrl, signedDownloadUrl } from '../../config/cloudinary';
 import { disconnectUser } from '../../realtime/socketRegistry';
+import { KYC_TO_REVIEW_WHERE, kycStatusOf } from '../../utils/kyc.util';
 
 type ContactRequestStatus = 'new' | 'read' | 'answered' | 'done' | 'closed';
 
@@ -148,7 +149,9 @@ export const adminController = {
         prisma.booking.count({ where: { createdAt: { gte: startOfDay } } }),
         prisma.booking.count({ where: { status: { in: ['pending', 'accepted', 'in_progress'] } } }),
         prisma.booking.count({ where: { status: { in: ['completed', 'validated'] } } }),
-        prisma.profile.count({ where: { idVerified: false, idCardUrl: { not: null } } }),
+        // Pièces à traiter : prestataires non supprimés, en attente ou actifs, pièce ni validée
+        // ni refusée (A-D2 : auparavant, pièces refusées, comptes supprimés et clients comptés).
+        prisma.user.count({ where: KYC_TO_REVIEW_WHERE }),
         prisma.report.count({ where: { status: 'pending' } }),
         prisma.review.count({ where: { isApproved: false, isFlagged: false } }),
         contactRequestModel.count({ where: { status: { in: OPEN_CONTACT_STATUSES } } }),
@@ -255,13 +258,23 @@ export const adminController = {
           orderBy: sortOrder(req.query.sort, ['createdAt', 'lastLoginAt'] as const, 'createdAt'),
           select: {
             ...adminUserScalarSelect,
-            profile: { select: { firstName: true, lastName: true, avatarUrl: true, idVerified: true } },
+            profile: { select: { firstName: true, lastName: true, avatarUrl: true, idVerified: true, idCardUrl: true, idRejectedAt: true } },
           },
         }),
         prisma.user.count({ where }),
       ]);
 
-      res.json(paginate(users, total, { page, limit }));
+      // L'adresse de la pièce n'est jamais renvoyée : seulement son état (A-D2).
+      const rows = users.map(({ profile, ...user }) => ({
+        ...user,
+        profile: profile
+          ? {
+            firstName: profile.firstName, lastName: profile.lastName, avatarUrl: profile.avatarUrl,
+            idVerified: profile.idVerified, kycStatus: kycStatusOf(profile),
+          }
+          : null,
+      }));
+      res.json(paginate(rows, total, { page, limit }));
     } catch {
       return res.status(500).json({ error: 'Erreur serveur' });
     }
@@ -283,27 +296,36 @@ export const adminController = {
           orderBy: sortOrder(req.query.sort, ['createdAt', 'lastLoginAt'] as const, 'createdAt'),
           select: {
             ...adminUserScalarSelect,
-            profile: { select: { firstName: true, lastName: true, city: true, idVerified: true } },
+            profile: {
+              select: {
+                firstName: true, lastName: true, city: true, idVerified: true,
+                idCardUrl: true, idRejectedAt: true, idRejectionReason: true,
+              },
+            },
             providerProfile: { select: { isAvailable: true, ratingAverage: true, ratingCount: true, completedJobs: true } },
           },
         }),
         prisma.user.count({ where }),
       ]);
 
-      const rows = providers.map((provider) => ({
-        id: provider.id,
-        user: {
-          email: provider.email,
-          phone: provider.phone,
-        },
-        firstName: provider.profile?.firstName ?? '',
-        lastName: provider.profile?.lastName ?? '',
-        city: provider.profile?.city ?? null,
-        isVerified: provider.profile?.idVerified ?? false,
-        isAvailable: provider.providerProfile?.isAvailable ?? false,
-        ratingAverage: Number(provider.providerProfile?.ratingAverage ?? 0),
-        ratingCount: provider.providerProfile?.ratingCount ?? 0,
-        createdAt: provider.createdAt,
+      // A-D1 : même forme imbriquée que GET /admin/users (celle que lit l'écran Prestataires) ;
+      // la pièce d'identité n'est décrite que par son état, jamais par son adresse.
+      const rows = providers.map(({ profile, providerProfile, ...user }) => ({
+        ...user,
+        profile: profile
+          ? {
+            firstName: profile.firstName,
+            lastName: profile.lastName,
+            city: profile.city,
+            idVerified: profile.idVerified,
+            kycStatus: kycStatusOf(profile),
+            idRejectedAt: profile.idRejectedAt,
+            idRejectionReason: profile.idRejectionReason,
+          }
+          : null,
+        providerProfile: providerProfile
+          ? { ...providerProfile, ratingAverage: Number(providerProfile.ratingAverage ?? 0) }
+          : null,
       }));
 
       return res.json(paginate(rows, total, { page, limit }));
@@ -435,7 +457,11 @@ export const adminController = {
       // L'URL du document n'est jamais renvoyée : consultation via /id-document (lien signé, journalisé).
       const hidden: readonly string[] = canSeeKyc ? ['idCardUrl'] : KYC_PROFILE_FIELDS;
       const profile = user.profile
-        ? { ...Object.fromEntries(Object.entries(user.profile).filter(([k]) => !hidden.includes(k))), hasIdDocument }
+        ? {
+          ...Object.fromEntries(Object.entries(user.profile).filter(([k]) => !hidden.includes(k))),
+          hasIdDocument,
+          kycStatus: kycStatusOf(user.profile),
+        }
         : null;
       res.json({ ...user, profile });
     } catch {
@@ -499,7 +525,7 @@ export const adminController = {
     try {
       const target = await prisma.user.findFirst({
         where: { id, deletedAt: null },
-        select: { id: true, role: true, status: true, profile: { select: { idCardUrl: true, idVerified: true } } },
+        select: { id: true, role: true, status: true, profile: { select: { idCardUrl: true, idVerified: true, idRejectedAt: true } } },
       });
       if (!target || !target.profile) return res.status(404).json({ error: 'Profil introuvable' });
       if (ADMIN_ROLES.includes(target.role)) {
@@ -512,21 +538,33 @@ export const adminController = {
         });
       }
 
+      // Pièce déjà refusée : plus validable tant qu'une nouvelle pièce n'a pas été déposée (A-D2).
+      if (approved && kycStatusOf(target.profile) === 'rejected') {
+        return res.status(409).json({
+          error: "Cette pièce a été refusée : attendez que le prestataire en dépose une nouvelle.",
+          code: 'ID_DOCUMENT_REJECTED',
+        });
+      }
+
       let activated = false;
       if (approved) {
         const [, activation] = await prisma.$transaction([
           prisma.profile.update({
             where: { userId: id },
-            data: { idVerified: true, idVerifiedAt: new Date(), idVerifiedBy: req.user!.id },
+            data: { idVerified: true, idVerifiedAt: new Date(), idVerifiedBy: req.user!.id, idRejectedAt: null, idRejectionReason: null },
           }),
           prisma.user.updateMany({ where: { id, status: 'pending' }, data: { status: 'active' } }),
         ]);
         activated = activation.count === 1;
       } else {
-        // Refus : l'identité n'est plus considérée comme vérifiée ; le document reste conservé.
+        // Refus : l'identité n'est plus considérée comme vérifiée ; le document reste conservé
+        // et marqué « refusé » avec son motif, jusqu'au dépôt d'une nouvelle pièce (A-D2).
         await prisma.profile.update({
           where: { userId: id },
-          data: { idVerified: false, idVerifiedAt: null, idVerifiedBy: null },
+          data: {
+            idVerified: false, idVerifiedAt: null, idVerifiedBy: null,
+            idRejectedAt: new Date(), idRejectionReason: comment ?? null,
+          },
         });
       }
       await notifyUser(id, approved

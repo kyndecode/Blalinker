@@ -16,6 +16,13 @@ import type {
   CreateProviderServiceInput,
   UpdateProviderServiceInput,
 } from './providers.schemas';
+import { kycStatusOf } from '../../utils/kyc.util';
+
+/** Son propre compte prestataire, avec l'état de sa pièce d'identité (P-D5, A-D2). */
+function withKycStatus<T extends { profile: Parameters<typeof kycStatusOf>[0] } | null>(account: T) {
+  if (!account || !account.profile) return account;
+  return { ...account, profile: { ...account.profile, kycStatus: kycStatusOf(account.profile) } };
+}
 
 export const providersController = {
   /** GET /providers/search — Recherche géolocalisée (Haversine — sans PostGIS) */
@@ -219,7 +226,7 @@ export const providersController = {
         return res.status(404).json({ error: 'Profil prestataire introuvable' });
       }
 
-      return res.json(provider);
+      return res.json(withKycStatus(provider));
     } catch {
       return res.status(500).json({ error: 'Erreur serveur' });
     }
@@ -292,7 +299,7 @@ export const providersController = {
         });
       });
 
-      return res.json(updated);
+      return res.json(withKycStatus(updated));
     } catch {
       return res.status(500).json({ error: 'Erreur serveur' });
     }

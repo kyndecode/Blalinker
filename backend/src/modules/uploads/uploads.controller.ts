@@ -51,7 +51,11 @@ export const uploadsController = {
       // Nouveau document → repasse en non vérifié (l'admin devra re-valider)
       await prisma.profile.update({
         where: { userId: req.user!.id },
-        data: { idCardUrl: result.secure_url, idVerified: false, idVerifiedAt: null, idVerifiedBy: null },
+        data: {
+          idCardUrl: result.secure_url, idVerified: false, idVerifiedAt: null, idVerifiedBy: null,
+          // Nouvelle pièce après un refus : de nouveau « à traiter » (A-D2).
+          idRejectedAt: null, idRejectionReason: null,
+        },
       });
       return res.json({ uploaded: true, message: 'Document envoyé. Il sera vérifié par notre équipe.' });
     } catch (err) {

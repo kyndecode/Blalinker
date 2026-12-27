@@ -1,0 +1,211 @@
+/**
+ * Phase 3 (2026-12-27) : défauts relevés par les testeurs Client, Prestataire et
+ * Administration, corrigés côté serveur (voie D1). Un bloc par défaut.
+ *
+ * Ignoré sans TEST_DATABASE_URL ; refuse toute base distante (base locale jetable uniquement).
+ */
+jest.mock('prom-client', () => {
+  class Registry {
+    contentType = 'text/plain';
+    setDefaultLabels() { /* noop */ }
+    metrics() { return Promise.resolve(''); }
+  }
+  return { Registry, collectDefaultMetrics: jest.fn() };
+});
+
+jest.mock('../../src/config/redis', () => ({
+  redis: {
+    ping: jest.fn().mockResolvedValue('PONG'),
+    get: jest.fn().mockResolvedValue(null),
+    set: jest.fn().mockResolvedValue('OK'),
+    setex: jest.fn().mockResolvedValue('OK'),
+    del: jest.fn().mockResolvedValue(1),
+    incr: jest.fn().mockResolvedValue(1),
+    expire: jest.fn().mockResolvedValue(1),
+    on: jest.fn(),
+    status: 'ready',
+  },
+}));
+
+// Jeton de test « uid:<id> » : seul le décodage est simulé, l'utilisateur est relu en base.
+jest.mock('../../src/utils/jwt.util', () => ({
+  ...jest.requireActual('../../src/utils/jwt.util'),
+  verifyAccessToken: (token: string) => ({ userId: token.split(':')[1], role: 'unknown' }),
+  isTokenRevoked: jest.fn().mockResolvedValue(false),
+}));
+
+import request from 'supertest';
+import type { Express } from 'express';
+import type { PrismaClient } from '@prisma/client';
+import { countNotifications } from './notifications.helper';
+
+const url = process.env.TEST_DATABASE_URL;
+const describeDb = url ? describe : describe.skip;
+
+if (url && /supabase\.co|supabase\.com|pooler\.supabase|onrender\.com/i.test(url)) {
+  throw new Error('TEST_DATABASE_URL pointe vers un hébergeur distant : refusé (base locale jetable uniquement).');
+}
+
+const RUN = `ph${Date.now().toString(36)}`;
+const HASH = `$2b$12$PHASE3D1${RUN}xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx`.slice(0, 60);
+const PIECE = 'https://res.cloudinary.com/demo/image/authenticated/v17/bla/kyc/x/piece.jpg';
+const FUTURE = new Date(Date.now() + 3 * 24 * 3600_000).toISOString();
+
+describeDb('PostgreSQL réel : corrections serveur de la phase 3 (voie D1)', () => {
+  let app: Express;
+  let prisma: PrismaClient;
+  const ids = {
+    superAdmin: '', kycAdmin: '', client: '', client2: '',
+    pPending: '', pReject: '', pVerified: '', pUnavail: '',
+    parent: '', child: '', child2: '', serviceVerified: '', serviceUnavail: '',
+  };
+  const extraUsers: string[] = [];
+  const auth = (userId: string) => ({ Authorization: `Bearer uid:${userId}` });
+  const api = (path: string) => `/api/v1${path}`;
+  const mk = (data: Parameters<PrismaClient['user']['create']>[0]['data']) =>
+    prisma.user.create({ data, select: { id: true } }).then((u) => u.id);
+
+  beforeAll(async () => {
+    process.env.DATABASE_URL = url;
+    jest.resetModules();
+    ({ app } = await import('../../src/app'));
+    ({ prisma } = await import('../../src/config/database'));
+
+    ids.parent = (await prisma.category.create({ data: { name: `Bâtiment ${RUN}`, slug: `batiment-${RUN}` } })).id;
+    ids.child = (await prisma.category.create({ data: { name: `Plomberie ${RUN}`, slug: `plomberie-${RUN}`, parentId: ids.parent } })).id;
+    ids.child2 = (await prisma.category.create({ data: { name: `Peinture ${RUN}`, slug: `peinture-${RUN}`, parentId: ids.parent } })).id;
+
+    ids.superAdmin = await mk({ email: `sa-${RUN}@example.test`, passwordHash: HASH, role: 'super_admin', status: 'active' });
+    ids.kycAdmin = await mk({
+      email: `kyc-${RUN}@example.test`, passwordHash: HASH, role: 'admin', status: 'active',
+      permissions: ['users.read', 'providers.read', 'providers.verify', 'stats.read', 'reports.handle', 'contacts.handle'],
+    });
+    ids.client = await mk({
+      email: `c1-${RUN}@example.test`, passwordHash: HASH, role: 'client', status: 'active',
+      profile: { create: { firstName: 'Mariam', lastName: `Client ${RUN}` } },
+    });
+    ids.client2 = await mk({
+      email: `c2-${RUN}@example.test`, passwordHash: HASH, role: 'client', status: 'active',
+      profile: { create: { firstName: 'Ibrahima', lastName: `Client ${RUN}` } },
+    });
+    ids.pPending = await mk({
+      email: `pp-${RUN}@example.test`, passwordHash: HASH, role: 'provider', status: 'active',
+      profile: { create: { firstName: 'Awa', lastName: `Attente ${RUN}`, city: 'Abidjan', idCardUrl: PIECE } },
+      providerProfile: { create: { businessName: `Attente ${RUN}` } },
+    });
+    ids.pReject = await mk({
+      email: `pr-${RUN}@example.test`, passwordHash: HASH, role: 'provider', status: 'pending',
+      profile: { create: { firstName: 'Kofi', lastName: `Refus ${RUN}`, city: 'Bouaké', idCardUrl: PIECE } },
+      providerProfile: { create: { businessName: `Refus ${RUN}` } },
+    });
+    ids.pVerified = await mk({
+      email: `pv-${RUN}@example.test`, passwordHash: HASH, role: 'provider', status: 'active',
+      profile: { create: { firstName: 'Seydou', lastName: `Verifie ${RUN}`, city: 'Abidjan', idCardUrl: PIECE, idVerified: true, latitude: 5.35, longitude: -4.0 } },
+      providerProfile: { create: { businessName: `Verifie ${RUN}`, isAvailable: true, ratingAverage: 4.5, ratingCount: 2, completedJobs: 7 } },
+    });
+    ids.pUnavail = await mk({
+      email: `pu-${RUN}@example.test`, passwordHash: HASH, role: 'provider', status: 'active',
+      profile: { create: { firstName: 'Fatou', lastName: `Indispo ${RUN}`, city: 'Abidjan', idVerified: true, latitude: 5.36, longitude: -4.01 } },
+      providerProfile: { create: { businessName: `Indispo ${RUN}`, isAvailable: false } },
+    });
+    ids.serviceVerified = (await prisma.providerService.create({
+      data: { providerId: ids.pVerified, categoryId: ids.child, title: `Dépannage plomberie ${RUN}`, price: 15000 },
+    })).id;
+    ids.serviceUnavail = (await prisma.providerService.create({
+      data: { providerId: ids.pUnavail, categoryId: ids.child, title: `Fuite ${RUN}`, price: 10000 },
+    })).id;
+  }, 120_000);
+
+  afterAll(async () => {
+    if (!prisma) return;
+    const users = [...Object.entries(ids).filter(([k]) => !['parent', 'child', 'child2', 'serviceVerified', 'serviceUnavail'].includes(k)).map(([, v]) => v), ...extraUsers].filter(Boolean);
+    await prisma.notification.deleteMany({ where: { userId: { in: users } } });
+    await prisma.report.deleteMany({ where: { OR: [{ reporterId: { in: users } }, { reportedId: { in: users } }] } });
+    await prisma.transaction.deleteMany({ where: { payerId: { in: users } } });
+    await prisma.booking.deleteMany({ where: { OR: [{ clientId: { in: users } }, { providerId: { in: users } }] } });
+    await prisma.providerService.deleteMany({ where: { providerId: { in: users } } });
+    await prisma.auditLog.deleteMany({ where: { OR: [{ userId: { in: users } }, { entityId: { in: users } }] } });
+    await prisma.userSession.deleteMany({ where: { userId: { in: users } } });
+    await prisma.user.deleteMany({ where: { id: { in: users } } });
+    await prisma.category.deleteMany({ where: { id: { in: [ids.child, ids.child2] } } });
+    await prisma.category.deleteMany({ where: { id: ids.parent } });
+    await prisma.$disconnect();
+  });
+
+  // ─── A-D1 : page Prestataires de l'administration ──────────────────────────
+  describe('A-D1 : GET /admin/providers au format imbriqué', () => {
+    it('chaque ligne porte e-mail, statut, profil et profil prestataire (sans URL de pièce)', async () => {
+      const res = await request(app).get(api(`/admin/providers?search=${RUN}&limit=50`)).set(auth(ids.kycAdmin));
+      expect(res.status).toBe(200);
+      const row = res.body.data.find((r: { id: string }) => r.id === ids.pVerified);
+      expect(row).toMatchObject({
+        id: ids.pVerified,
+        email: `pv-${RUN}@example.test`,
+        status: 'active',
+        profile: { firstName: 'Seydou', lastName: `Verifie ${RUN}`, city: 'Abidjan', idVerified: true, kycStatus: 'verified' },
+        providerProfile: { isAvailable: true, ratingCount: 2, completedJobs: 7 },
+      });
+      expect(Number(row.providerProfile.ratingAverage)).toBe(4.5);
+      expect(JSON.stringify(res.body)).not.toMatch(/idCardUrl|passwordHash|mfaSecret|res\.cloudinary/);
+    });
+  });
+
+  // ─── A-D2 : pièce refusée distincte, compteur et filtre KYC ───────────────
+  describe('A-D2 : état « refusée », compteur et filtre « à traiter »', () => {
+    const pendingCount = async () => {
+      const res = await request(app).get(api('/admin/dashboard')).set(auth(ids.kycAdmin));
+      expect(res.status).toBe(200);
+      return res.body.users.pendingVerification as number;
+    };
+
+    it('le compteur ignore les comptes supprimés et les clients qui ont une pièce', async () => {
+      const before = await pendingCount();
+      extraUsers.push(await mk({
+        email: `pdel-${RUN}@example.test`, passwordHash: HASH, role: 'provider', status: 'active', deletedAt: new Date(),
+        profile: { create: { firstName: 'Supprime', lastName: RUN, idCardUrl: PIECE } },
+      }));
+      extraUsers.push(await mk({
+        email: `cpiece-${RUN}@example.test`, passwordHash: HASH, role: 'client', status: 'active',
+        profile: { create: { firstName: 'Client', lastName: `Piece ${RUN}`, idCardUrl: PIECE } },
+      }));
+      expect(await pendingCount()).toBe(before);
+    });
+
+    it('refus motivé : la pièce passe « refusée » avec le motif, n’est plus comptée ni validable', async () => {
+      const before = await pendingCount();
+      const refused = await request(app).post(api(`/admin/users/${ids.pReject}/verify-id`)).set(auth(ids.kycAdmin))
+        .send({ approved: false, comment: 'Pièce illisible, merci d’en envoyer une nouvelle.' });
+      expect(refused.status).toBe(200);
+      expect(await pendingCount()).toBe(before - 1);
+
+      const fiche = await request(app).get(api(`/admin/users/${ids.pReject}`)).set(auth(ids.kycAdmin));
+      expect(fiche.body.profile).toMatchObject({
+        kycStatus: 'rejected', idRejectionReason: 'Pièce illisible, merci d’en envoyer une nouvelle.', hasIdDocument: true,
+      });
+      expect(fiche.body.profile.idRejectedAt).toBeTruthy();
+
+      const approve = await request(app).post(api(`/admin/users/${ids.pReject}/verify-id`)).set(auth(ids.kycAdmin)).send({ approved: true });
+      expect(approve.status).toBe(409);
+      expect(approve.body.code).toBe('ID_DOCUMENT_REJECTED');
+    });
+
+    it('filtre kyc=pending : seules les pièces à traiter ; kyc=rejected : les refusées', async () => {
+      const pending = await request(app).get(api(`/admin/providers?kyc=pending&search=${RUN}&limit=50`)).set(auth(ids.kycAdmin));
+      const pendingIds = pending.body.data.map((r: { id: string }) => r.id);
+      expect(pendingIds).toContain(ids.pPending);
+      expect(pendingIds).not.toContain(ids.pReject);
+      expect(pendingIds).not.toContain(ids.pVerified);
+      expect(pendingIds).not.toContain(ids.pUnavail);
+      const rejected = await request(app).get(api(`/admin/providers?kyc=rejected&search=${RUN}&limit=50`)).set(auth(ids.kycAdmin));
+      expect(rejected.body.data.map((r: { id: string }) => r.id)).toEqual([ids.pReject]);
+      const users = await request(app).get(api(`/admin/users?search=pp-${RUN}`)).set(auth(ids.kycAdmin));
+      expect(users.body.data[0].profile.kycStatus).toBe('pending');
+    });
+
+    it('le prestataire voit l’état de sa pièce et le motif du refus (P-D5)', async () => {
+      const me = await request(app).get(api('/providers/me/profile')).set(auth(ids.pReject));
+      expect(me.status).toBe(200);
+      expect(me.body.profile).toMatchObject({ kycStatus: 'rejected', idRejectionReason: 'Pièce illisible, merci d’en envoyer une nouvelle.' });
+    });
+  });
+});

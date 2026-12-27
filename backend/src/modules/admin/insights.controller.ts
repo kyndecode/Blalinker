@@ -6,6 +6,7 @@ import { logger } from '../../config/logger';
 import { PERMISSIONS as P } from '../../config/permissions';
 import { auditFromReq } from '../../utils/audit.util';
 import { notifyUser } from '../notifications/notifications.service';
+import { KYC_STATUSES, userKycWhere } from '../../utils/kyc.util';
 
 const DAY = 24 * 3600_000;
 
@@ -78,6 +79,8 @@ export function userWhere(q: Record<string, unknown>, role?: 'client' | 'provide
     ...(r ? { role: r } : { role: { in: ['client', 'provider'] } }),
     ...(isOneOf(USER_STATUSES, q.status) ? { status: q.status } : {}),
     ...(q.verified === 'true' ? { profile: { is: { idVerified: true } } } : q.verified === 'false' ? { profile: { is: { idVerified: false } } } : {}),
+    // État de la pièce d'identité (A-D2) : « pending » = pièces à traiter par l'équipe KYC.
+    ...(isOneOf(KYC_STATUSES, q.kyc) ? { AND: [userKycWhere(q.kyc)] } : {}),
     ...(dateRange(q) ? { createdAt: dateRange(q) } : {}),
     ...(search ? {
       OR: [

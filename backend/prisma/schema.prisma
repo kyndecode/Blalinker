@@ -153,6 +153,9 @@ model Profile {
   idVerified   Boolean   @default(false) @map("id_verified")
   idVerifiedAt DateTime? @map("id_verified_at")
   idVerifiedBy String?   @map("id_verified_by") @db.Uuid
+  // Pièce refusée (A-D2) : date et motif ; remis à vide au dépôt d'une nouvelle pièce.
+  idRejectedAt      DateTime? @map("id_rejected_at")
+  idRejectionReason String?   @map("id_rejection_reason") @db.Text
   dateOfBirth  DateTime? @map("date_of_birth") @db.Date
   city         String?   @db.VarChar(100)
   country      String    @default("SN") @db.VarChar(10)
@@ -224,6 +227,9 @@ model ProviderService {
   priceType   String?  @map("price_type") @db.VarChar(20)
   price       Decimal? @db.Decimal(10, 2)
   isActive    Boolean  @default(true) @map("is_active")
+  // Service « supprimé » mais référencé par des réservations (P-D4) : masqué partout, et sa
+  // ligne est réutilisée si le prestataire recrée un service dans la même catégorie.
+  archivedAt  DateTime? @map("archived_at")
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
 
@@ -438,6 +444,7 @@ model Report {
   status      ReportStatus @default(pending)
   resolvedBy  String?      @map("resolved_by") @db.Uuid
   resolvedAt  DateTime?    @map("resolved_at")
+  resolutionNote String?   @map("resolution_note") @db.Text // motif communiqué à l'auteur (A-D8)
   createdAt   DateTime     @default(now()) @map("created_at")
   updatedAt   DateTime     @updatedAt @map("updated_at")
 
