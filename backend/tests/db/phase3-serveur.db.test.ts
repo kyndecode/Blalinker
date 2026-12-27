@@ -354,6 +354,46 @@ describeDb('PostgreSQL réel : corrections serveur de la phase 3 (voie D1)', () 
       expect(recreated.body).toMatchObject({ title: `Plomberie générale ${RUN}`, isActive: true, archivedAt: null });
       expect((await mine()).map((s) => s.title)).toContain(`Plomberie générale ${RUN}`);
     });
+
+    it('P-D4 : la recréation d’un service archivé ne change ni le montant ni le paiement des réservations passées', async () => {
+      const bookingId = (await prisma.booking.create({
+        data: {
+          clientId: ids.client2, providerId: ids.pVerified, serviceId: ids.serviceVerified, status: 'validated',
+          description: `Historique ${RUN}`, amount: 25000, commissionAmt: 1250,
+          scheduledAt: new Date(Date.now() - 48 * 3600_000), validatedAt: new Date(),
+        },
+        select: { id: true },
+      })).id;
+      await prisma.transaction.create({
+        data: {
+          bookingId, payerId: ids.client2, payeeId: ids.pVerified, amount: 25000, commission: 1250, netAmount: 23750,
+          method: 'wave', status: 'completed', paidAt: new Date(), releasedAt: new Date(),
+        },
+      });
+
+      expect((await request(app).delete(api(`/providers/me/services/${ids.serviceVerified}`)).set(auth(ids.pVerified))).body)
+        .toMatchObject({ archived: true });
+      const revived = await request(app).post(api('/providers/me/services')).set(auth(ids.pVerified))
+        .send({ categoryId: ids.child, title: `Plomberie haut de gamme ${RUN}`, priceType: 'fixed', price: 99000 });
+      expect(revived.status).toBe(201);
+      expect(revived.body.id).toBe(ids.serviceVerified);
+      expect(Number(revived.body.price)).toBe(99000);
+
+      // Le montant affiché et payé reste celui de la demande (instantané sur la réservation).
+      const detail = await request(app).get(api(`/bookings/${bookingId}`)).set(auth(ids.client2));
+      expect(detail.status).toBe(200);
+      expect(Number(detail.body.amount)).toBe(25000);
+      expect(Number(detail.body.commissionAmt)).toBe(1250);
+      expect(detail.body.transaction).toMatchObject({ status: 'completed' });
+      expect(Number(detail.body.transaction.amount)).toBe(25000);
+      expect(Number(detail.body.transaction.netAmount)).toBe(23750);
+      const list = await request(app).get(api('/bookings')).set(auth(ids.pVerified));
+      const listed = (list.body.data as Array<{ id: string; amount: string }>).find((b) => b.id === bookingId);
+      expect(Number(listed?.amount)).toBe(25000);
+      const tx = await prisma.transaction.findUniqueOrThrow({ where: { bookingId } });
+      expect(Number(tx.amount)).toBe(25000);
+      expect(tx.releasedAt).toBeTruthy();
+    });
   });
   // ─── A-D8 / A-D14 / A-D5 : signalements, litiges, contacts ─────────────────
   describe('A-D8 / A-D14 / A-D5 : décisions de l’équipe', () => {
