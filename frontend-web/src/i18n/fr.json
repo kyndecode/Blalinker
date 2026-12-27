@@ -250,7 +250,8 @@
       "GOOGLE_LOGIN_NOT_CONFIGURED": "La connexion Google n’est pas disponible pour le moment.",
       "GOOGLE_LOGIN_ADMIN_FORBIDDEN": "La connexion Google n’est pas autorisée pour ce compte.",
       "SESSION_CLOSED": "Votre session a été fermée. Reconnectez-vous.",
-      "BOOKING_DATE_PASSED": "La date souhaitée pour cette demande est déjà passée : elle ne peut plus être acceptée. Refusez-la en indiquant un motif au client."
+      "BOOKING_DATE_PASSED": "La date souhaitée pour cette demande est déjà passée : elle ne peut plus être acceptée. Refusez-la en indiquant un motif au client.",
+      "SESSION_REVOKED": "Votre session a été fermée. Reconnectez-vous."
     }
   },
   "offline": "Connexion perdue. Les données peuvent ne pas être à jour.",

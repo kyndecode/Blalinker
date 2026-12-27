@@ -270,9 +270,9 @@ export function refreshAccessToken(): Promise<string> {
 }
 
 /** Session refusée par le serveur : fin de session locale et message à l'écran de connexion. */
-function endExpiredSession() {
+function endExpiredSession(messageKey = 'errors.session_expired') {
   if (useAuthStore.getState().isAuthenticated || useAuthStore.getState().user) {
-    setFlashNotice(i18next.t('errors.session_expired'));
+    setFlashNotice(i18next.t(messageKey));
   }
   endLocalSession();
 }
@@ -302,6 +302,13 @@ api.interceptors.response.use(
     if (error.response?.status === 403 && (code === 'ACCOUNT_SUSPENDED' || code === 'ACCOUNT_BANNED')) {
       if (useAuthStore.getState().isAuthenticated) endLocalSession();
       return Promise.reject(error);
+    }
+
+    // Session révoquée par le serveur (déconnexion forcée, suspension, mot de passe réinitialisé…) :
+    // aucun renouvellement, fin de session immédiate ; les pages privées renvoient à la connexion.
+    if (error.response?.status === 401 && code === 'SESSION_REVOKED' && !isPublicAuthRequest(requestUrl)) {
+      endExpiredSession('errors.codes.SESSION_REVOKED');
+      return Promise.reject(Object.assign(error, { sessionExpired: true }));
     }
 
     // 401 sur une route protégée, pour un utilisateur qui a une session : renouvellement puis

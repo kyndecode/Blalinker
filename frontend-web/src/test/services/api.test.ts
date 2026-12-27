@@ -5,16 +5,18 @@
  * - un échec passager du renouvellement de session ne déconnecte pas.
  */
 import axios, { AxiosError, type AxiosAdapter, type InternalAxiosRequestConfig } from 'axios';
+import i18next from 'i18next';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import api, { READ_TIMEOUT_MS, WAKE_TIMEOUT_MS, WRITE_TIMEOUT_MS, isIdempotentRequest, shouldLogoutAfterRefreshError, useServerStatus } from '../../services/api';
 import { queryClient } from '../../services/queryClient';
 import { useAuthStore } from '../../store/authStore';
+import { clearFlashNotice, peekFlashNotice } from '../../utils/flashNotice';
 
-function server(status: number) {
+function server(status: number, data: Record<string, unknown> = {}) {
   const calls: InternalAxiosRequestConfig[] = [];
   const adapter: AxiosAdapter = async (config) => {
     calls.push(config);
-    const response = { data: {}, status, statusText: String(status), headers: {}, config, request: {} };
+    const response = { data, status, statusText: String(status), headers: {}, config, request: {} };
     if (status < 400) return response;
     throw new AxiosError(`HTTP ${status}`, status >= 500 ? AxiosError.ERR_BAD_RESPONSE : AxiosError.ERR_BAD_REQUEST, config, {}, response);
   };
@@ -94,6 +96,20 @@ describe('client API du site', () => {
     vi.spyOn(axios, 'post').mockRejectedValue(new AxiosError('timeout', 'ECONNABORTED'));
     await expect(api.get('/users/me')).rejects.toBeTruthy();
     expect(useAuthStore.getState().isAuthenticated).toBe(true);
+  });
+
+  it('session révoquée (401 SESSION_REVOKED, A-D13) : aucun renouvellement, fin de session immédiate', async () => {
+    clearFlashNotice();
+    useAuthStore.setState({ accessToken: 'revoked', isAuthenticated: true, user: { id: 'u1', role: 'client' } } as never);
+    const calls = server(401, { error: 'Session terminée. Veuillez vous reconnecter.', code: 'SESSION_REVOKED' });
+    const refresh = vi.spyOn(axios, 'post').mockRejectedValue(Object.assign(new AxiosError('HTTP 401'), { response: { status: 401 } }));
+    await expect(api.get('/users/me')).rejects.toMatchObject({ sessionExpired: true });
+    expect(refresh).not.toHaveBeenCalled();
+    expect(calls).toHaveLength(1);
+    expect(useAuthStore.getState().isAuthenticated).toBe(false);
+    expect(useAuthStore.getState().accessToken).toBeFalsy();
+    expect(peekFlashNotice()).toBe(i18next.t('errors.codes.SESSION_REVOKED'));
+    clearFlashNotice();
   });
 
   it('session refusée (401 au renouvellement) : déconnexion', async () => {

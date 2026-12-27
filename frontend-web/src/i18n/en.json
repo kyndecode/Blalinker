@@ -250,7 +250,8 @@
       "GOOGLE_LOGIN_NOT_CONFIGURED": "Google sign-in is not available at the moment.",
       "GOOGLE_LOGIN_ADMIN_FORBIDDEN": "Google sign-in is not allowed for this account.",
       "SESSION_CLOSED": "Your session was closed. Please sign in again.",
-      "BOOKING_DATE_PASSED": "The requested date for this request has already passed: it can no longer be accepted. Decline it and give the client a reason."
+      "BOOKING_DATE_PASSED": "The requested date for this request has already passed: it can no longer be accepted. Decline it and give the client a reason.",
+      "SESSION_REVOKED": "Your session has been closed. Please sign in again."
     }
   },
   "offline": "Connection lost. Data may not be up to date.",
