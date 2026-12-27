@@ -933,7 +933,19 @@
     "recent_bookings": "Recent bookings",
     "see_all": "See all →",
     "no_jobs": "No jobs yet",
-    "no_bookings": "No bookings yet"
+    "no_bookings": "No bookings yet",
+    "visibility_title": "Become visible in search",
+    "visibility_intro": "Clients cannot see your profile yet. Complete these steps:",
+    "step_location": "Set your location (GPS button on your profile)",
+    "step_service": "Offer at least one service",
+    "step_identity": "Send your ID document",
+    "step_identity_pending": "ID document sent: our team is reviewing it",
+    "step_identity_rejected": "ID document rejected: send a new one from your profile",
+    "step_identity_reason": "Reason: {{reason}}",
+    "step_done": "Done",
+    "step_todo": "To do",
+    "step_in_progress": "In progress",
+    "visibility_cta": "Complete my profile"
   },
   "booking_list": {
     "filter_status": "Filter by status",

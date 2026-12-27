@@ -933,7 +933,19 @@
     "recent_bookings": "Dernières réservations",
     "see_all": "Voir tout →",
     "no_jobs": "Aucune mission pour le moment",
-    "no_bookings": "Aucune réservation pour le moment"
+    "no_bookings": "Aucune réservation pour le moment",
+    "visibility_title": "Devenez visible dans la recherche",
+    "visibility_intro": "Les clients ne voient pas encore votre profil. Terminez ces étapes :",
+    "step_location": "Indiquer votre position (bouton GPS de votre profil)",
+    "step_service": "Proposer au moins un service",
+    "step_identity": "Envoyer votre pièce d’identité",
+    "step_identity_pending": "Pièce d’identité envoyée : notre équipe la vérifie",
+    "step_identity_rejected": "Pièce d’identité refusée : envoyez-en une nouvelle depuis votre profil",
+    "step_identity_reason": "Motif : {{reason}}",
+    "step_done": "Fait",
+    "step_todo": "À faire",
+    "step_in_progress": "En cours",
+    "visibility_cta": "Compléter mon profil"
   },
   "booking_list": {
     "filter_status": "Filtrer par statut",

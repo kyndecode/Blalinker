@@ -1,9 +1,11 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { useAuthStore } from '../../store/authStore';
 import { SkeletonCard } from '../../components/common/Skeleton';
 import api from '../../services/api';
 import MyReviews from '../../components/reviews/MyReviews';
+import ProviderVisibilitySteps from '../../components/provider/ProviderVisibilitySteps';
 import { CalendarDays, ClipboardList, Compass, Inbox, Search, Settings, User } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatLocale } from '../../utils/locale';
@@ -74,23 +76,28 @@ export default function Dashboard() {
       .finally(() => setLoading(false));
   }, []);
 
-  const displayName = user?.email
-    ? user.email.split('@')[0]
-    : user?.phone
-    ? user.phone.slice(-4)
-    : (isProvider ? t('auth.role_provider') : t('auth.role_client'));
+  // Prénom du compte (même requête que l'en-tête) ; sans prénom, la salutation seule (avant :
+  // « Bonjour, Client » car la session ne contient ni nom ni e-mail).
+  const { data: me } = useQuery({
+    queryKey: ['session-me'],
+    queryFn: () => api.get('/users/me').then((r) => r.data as { firstName?: string; isVerified?: boolean }),
+    staleTime: 5 * 60_000,
+  });
+  const firstName = me?.firstName?.trim();
 
   return (
     <div className="max-w-4xl mx-auto px-4 py-8">
       {/* Welcome */}
       <div className="mb-8">
         <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
-          {t(greetingKey())}, <span className="text-green-700 dark:text-green-400">{displayName}</span>
+          {t(greetingKey())}{firstName && <>, <span className="text-green-700 dark:text-green-400">{firstName}</span></>}
         </h1>
         <p className="text-gray-500 dark:text-gray-400 mt-1">
           {isProvider ? t('dashboard.subtitle_provider') : t('dashboard.subtitle_client')}
         </p>
       </div>
+
+      {isProvider && me && <ProviderVisibilitySteps verified={Boolean(me.isVerified)} />}
 
       {/* Quick actions */}
       <section aria-labelledby="quick-actions-title" className="mb-8">
