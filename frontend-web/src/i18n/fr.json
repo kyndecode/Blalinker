@@ -249,7 +249,8 @@
       "ID_DOCUMENT_UNREADABLE": "Pièce d’identité illisible. Envoyez une photo nette.",
       "GOOGLE_LOGIN_NOT_CONFIGURED": "La connexion Google n’est pas disponible pour le moment.",
       "GOOGLE_LOGIN_ADMIN_FORBIDDEN": "La connexion Google n’est pas autorisée pour ce compte.",
-      "SESSION_CLOSED": "Votre session a été fermée. Reconnectez-vous."
+      "SESSION_CLOSED": "Votre session a été fermée. Reconnectez-vous.",
+      "BOOKING_DATE_PASSED": "La date souhaitée pour cette demande est déjà passée : elle ne peut plus être acceptée. Refusez-la en indiquant un motif au client."
     }
   },
   "offline": "Connexion perdue. Les données peuvent ne pas être à jour.",
@@ -1051,7 +1052,8 @@
     "filter_status": "Filtrer par statut",
     "all_statuses": "Tous les statuts",
     "load_error": "Les réservations n’ont pas pu être chargées.",
-    "empty": "Aucune réservation trouvée."
+    "empty": "Aucune réservation trouvée.",
+    "date_passed": "Date passée"
   },
   "booking_detail": {
     "step_request": "Demande",
@@ -1096,7 +1098,9 @@
     "report_client": "Signaler ce client",
     "paid_cancel_before": "Réservation payée : pour l’annuler,",
     "paid_cancel_link": "contactez le support",
-    "paid_cancel_after": "(remboursement)."
+    "paid_cancel_after": "(remboursement).",
+    "date_passed_notice": "La date souhaitée est passée : cette demande ne peut plus être acceptée. Refusez-la en indiquant un motif au client.",
+    "date_passed_client": "La date souhaitée est passée : le prestataire ne peut plus accepter cette demande. Annulez-la puis faites une nouvelle demande."
   },
   "categories_sub": {
     "maconnerie": "Maçonnerie",

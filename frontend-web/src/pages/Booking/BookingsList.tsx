@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { AlertTriangle } from 'lucide-react';
 import api from '../../services/api';
 import { useAuthStore } from '../../store/authStore';
 import { formatLocale } from '../../utils/locale';
@@ -129,6 +130,8 @@ export default function BookingsList() {
           const serviceName = booking.service?.name ?? booking.service?.title ?? t('common.service');
           const statusClass = STATUS_CLASSES[booking.status] ?? STATUS_CLASSES.pending;
           const statusLabel = t(`booking.status.${booking.status}`, { defaultValue: booking.status });
+          // P-D10 : demande en attente dont la date souhaitée est passée (ne peut plus être acceptée).
+          const datePassed = booking.status === 'pending' && !!booking.scheduledAt && new Date(booking.scheduledAt).getTime() < Date.now();
 
           return (
             <Link
@@ -146,6 +149,12 @@ export default function BookingsList() {
                   </p>
                   <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
                     {formatDateTime(booking.scheduledAt ?? booking.createdAt, locale)}
+                    {datePassed && (
+                      <span className="ml-2 inline-flex items-center gap-1 font-medium text-yellow-800 dark:text-yellow-300">
+                        <AlertTriangle className="w-3.5 h-3.5" aria-hidden="true" />
+                        {t('booking_list.date_passed')}
+                      </span>
+                    )}
                   </p>
                 </div>
                 <span className={`px-2.5 py-1 rounded-full text-xs font-semibold ${statusClass}`}>

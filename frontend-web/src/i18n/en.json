@@ -249,7 +249,8 @@
       "ID_DOCUMENT_UNREADABLE": "Identity document unreadable. Please send a sharp photo.",
       "GOOGLE_LOGIN_NOT_CONFIGURED": "Google sign-in is not available at the moment.",
       "GOOGLE_LOGIN_ADMIN_FORBIDDEN": "Google sign-in is not allowed for this account.",
-      "SESSION_CLOSED": "Your session was closed. Please sign in again."
+      "SESSION_CLOSED": "Your session was closed. Please sign in again.",
+      "BOOKING_DATE_PASSED": "The requested date for this request has already passed: it can no longer be accepted. Decline it and give the client a reason."
     }
   },
   "offline": "Connection lost. Data may not be up to date.",
@@ -1051,7 +1052,8 @@
     "filter_status": "Filter by status",
     "all_statuses": "All statuses",
     "load_error": "Your bookings could not be loaded.",
-    "empty": "No bookings found."
+    "empty": "No bookings found.",
+    "date_passed": "Date passed"
   },
   "booking_detail": {
     "step_request": "Request",
@@ -1096,7 +1098,9 @@
     "report_client": "Report this client",
     "paid_cancel_before": "This booking is paid: to cancel it,",
     "paid_cancel_link": "contact support",
-    "paid_cancel_after": "(refund)."
+    "paid_cancel_after": "(refund).",
+    "date_passed_notice": "The requested date has passed: this request can no longer be accepted. Decline it and give the client a reason.",
+    "date_passed_client": "The requested date has passed: the provider can no longer accept this request. Cancel it and make a new request."
   },
   "categories_sub": {
     "maconnerie": "Masonry",

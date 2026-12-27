@@ -5,7 +5,7 @@ import { ArrowLeft, Calendar, MapPin, FileText, CheckCircle, Wallet, AlertTriang
 import api from '../../services/api';
 import { useAuthStore } from '../../store/authStore';
 import { useSiteConfig } from '../../hooks/useSiteConfig';
-import { getApiErrorMessage } from '../../utils/apiError';
+import { getApiErrorCode, getApiErrorMessage } from '../../utils/apiError';
 import { CancelDialog, ConfirmDialog, DisputeDialog, RejectDialog, ReviewDialog } from '../../components/booking/BookingDialogs';
 import { ReportDialog } from '../../components/report/ReportDialog';
 import { FormMessage } from '../../components/common/FormMessage';
@@ -184,15 +184,21 @@ export default function BookingDetail() {
 
   const scheduledAt = booking.scheduledAt ? formatDateTime(booking.scheduledAt, locale, { weekday: true }) : null;
 
+  // P-D10 : une demande dont la date souhaitée est passée ne peut plus être acceptée (le serveur
+  // répond 409 BOOKING_DATE_PASSED) ; seul le refus, motivé, reste proposé.
+  const datePassed = status === 'pending' && !!booking.scheduledAt && new Date(booking.scheduledAt).getTime() < Date.now();
+
   const transitionButtons: Array<{ key: Transition; label: string; primary?: boolean; danger?: boolean }> = [];
   if (isProvider && status === 'pending') {
-    transitionButtons.push({ key: 'accept', label: t('booking_detail.accept'), primary: true }, { key: 'reject', label: t('booking_detail.reject'), danger: true });
+    if (!datePassed) transitionButtons.push({ key: 'accept', label: t('booking_detail.accept'), primary: true });
+    transitionButtons.push({ key: 'reject', label: t('booking_detail.reject'), danger: true });
   }
   if (isProvider && status === 'accepted') transitionButtons.push({ key: 'start', label: t('booking_detail.start_title'), primary: true });
   if (isProvider && status === 'in_progress') transitionButtons.push({ key: 'complete', label: t('booking_detail.mark_completed'), primary: true });
   if (isClient && status === 'completed') transitionButtons.push({ key: 'validate', label: t('booking_detail.validate_title'), primary: true });
 
   const actionError = action.isError ? getApiErrorMessage(action.error) : null;
+  const acceptDatePassed = dialog === 'accept' && action.isError && getApiErrorCode(action.error) === 'BOOKING_DATE_PASSED';
 
   return (
     <div className="max-w-lg mx-auto px-4 py-8">
@@ -250,6 +256,12 @@ export default function BookingDetail() {
           </ol>
         )}
 
+        {datePassed && (isProvider || isClient) && (
+          <p className="flex gap-2 rounded-lg bg-yellow-50 dark:bg-yellow-900/20 px-3 py-2 text-sm text-yellow-800 dark:text-yellow-300">
+            <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" />
+            {isProvider ? t('booking_detail.date_passed_notice') : t('booking_detail.date_passed_client')}
+          </p>
+        )}
         {status === 'disputed' && (
           <p className="flex gap-2 rounded-lg bg-orange-50 dark:bg-orange-900/20 px-3 py-2 text-sm text-orange-800 dark:text-orange-300">
             <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" />
@@ -374,7 +386,14 @@ export default function BookingDetail() {
           confirmLabel={t(`booking_detail.${dialog}`)}
           danger={CONFIRMATIONS[dialog as Transition]?.danger}
           onConfirm={() => action.mutate({ path: dialog as Transition })}
-        />
+        >
+          {acceptDatePassed && (
+            <button type="button" onClick={() => openDialog('reject')}
+              className="w-full rounded-xl border border-red-300 dark:border-red-800 py-2.5 text-sm font-semibold text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20">
+              {t('booking_detail.reject_title')}
+            </button>
+          )}
+        </ConfirmDialog>
       )}
       <RejectDialog open={dialog === 'reject'} onClose={() => setDialog(null)} busy={action.isPending} error={actionError}
         onSubmit={(reason) => action.mutate({ path: 'reject', body: reason ? { reason } : {} })} />

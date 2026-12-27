@@ -22,6 +22,13 @@ beforeAll(async () => {
 afterEach(async () => { await i18next.changeLanguage('fr'); });
 
 describe('site en anglais', () => {
+  it('P-D10 : 409 BOOKING_DATE_PASSED traduit (au lieu du message générique des conflits)', async () => {
+    await i18next.changeLanguage('en');
+    const msg = getApiErrorMessage(httpError(409, { error: 'La date souhaitée pour cette demande est déjà passée.', code: 'BOOKING_DATE_PASSED' }));
+    expect(msg).toBe(en.errors.codes.BOOKING_DATE_PASSED);
+    expect(msg).not.toBe(en.errors.conflict);
+  });
+
   it('429 avec code : texte anglais du code (plus « Trop de requêtes »)', async () => {
     await i18next.changeLanguage('en');
     const msg = getApiErrorMessage(httpError(429, { error: 'Trop de requêtes. Veuillez réessayer dans quelques minutes.', code: 'RATE_LIMIT_EXCEEDED' }));

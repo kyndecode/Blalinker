@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Modal } from '../common/Modal';
 
@@ -36,14 +36,18 @@ function DialogButtons({ onClose, busy, disabled, submitLabel, danger }: { onClo
   );
 }
 
-/** Confirmation simple d'une action (accepter, démarrer, terminer, valider…). */
+/**
+ * Confirmation simple d'une action (accepter, démarrer, terminer, valider…). `children` : action
+ * de repli proposée sous l'erreur (ex. « Refuser la demande » quand la date est passée).
+ */
 export function ConfirmDialog({
-  open, onClose, busy, error, title, message, confirmLabel, danger, onConfirm,
-}: BaseDialogProps & { title: string; message: string; confirmLabel: string; danger?: boolean; onConfirm: () => void }) {
+  open, onClose, busy, error, title, message, confirmLabel, danger, onConfirm, children,
+}: BaseDialogProps & { title: string; message: string; confirmLabel: string; danger?: boolean; onConfirm: () => void; children?: ReactNode }) {
   return (
     <Modal open={open} onClose={onClose} title={title} description={message}>
       <form onSubmit={(e) => { e.preventDefault(); onConfirm(); }} className="space-y-3">
         <DialogError error={error} />
+        {children}
         <DialogButtons onClose={onClose} busy={busy} submitLabel={confirmLabel} danger={danger} />
       </form>
     </Modal>
