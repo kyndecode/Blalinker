@@ -77,7 +77,7 @@ export default function Home() {
     label: categoryLabel(t, c.slug, c.name),
     icon: c.iconUrl,
     style: CARD_STYLES[i % CARD_STYLES.length],
-    subs: (c.children ?? []).slice(0, 3).map((child) => subcategoryLabel(t, child.slug, child.name)),
+    subs: (c.children ?? []).slice(0, 3).map((child) => ({ slug: child.slug, label: subcategoryLabel(t, child.slug, child.name) })),
   }));
   const categoriesLoading = categoriesPending || (categoriesError && categoriesFetching);
   // Raccourcis : sous-catégories réellement publiées (aucun raccourci vers une catégorie absente,
@@ -238,29 +238,39 @@ export default function Home() {
           ) : homeCategories.length === 0 ? (
             <p className="text-center text-sm text-gray-600 dark:text-gray-400">{t('home.categories_empty')}</p>
           ) : (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
+            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
               {homeCategories.map((category) => (
-                <Link
+                // Toute la carte mène à la catégorie (lien étendu par ::after) ; chaque sous-catégorie
+                // est son propre lien, au-dessus (C-D6). Aucun lien imbriqué dans un autre.
+                <li
                   key={category.slug}
-                  to={`/search?category=${encodeURIComponent(category.slug)}`}
-                  className={`group flex min-h-28 flex-col items-start gap-2 rounded-2xl border p-4 sm:p-5 text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-500 ${category.style.card}`}
+                  className={`group relative flex min-h-28 flex-col items-start gap-2 rounded-2xl border p-4 sm:p-5 text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${category.style.card}`}
                 >
-                  <span className={`transition-transform duration-200 group-hover:scale-110 ${category.style.icon}`}>
-                    <CategoryIcon value={category.icon} slug={category.slug} />
-                  </span>
-                  <span className="text-sm font-bold text-gray-900 dark:text-white">{category.label}</span>
+                  <Link
+                    to={`/search?category=${encodeURIComponent(category.slug)}`}
+                    className="flex flex-col items-start gap-2 focus-visible:outline-none after:absolute after:inset-0 after:rounded-2xl focus-visible:after:ring-2 focus-visible:after:ring-green-500"
+                  >
+                    <span className={`transition-transform duration-200 group-hover:scale-110 ${category.style.icon}`}>
+                      <CategoryIcon value={category.icon} slug={category.slug} />
+                    </span>
+                    <span className="text-sm font-bold text-gray-900 dark:text-white">{category.label}</span>
+                  </Link>
                   {category.subs.length > 0 && (
                     <div className="hidden sm:flex flex-wrap gap-1 mt-0.5">
                       {category.subs.map((sub) => (
-                        <span key={sub} className="text-xs text-gray-600 dark:text-gray-400 bg-white/60 dark:bg-black/20 rounded-full px-1.5 py-0.5">
-                          {sub}
-                        </span>
+                        <Link
+                          key={sub.slug}
+                          to={`/search?category=${encodeURIComponent(sub.slug)}`}
+                          className="relative z-10 text-xs text-gray-600 dark:text-gray-400 bg-white/60 dark:bg-black/20 rounded-full px-2 py-1 hover:underline hover:text-gray-900 dark:hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-500"
+                        >
+                          {sub.label}
+                        </Link>
                       ))}
                     </div>
                   )}
-                </Link>
+                </li>
               ))}
-            </div>
+            </ul>
           )}
         </div>
       </section>

@@ -637,7 +637,9 @@
     "empty_help": "Tell us what you are looking for: our team will help you find a professional. Are you a professional yourself? Offer your services.",
     "empty_contact": "Contact us",
     "empty_become_provider": "Become a provider",
-    "unknown_category": "This category does not exist or is no longer offered."
+    "unknown_category": "This category does not exist or is no longer offered.",
+    "subcategory_label": "Subcategory",
+    "subcategory_all": "All subcategories"
   },
   "provider_page": {
     "not_found": "Provider not found.",

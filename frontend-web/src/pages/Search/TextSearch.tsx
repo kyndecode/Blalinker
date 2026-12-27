@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import api from '../../services/api';
 import { getApiErrorMessage } from '../../utils/apiError';
 import { formatLocale } from '../../utils/locale';
-import { categoryLabel } from '../../utils/categories';
+import { categoryLabel, subcategoryLabel } from '../../utils/categories';
 import { MapPin, MessageCircle, UserPlus } from 'lucide-react';
 
 interface SearchItem {
@@ -16,7 +16,7 @@ interface SearchItem {
 }
 interface SearchResponse { data: SearchItem[]; meta: { total: number; page: number; totalPages: number }; didYouMean: string | null }
 interface Suggestions { categories: Array<{ name: string; slug: string }>; services: Array<{ title: string; providers: number }>; cities: Array<{ city: string; providers: number }> }
-interface Category { id: string; name: string; slug: string; children?: Array<{ slug: string }> }
+interface Category { id: string; name: string; slug: string; children?: Array<{ id?: string; name: string; slug: string }> }
 
 const SORTS = ['relevance', 'rating', 'price_asc', 'price_desc', 'distance'] as const;
 
@@ -112,6 +112,12 @@ export default function TextSearch() {
   const unknownCategory = Boolean(category) && categories.length > 0
     && !categories.some((c) => c.slug === category || (c.children ?? []).some((child) => child.slug === category));
   const hasSuggestions = Boolean(s && (s.categories.length || s.services.length || s.cities.length));
+  // C-D6 : catégorie principale de l'adresse (elle-même ou parente de la sous-catégorie choisie) ;
+  // ses sous-catégories sont proposées dans un second choix (le serveur inclut les sous-catégories
+  // d'une catégorie principale).
+  const activeParent = categories.find((c) => c.slug === category || (c.children ?? []).some((child) => child.slug === category));
+  const activeSub = activeParent && activeParent.slug !== category ? category : '';
+  const subcategories = activeParent?.children ?? [];
 
   return (
     <div className="max-w-5xl mx-auto px-4 py-6">
@@ -173,11 +179,20 @@ export default function TextSearch() {
       <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
         <label className="flex items-center gap-2 whitespace-nowrap text-gray-700 dark:text-gray-300">
           {t('text_search.category_label')}
-          <select value={category} onChange={(e) => update({ category: e.target.value || null })} className="input py-1.5">
+          <select value={activeParent?.slug ?? category} onChange={(e) => update({ category: e.target.value || null })} className="input py-1.5">
             <option value="">{t('text_search.category_all')}</option>
             {categories.map((c) => <option key={c.id} value={c.slug}>{categoryLabel(t, c.slug, c.name)}</option>)}
           </select>
         </label>
+        {activeParent && subcategories.length > 0 && (
+          <label className="flex items-center gap-2 whitespace-nowrap text-gray-700 dark:text-gray-300">
+            {t('text_search.subcategory_label')}
+            <select value={activeSub} onChange={(e) => update({ category: e.target.value || activeParent.slug })} className="input py-1.5">
+              <option value="">{t('text_search.subcategory_all')}</option>
+              {subcategories.map((child) => <option key={child.slug} value={child.slug}>{subcategoryLabel(t, child.slug, child.name)}</option>)}
+            </select>
+          </label>
+        )}
         <label className="flex items-center gap-2 whitespace-nowrap text-gray-700 dark:text-gray-300">
           {t('text_search.sort_label')}
           <select value={sort} onChange={(e) => update({ sort: e.target.value })} className="input py-1.5">
