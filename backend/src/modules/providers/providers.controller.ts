@@ -18,6 +18,13 @@ import type {
 } from './providers.schemas';
 import { kycStatusOf } from '../../utils/kyc.util';
 
+/** Un seul service par catégorie et par prestataire (P-D15 : code d'erreur précis). */
+const SERVICE_ALREADY_EXISTS = {
+  error: 'Vous proposez déjà un service dans cette catégorie : modifiez-le plutôt que d’en créer un nouveau.',
+  code: 'SERVICE_ALREADY_EXISTS',
+} as const;
+const serviceCategorySelect = { category: { select: { id: true, name: true, slug: true } } } as const;
+
 /** Son propre compte prestataire, avec l'état de sa pièce d'identité (P-D5, A-D2). */
 function withKycStatus<T extends { profile: Parameters<typeof kycStatusOf>[0] } | null>(account: T) {
   if (!account || !account.profile) return account;
@@ -155,7 +162,7 @@ export const providersController = {
           profile: { select: publicProfileSelect },
           providerProfile: { select: publicProviderProfileSelect },
           services: {
-            where: { isActive: true },
+            where: { isActive: true, archivedAt: null },
             select: {
               id: true, title: true, description: true, priceType: true, price: true, categoryId: true,
               category: { select: { name: true, slug: true } },
@@ -320,8 +327,9 @@ export const providersController = {
   /** GET /providers/me/services */
   async listMyServices(req: Request, res: Response) {
     try {
+      // Services supprimés mais conservés pour l'historique des réservations : jamais listés (P-D4).
       const services = await prisma.providerService.findMany({
-        where: { providerId: req.user!.id },
+        where: { providerId: req.user!.id, archivedAt: null },
         include: { category: { select: { id: true, name: true, slug: true } } },
         orderBy: { createdAt: 'desc' },
       });
@@ -344,23 +352,37 @@ export const providersController = {
         return res.status(404).json({ error: 'Catégorie introuvable ou inactive' });
       }
 
-      const service = await prisma.providerService.create({
-        data: {
-          providerId: req.user!.id,
-          categoryId: payload.categoryId,
-          title: payload.title,
-          description: payload.description,
-          priceType: payload.priceType,
-          price: payload.price !== undefined ? new Prisma.Decimal(payload.price) : undefined,
-          isActive: payload.isActive ?? true,
-        },
-        include: { category: { select: { id: true, name: true, slug: true } } },
+      const fields = {
+        title: payload.title,
+        description: payload.description ?? null,
+        priceType: payload.priceType ?? null,
+        price: payload.price !== undefined ? new Prisma.Decimal(payload.price) : null,
+        isActive: payload.isActive ?? true,
+      };
+      const existing = await prisma.providerService.findUnique({
+        where: { providerId_categoryId: { providerId: req.user!.id, categoryId: payload.categoryId } },
+        select: { id: true, archivedAt: true },
       });
+      if (existing && !existing.archivedAt) return res.status(409).json(SERVICE_ALREADY_EXISTS);
+
+      // Catégorie libérée par la suppression d'un service encore référencé par des réservations
+      // (P-D4) : sa ligne archivée est réutilisée pour le nouveau service (une seule ligne par
+      // catégorie et par prestataire en base ; les réservations gardent leur montant).
+      const service = existing
+        ? await prisma.providerService.update({
+          where: { id: existing.id },
+          data: { ...fields, archivedAt: null },
+          include: serviceCategorySelect,
+        })
+        : await prisma.providerService.create({
+          data: { providerId: req.user!.id, categoryId: payload.categoryId, ...fields },
+          include: serviceCategorySelect,
+        });
 
       return res.status(201).json(service);
     } catch (err: unknown) {
       if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
-        return res.status(409).json({ error: 'Un service existe déjà pour cette catégorie' });
+        return res.status(409).json(SERVICE_ALREADY_EXISTS);
       }
       return res.status(500).json({ error: 'Erreur serveur' });
     }
@@ -373,7 +395,7 @@ export const providersController = {
 
     try {
       const existing = await prisma.providerService.findFirst({
-        where: { id, providerId: req.user!.id },
+        where: { id, providerId: req.user!.id, archivedAt: null },
         select: { id: true },
       });
       if (!existing) {
@@ -406,30 +428,43 @@ export const providersController = {
       return res.json(updated);
     } catch (err: unknown) {
       if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
-        return res.status(409).json({ error: 'Un service existe déjà pour cette catégorie' });
+        return res.status(409).json(SERVICE_ALREADY_EXISTS);
       }
       return res.status(500).json({ error: 'Erreur serveur' });
     }
   },
 
-  /** DELETE /providers/me/services/:id */
+  /**
+   * DELETE /providers/me/services/:id (P-D4) — vraie suppression si aucune réservation ne
+   * référence le service ; sinon archivage (conservé pour l'historique des réservations, masqué
+   * partout, catégorie libérée pour un nouveau service).
+   */
   async deleteMyService(req: Request, res: Response) {
     const { id } = req.params;
     try {
       const existing = await prisma.providerService.findFirst({
-        where: { id, providerId: req.user!.id },
-        select: { id: true },
+        where: { id, providerId: req.user!.id, archivedAt: null },
+        select: { id: true, _count: { select: { bookings: true } } },
       });
       if (!existing) {
         return res.status(404).json({ error: 'Service introuvable' });
       }
 
+      if (existing._count.bookings === 0) {
+        try {
+          await prisma.providerService.delete({ where: { id } });
+          return res.json({ message: 'Service supprimé', deleted: true });
+        } catch (err: unknown) {
+          // Réservation créée entre-temps (clé étrangère) : archivage ci-dessous.
+          if (!(err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2003')) throw err;
+        }
+      }
+
       await prisma.providerService.update({
         where: { id },
-        data: { isActive: false },
+        data: { isActive: false, archivedAt: new Date() },
       });
-
-      return res.json({ message: 'Service supprimé' });
+      return res.json({ message: 'Service supprimé', archived: true });
     } catch {
       return res.status(500).json({ error: 'Erreur serveur' });
     }

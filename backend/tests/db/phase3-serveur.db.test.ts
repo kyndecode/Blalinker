@@ -305,4 +305,53 @@ describeDb('PostgreSQL réel : corrections serveur de la phase 3 (voie D1)', () 
       expect(child.body.data.map((p: { id: string }) => p.id)).not.toContain(ids.pVerified);
     });
   });
+  // ─── P-D15 / P-D4 : services du prestataire ────────────────────────────────
+  describe('P-D15 / P-D4 : doublon et suppression d’un service', () => {
+    const mine = async () => {
+      const res = await request(app).get(api('/providers/me/services')).set(auth(ids.pVerified));
+      expect(res.status).toBe(200);
+      return res.body.data as Array<{ id: string; title: string; categoryId: string }>;
+    };
+    const create = (categoryId: string, title: string) => request(app).post(api('/providers/me/services'))
+      .set(auth(ids.pVerified)).send({ categoryId, title, priceType: 'fixed', price: 12000 });
+
+    it('P-D15 : deuxième service dans la même sous-catégorie : 409 SERVICE_ALREADY_EXISTS', async () => {
+      const res = await create(ids.child, `Autre plomberie ${RUN}`);
+      expect(res.status).toBe(409);
+      expect(res.body.code).toBe('SERVICE_ALREADY_EXISTS');
+      expect(res.body.error).toMatch(/déjà un service dans cette catégorie/);
+    });
+
+    it('P-D4 : service sans réservation : vraiment supprimé, la sous-catégorie est libérée', async () => {
+      const created = await create(ids.child2, `Peinture ${RUN}`);
+      expect(created.status).toBe(201);
+      const del = await request(app).delete(api(`/providers/me/services/${created.body.id}`)).set(auth(ids.pVerified));
+      expect(del.status).toBe(200);
+      expect(del.body).toMatchObject({ deleted: true });
+      expect(await prisma.providerService.findUnique({ where: { id: created.body.id } })).toBeNull();
+      const again = await create(ids.child2, `Peinture murale ${RUN}`);
+      expect(again.status).toBe(201);
+    });
+
+    it('P-D4 : service référencé par des réservations : archivé, masqué, recréable dans la même sous-catégorie', async () => {
+      expect(await prisma.booking.count({ where: { serviceId: ids.serviceVerified } })).toBeGreaterThan(0);
+      const del = await request(app).delete(api(`/providers/me/services/${ids.serviceVerified}`)).set(auth(ids.pVerified));
+      expect(del.status).toBe(200);
+      expect(del.body).toMatchObject({ archived: true });
+      const row = await prisma.providerService.findUniqueOrThrow({ where: { id: ids.serviceVerified } });
+      expect(row.isActive).toBe(false);
+      expect(row.archivedAt).toBeTruthy();
+
+      expect((await mine()).map((s) => s.id)).not.toContain(ids.serviceVerified);
+      const pub = await request(app).get(api(`/providers/${ids.pVerified}`));
+      expect(pub.body.services.map((s: { id: string }) => s.id)).not.toContain(ids.serviceVerified);
+      expect((await request(app).put(api(`/providers/me/services/${ids.serviceVerified}`)).set(auth(ids.pVerified)).send({ isActive: true })).status).toBe(404);
+      expect((await request(app).delete(api(`/providers/me/services/${ids.serviceVerified}`)).set(auth(ids.pVerified))).status).toBe(404);
+
+      const recreated = await create(ids.child, `Plomberie générale ${RUN}`);
+      expect(recreated.status).toBe(201);
+      expect(recreated.body).toMatchObject({ title: `Plomberie générale ${RUN}`, isActive: true, archivedAt: null });
+      expect((await mine()).map((s) => s.title)).toContain(`Plomberie générale ${RUN}`);
+    });
+  });
 });
