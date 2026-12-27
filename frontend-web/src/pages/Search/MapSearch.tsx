@@ -94,6 +94,18 @@ export default function MapSearch() {
   const activeParent = allCategories.find((category) => category.slug === categorySlug) ?? null;
   // Les cartes de prestataires ne reçoivent que les noms en base : traduits via l'arbre.
   const labelOfCategoryName = useMemo(() => categoryNameLabeler(t, allCategories), [t, allCategories]);
+
+  // Autre catégorie principale : la puce de sous-catégorie choisie avant ne vaut plus.
+  useEffect(() => {
+    setFilters((prev) => (prev.category_id === undefined ? prev : { ...prev, category_id: undefined, page: 1 }));
+  }, [categorySlug]);
+
+  // Puce « Tous » d'une catégorie principale : on envoie son identifiant (le serveur inclut ses
+  // sous-catégories) ; avant, aucun filtre : prestataires de toutes les catégories.
+  const searchParams = useMemo(
+    () => ({ ...filters, category_id: filters.category_id ?? activeParent?.id }),
+    [filters, activeParent?.id],
+  );
   const subcategories = activeParent?.children ?? [];
 
   useEffect(() => {
@@ -114,9 +126,11 @@ export default function MapSearch() {
   }, []);
 
   const { data, isLoading, isError } = useQuery({
-    queryKey: ['providers-search', filters],
+    queryKey: ['providers-search', searchParams],
+    // Catégorie demandée mais arbre pas encore chargé : on attend (sinon une recherche sans filtre).
+    enabled: !categorySlug || allCategories.length > 0,
     queryFn: async () => {
-      const response = await api.get('/providers/search', { params: filters });
+      const response = await api.get('/providers/search', { params: searchParams });
       return response.data as {
         data: ProviderSearchResult[];
         meta: { total: number; page: number; totalPages: number };
