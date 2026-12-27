@@ -2,6 +2,7 @@
  * Signalements et litiges (phase 3).
  * - A-D7 : statut de paiement traduit (« paiement encaissé ») et renvoi vers le menu réel
  *   « Transactions » (il n'existe pas d'entrée « Paiements »).
+ * - A-D8 : « Classer sans suite » exige un motif (transmis à l'auteur), affiché ensuite.
  */
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -61,5 +62,48 @@ describe('Signalements : paiement et renvoi (A-D7)', () => {
     const quoted = [...(message.textContent ?? '').matchAll(/«\s*([^»]+?)\s*»/g)].map((m) => m[1]);
     expect(quoted).toContain('Transactions');
     quoted.forEach((name) => expect(MENU_LABELS).toContain(name));
+  });
+});
+
+const plainReport = (over: Record<string, unknown> = {}) => ({
+  id: 'r9', reason: 'fake_profile', description: 'Profil suspect', status: 'pending', createdAt: '2026-12-20T10:00:00.000Z',
+  reporter: { email: 'client@example.test', profile: { firstName: 'Koffi', lastName: 'Yao' } },
+  reported: { email: 'pro@example.test', profile: { firstName: 'Awa', lastName: 'Ndiaye' } },
+  booking: null, ...over,
+});
+
+describe('Classer sans suite motivé (A-D8)', () => {
+  it('motif obligatoire, transmis au serveur avec le statut', async () => {
+    apiMock.get.mockResolvedValue({ data: { data: [plainReport()], meta: { total: 1, totalPages: 1 } } });
+    apiMock.patch.mockResolvedValue({ data: { message: 'Signalement mis à jour' } });
+    renderPage();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Classer sans suite' }));
+    const dialog = screen.getByRole('dialog', { name: 'Classer sans suite' });
+    const confirm = within(dialog).getByRole('button', { name: 'Classer' });
+    expect(confirm).toBeDisabled();
+    expect(within(dialog).getByText('5 caractères minimum.')).toBeInTheDocument();
+    await user.type(within(dialog).getByLabelText(/Motif communiqué/), 'Profil vérifié, aucun manquement.');
+    await user.click(confirm);
+    await waitFor(() => expect(apiMock.patch).toHaveBeenCalledWith('/admin/reports/r9', { status: 'dismissed', reason: 'Profil vérifié, aucun manquement.' }));
+  });
+
+  it('refus du serveur affiché dans la fenêtre (saisie conservée)', async () => {
+    apiMock.get.mockResolvedValue({ data: { data: [plainReport()], meta: { total: 1, totalPages: 1 } } });
+    apiMock.patch.mockRejectedValue({ response: { status: 422, data: { error: 'Données invalides', errors: { reason: ['Motif : 5 caractères minimum.'] } } } });
+    renderPage();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Classer sans suite' }));
+    const dialog = screen.getByRole('dialog', { name: 'Classer sans suite' });
+    await user.type(within(dialog).getByLabelText(/Motif communiqué/), 'Motif valable');
+    await user.click(within(dialog).getByRole('button', { name: 'Classer' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Motif : 5 caractères minimum.');
+  });
+
+  it('motif affiché sur un signalement classé sans suite', async () => {
+    apiMock.get.mockResolvedValue({ data: { data: [plainReport({ status: 'dismissed', resolutionNote: 'Profil vérifié, aucun manquement.' })], meta: { total: 1, totalPages: 1 } } });
+    renderPage();
+    const card = await screen.findByRole('article');
+    expect(card).toHaveTextContent('Motif : Profil vérifié, aucun manquement.');
   });
 });

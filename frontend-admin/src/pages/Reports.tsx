@@ -16,6 +16,8 @@ interface AdminReport {
   reason: string;
   description: string | null;
   status: ReportStatus;
+  /** Motif d'un classement sans suite (contrat serveur A-D8). */
+  resolutionNote?: string | null;
   createdAt: string;
   reporter: Person;
   reported: Person;
@@ -122,13 +124,16 @@ export default function Reports() {
   });
 
   const update = useMutation({
-    mutationFn: ({ id, next }: { id: string; next: ReportStatus }) => api.patch(`/admin/reports/${id}`, { status: next }),
+    // Classement sans suite : motif obligatoire, transmis à l'auteur du signalement (A-D8).
+    mutationFn: ({ id, next, reason }: { id: string; next: ReportStatus; reason?: string }) =>
+      api.patch(`/admin/reports/${id}`, { status: next, ...(reason ? { reason } : {}) }),
     onSuccess: (_r, vars) => {
       toast.success(`Signalement : ${STATUS_LABELS[vars.next].label.toLowerCase()}`);
       setDismissing(null);
       qc.invalidateQueries({ queryKey: ['admin-reports'] });
     },
-    onError: (err) => toast.error(getApiErrorMessage(err)),
+    // Erreur d'un classement sans suite : affichée dans sa fenêtre (restée ouverte, saisie conservée).
+    onError: (err, vars) => { if (vars.next !== 'dismissed') toast.error(getApiErrorMessage(err)); },
   });
 
   if (isForbidden(error)) return <AccessDenied permission="Gérer signalements" />;
@@ -172,6 +177,9 @@ export default function Reports() {
                 </div>
               </div>
               {r.description && <p className="mt-3 whitespace-pre-line text-sm text-gray-700 dark:text-gray-200">{r.description}</p>}
+              {r.status === 'dismissed' && r.resolutionNote && (
+                <p className="mt-2 whitespace-pre-line text-sm text-gray-700 dark:text-gray-300"><span className="text-gray-500 dark:text-gray-400">Motif : </span>{r.resolutionNote}</p>
+              )}
               <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
                 {new Date(r.createdAt).toLocaleString('fr-FR')}
                 {r.booking && <> · Réservation {BOOKING_LABELS[r.booking.status] ?? r.booking.status}{r.booking.amount ? ` · ${Number(r.booking.amount).toLocaleString('fr-FR')} ${r.booking.currency ?? 'XOF'}` : ''}{r.booking.transaction ? ` · paiement ${paymentStatusPhrase(r.booking.transaction.status)}` : ''}</>}
@@ -187,7 +195,7 @@ export default function Reports() {
                   {!disputed && (
                     <>
                       <button onClick={() => update.mutate({ id: r.id, next: 'resolved' })} className="rounded-lg bg-green-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-green-800">Marquer résolu</button>
-                      <button onClick={() => setDismissing(r)} className="rounded-lg border border-gray-200 dark:border-white/15 px-3 py-1.5 text-xs text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-white/5">Classer sans suite</button>
+                      <button onClick={() => { update.reset(); setDismissing(r); }} className="rounded-lg border border-gray-200 dark:border-white/15 px-3 py-1.5 text-xs text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-white/5">Classer sans suite</button>
                     </>
                   )}
                 </div>
@@ -202,11 +210,13 @@ export default function Reports() {
       <ConfirmDialog
         open={Boolean(dismissing)}
         title="Classer sans suite"
-        message="L'auteur du signalement est informé que son signalement est classé sans suite."
+        message="L'auteur du signalement est informé que son signalement est classé sans suite, avec le motif."
         confirmLabel="Classer"
+        reason={{ label: 'Motif communiqué à l’auteur', required: true, minLength: 5, maxLength: 500, placeholder: 'Ex. : vérification faite, aucun manquement constaté.' }}
         busy={update.isPending}
+        error={dismissing && update.isError && update.variables?.next === 'dismissed' ? getApiErrorMessage(update.error) : null}
         onClose={() => setDismissing(null)}
-        onConfirm={() => dismissing && update.mutate({ id: dismissing.id, next: 'dismissed' })}
+        onConfirm={(reason) => dismissing && update.mutate({ id: dismissing.id, next: 'dismissed', reason })}
       />
       <DisputeDialog report={arbitrating} onClose={() => setArbitrating(null)} />
     </div>
