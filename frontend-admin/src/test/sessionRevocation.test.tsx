@@ -120,3 +120,27 @@ describe('rétablissement de la session au chargement', () => {
     expect(await screen.findByText('PAGE PROTÉGÉE')).toBeInTheDocument();
   });
 });
+
+describe('explication conservée jusqu’à l’écran de connexion', () => {
+  it('fin de session imposée : la connexion n’est pas affichée avant le rechargement (le message n’est pas consommé)', async () => {
+    const { Routes, Route } = await import('react-router-dom');
+    const { default: AdminLogin } = await import('../pages/Login');
+    api.defaults.adapter = async (config) => http(401, config, { error: 'Session terminée. Veuillez vous reconnecter.', code: 'SESSION_REVOKED' });
+    render(
+      <MemoryRouter initialEntries={['/users']}>
+        <Routes>
+          <Route path="/login" element={<AdminLogin />} />
+          <Route path="/users" element={<RequireAdmin><p>PAGE PROTÉGÉE</p></RequireAdmin>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(screen.getByText('PAGE PROTÉGÉE')).toBeInTheDocument();
+    await expect(api.get('/admin/users')).rejects.toBeTruthy();
+    // Laisse React terminer la navigation éventuelle vers /login.
+    await new Promise((r) => setTimeout(r, 100));
+    expect(screen.queryByText('PAGE PROTÉGÉE')).not.toBeInTheDocument();
+    // L'écran de connexion de cette page n'a pas été rendu : l'explication attend le rechargement.
+    expect(screen.queryByLabelText('Email administrateur')).not.toBeInTheDocument();
+    expect(sessionStorage.getItem(ADMIN_NOTICE_KEY)).toBe('Votre session a été fermée. Veuillez vous reconnecter.');
+  });
+});

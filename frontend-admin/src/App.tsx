@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { useAdminAuthStore } from './store/adminAuthStore';
-import { restoreAdminSession } from './services/api';
+import { isRedirectingToLogin, restoreAdminSession } from './services/api';
 import AdminLayout  from './components/AdminLayout';
 import Login        from './pages/Login';
 import Dashboard    from './pages/Dashboard';
@@ -37,7 +37,8 @@ export function RequireAdmin({ children }: { children: React.ReactNode }) {
     return () => { active = false; };
   }, [restoring]);
 
-  if (!isAuthenticated || !user) return <Navigate to="/login" replace />;
+  // Fin de session imposée : la page se recharge sur /login (avec son explication) ; rien à afficher d'ici là.
+  if (!isAuthenticated || !user) return isRedirectingToLogin() ? null : <Navigate to="/login" replace />;
   if (!['admin', 'super_admin'].includes(user.role)) return <Navigate to="/login" replace />;
   if (restoring) {
     return (

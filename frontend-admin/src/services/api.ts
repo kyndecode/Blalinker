@@ -158,17 +158,26 @@ function errorCode(error: unknown): string | undefined {
   return typeof code === 'string' ? code : undefined;
 }
 
+let redirectingToLogin = false;
+
+/** Rechargement vers /login en cours : l'interface ne doit plus afficher la connexion entre-temps. */
+export function isRedirectingToLogin(): boolean {
+  return redirectingToLogin;
+}
+
 /**
  * Fin de session locale (jeton en mémoire effacé) et retour à la connexion, avec l'explication
  * affichée une fois sur l'écran de connexion (seulement si une session existait).
+ * Avant : l'écran de connexion s'affichait une première fois (et consommait l'explication) juste
+ * avant le rechargement, qui arrivait donc sur une page de connexion sans message.
  */
 export function endAdminSession(notice: string = SESSION_EXPIRED_NOTICE): void {
   const { user, logout } = useAdminAuthStore.getState();
+  const reload = typeof window !== 'undefined' && window.location.pathname !== '/login';
+  if (reload) redirectingToLogin = true;
   if (user) setAdminSessionNotice(notice);
   logout();
-  if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
-    window.location.href = '/login';
-  }
+  if (reload) window.location.href = '/login';
 }
 
 function postRefresh(legacyRefreshToken: string | null): Promise<string> {
