@@ -7,6 +7,7 @@ import Pagination from '../components/ui/Pagination';
 import { useToast } from '../components/ui/Toast';
 import api from '../services/api';
 import { getApiErrorMessage } from '../utils/apiError';
+import { paymentStatusPhrase } from '../utils/labels';
 
 type ReportStatus = 'pending' | 'reviewed' | 'resolved' | 'dismissed';
 interface Person { email?: string | null; phone?: string | null; role?: string; profile?: { firstName?: string; lastName?: string } | null }
@@ -55,7 +56,7 @@ function DisputeDialog({ report, onClose }: { report: AdminReport | null; onClos
     mutationFn: () => api.post(`/admin/bookings/${report!.booking!.id}/resolve-dispute`, { outcome, note: note.trim() }).then((r) => r.data),
     onSuccess: (res) => {
       toast.success(res?.refundRequired
-        ? `${res.message}. Réservation payée : effectuez le remboursement depuis « Paiements ».`
+        ? `${res.message}. Réservation payée : effectuez le remboursement depuis « Transactions ».`
         : res?.message ?? 'Litige traité');
       qc.invalidateQueries({ queryKey: ['admin-reports'] });
       setNote('');
@@ -173,7 +174,7 @@ export default function Reports() {
               {r.description && <p className="mt-3 whitespace-pre-line text-sm text-gray-700 dark:text-gray-200">{r.description}</p>}
               <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
                 {new Date(r.createdAt).toLocaleString('fr-FR')}
-                {r.booking && <> · Réservation {BOOKING_LABELS[r.booking.status] ?? r.booking.status}{r.booking.amount ? ` · ${Number(r.booking.amount).toLocaleString('fr-FR')} ${r.booking.currency ?? 'XOF'}` : ''}{r.booking.transaction ? ` · paiement ${r.booking.transaction.status}` : ''}</>}
+                {r.booking && <> · Réservation {BOOKING_LABELS[r.booking.status] ?? r.booking.status}{r.booking.amount ? ` · ${Number(r.booking.amount).toLocaleString('fr-FR')} ${r.booking.currency ?? 'XOF'}` : ''}{r.booking.transaction ? ` · paiement ${paymentStatusPhrase(r.booking.transaction.status)}` : ''}</>}
               </p>
               {open && (
                 <div className="mt-3 flex flex-wrap gap-2">

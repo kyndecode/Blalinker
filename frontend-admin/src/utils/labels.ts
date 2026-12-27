@@ -35,3 +35,16 @@ export function paymentMethodLabel(method: string | null | undefined): string {
 export function payoutStatusLabel(status: string): string {
   return PAYOUT_STATUS_LABELS[status] ?? humanize(status);
 }
+
+/** État d'un paiement dans une phrase (« paiement encaissé »), en minuscules. */
+export const PAYMENT_STATUS_PHRASES: Record<string, string> = {
+  pending: 'en attente',
+  processing: 'en cours',
+  completed: 'encaissé',
+  failed: 'échoué',
+  refunded: 'remboursé',
+};
+
+export function paymentStatusPhrase(status: string): string {
+  return PAYMENT_STATUS_PHRASES[status] ?? humanize(status).toLowerCase();
+}
