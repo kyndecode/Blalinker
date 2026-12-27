@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import api from '../../services/api';
+import { useAuthStore } from '../../store/authStore';
 import { formatLocale } from '../../utils/locale';
 
 type BookingStatus =
@@ -49,6 +50,8 @@ export default function BookingsList() {
   const locale = formatLocale(i18n.language);
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState('');
+  // Un prestataire voit le client de chaque mission ; un client voit le prestataire.
+  const isProvider = useAuthStore((s) => s.user?.role) === 'provider';
 
   const { data, isLoading, isError } = useQuery<BookingsResponse>({
     queryKey: ['bookings-list', page, status],
@@ -116,8 +119,9 @@ export default function BookingsList() {
 
       <div className="space-y-3">
         {rows.map((booking) => {
-          const otherParty = booking.provider?.profile ?? booking.client?.profile;
-          const contactName = `${otherParty?.firstName ?? ''} ${otherParty?.lastName ?? ''}`.trim() || t('auth.role_provider');
+          const otherParty = isProvider ? booking.client?.profile : booking.provider?.profile;
+          const contactName = `${otherParty?.firstName ?? ''} ${otherParty?.lastName ?? ''}`.trim()
+            || t(isProvider ? 'auth.role_client' : 'auth.role_provider');
           const serviceName = booking.service?.name ?? booking.service?.title ?? t('common.service');
           const statusClass = STATUS_CLASSES[booking.status] ?? STATUS_CLASSES.pending;
           const statusLabel = t(`booking.status.${booking.status}`, { defaultValue: booking.status });
