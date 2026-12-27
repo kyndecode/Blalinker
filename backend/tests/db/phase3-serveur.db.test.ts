@@ -241,4 +241,46 @@ describeDb('PostgreSQL réel : corrections serveur de la phase 3 (voie D1)', () 
       expect(byType('type.inconnu').i18n).toBeNull();
     });
   });
+  // ─── P-D10 / P-D13 : acceptation d'une date passée, motif de refus ─────────
+  describe('P-D10 / P-D13 : demandes reçues par le prestataire', () => {
+    const booking = (scheduledAt: Date) => prisma.booking.create({
+      data: {
+        clientId: ids.client, providerId: ids.pVerified, serviceId: ids.serviceVerified, status: 'pending',
+        description: `Demande ${RUN}`, scheduledAt, amount: 15000,
+      },
+      select: { id: true },
+    }).then((b) => b.id);
+
+    it('P-D10 : une demande dont la date est passée ne peut plus être acceptée (409 BOOKING_DATE_PASSED)', async () => {
+      const past = await booking(new Date(Date.now() - 2 * 24 * 3600_000));
+      const res = await request(app).put(api(`/bookings/${past}/accept`)).set(auth(ids.pVerified));
+      expect(res.status).toBe(409);
+      expect(res.body.code).toBe('BOOKING_DATE_PASSED');
+      expect((await prisma.booking.findUniqueOrThrow({ where: { id: past } })).status).toBe('pending');
+      // Le refus reste possible.
+      expect((await request(app).put(api(`/bookings/${past}/reject`)).set(auth(ids.pVerified))).status).toBe(200);
+
+      const future = await booking(new Date(FUTURE));
+      expect((await request(app).put(api(`/bookings/${future}/accept`)).set(auth(ids.pVerified))).status).toBe(200);
+    });
+
+    it('P-D13 : refus avec motif facultatif, enregistré et transmis au client', async () => {
+      const id = await booking(new Date(FUTURE));
+      const tooLong = await request(app).put(api(`/bookings/${id}/reject`)).set(auth(ids.pVerified)).send({ reason: 'x'.repeat(501) });
+      expect(tooLong.status).toBe(422);
+      expect(tooLong.body.errors.reason[0]).toMatch(/500 caractères/);
+
+      const res = await request(app).put(api(`/bookings/${id}/reject`)).set(auth(ids.pVerified))
+        .send({ reason: '  Je ne suis pas disponible ce jour-là.  ' });
+      expect(res.status).toBe(200);
+      expect(res.body.cancellationReason).toBe('Je ne suis pas disponible ce jour-là.');
+      const seen = await request(app).get(api(`/bookings/${id}`)).set(auth(ids.client));
+      expect(seen.body).toMatchObject({ status: 'rejected', cancellationReason: 'Je ne suis pas disponible ce jour-là.' });
+
+      expect(await countNotifications(prisma, { userId: ids.client, type: 'booking.rejected', data: { path: ['bookingId'], equals: id } })).toBe(1);
+      const notif = await prisma.notification.findFirstOrThrow({ where: { userId: ids.client, type: 'booking.rejected', data: { path: ['bookingId'], equals: id } } });
+      expect(notif.body).toContain('Je ne suis pas disponible ce jour-là.');
+      expect((notif.data as Record<string, unknown>).reason).toBe('Je ne suis pas disponible ce jour-là.');
+    });
+  });
 });

@@ -7,7 +7,7 @@ import { escapeHtml } from '../../utils/html.util';
 import { publicPersonSelect, toPublicPerson } from '../../utils/serializers';
 import type { Booking, Prisma } from '@prisma/client';
 import { notifyStaff, notifyUser, type NotificationType } from '../notifications/notifications.service';
-import type { CreateBookingInput, DisputeBookingInput } from './bookings.schemas';
+import type { CreateBookingInput, DisputeBookingInput, RejectBookingInput } from './bookings.schemas';
 import { moderationStatus } from '../reviews/reviews.controller';
 
 type BookingStatus = 'pending' | 'accepted' | 'rejected' | 'in_progress' | 'completed' | 'validated' | 'cancelled' | 'disputed';
@@ -266,10 +266,14 @@ interface TransitionRule {
   /** Rôle exigé (403 sinon) ; absent = pas de contrôle de rôle supplémentaire. */
   role?: 'client' | 'provider';
   stamp?: 'startedAt' | 'completedAt' | 'validatedAt';
+  /** La date souhaitée ne doit pas être passée (acceptation d'une demande, P-D10). */
+  futureOnly?: boolean;
 }
 
 export const BOOKING_TRANSITIONS = {
-  accept:   { from: ['pending'],     to: 'accepted',    actor: 'provider', role: 'provider' },
+  // Une demande dont la date est passée ne s'accepte plus (P-D10) : le prestataire la refuse.
+  // Le démarrage n'est pas concerné : démarrer après l'heure prévue est le cas normal.
+  accept:   { from: ['pending'],     to: 'accepted',    actor: 'provider', role: 'provider', futureOnly: true },
   reject:   { from: ['pending'],     to: 'rejected',    actor: 'provider', role: 'provider' },
   start:    { from: ['accepted'],    to: 'in_progress', actor: 'provider', role: 'provider', stamp: 'startedAt' },
   complete: { from: ['in_progress'], to: 'completed',   actor: 'provider', role: 'provider', stamp: 'completedAt' },
@@ -330,8 +334,9 @@ export async function runBookingTransition(
   }
 
   const owner = ownership(rule.actor, userId);
-  const guard = rule.to === 'cancelled' ? [owner, NOT_PAID] : [owner];
   const now = new Date();
+  const guard: Prisma.BookingWhereInput[] = rule.to === 'cancelled' ? [owner, NOT_PAID] : [owner];
+  if (rule.futureOnly) guard.push({ OR: [{ scheduledAt: null }, { scheduledAt: { gte: now } }] });
 
   const updated = await prisma.$transaction(async (tx) => {
     const { count } = await tx.booking.updateMany({
@@ -354,9 +359,19 @@ export async function runBookingTransition(
   if (!updated) {
     const current = await prisma.booking.findFirst({
       where: { id, ...owner },
-      select: { status: true, transaction: { select: { status: true } } },
+      select: { status: true, scheduledAt: true, transaction: { select: { status: true } } },
     });
     if (!current) return { ok: false, httpStatus: 404, body: { error: 'Réservation introuvable' } };
+    if (rule.futureOnly && rule.from.includes(current.status as BookingStatus) && current.scheduledAt && current.scheduledAt < now) {
+      return {
+        ok: false,
+        httpStatus: 409,
+        body: {
+          error: 'La date souhaitée pour cette demande est déjà passée : elle ne peut plus être acceptée. Refusez-la en indiquant un motif au client.',
+          code: 'BOOKING_DATE_PASSED',
+        },
+      };
+    }
     const paid = PAID_STATUSES.includes(current.transaction?.status as 'completed' | 'processing');
     if (rule.to === 'cancelled' && rule.from.includes(current.status as BookingStatus) && paid) {
       return {
@@ -600,8 +615,10 @@ export const bookingsController = {
     return applyTransition(req, res, BOOKING_TRANSITIONS.accept);
   },
 
+  /** PUT /bookings/:id/reject — motif facultatif, transmis au client (P-D13). */
   async reject(req: Request, res: Response) {
-    return applyTransition(req, res, BOOKING_TRANSITIONS.reject);
+    const { reason } = (req.body ?? {}) as RejectBookingInput;
+    return applyTransition(req, res, BOOKING_TRANSITIONS.reject, { cancellationReason: reason ? reason : null });
   },
 
   async start(req: Request, res: Response) {

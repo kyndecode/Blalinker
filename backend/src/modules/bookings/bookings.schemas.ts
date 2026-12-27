@@ -22,3 +22,10 @@ export const disputeBookingSchema = z.object({
 });
 
 export type DisputeBookingInput = z.infer<typeof disputeBookingSchema>;
+
+/** Refus d'une demande par le prestataire : motif facultatif communiqué au client (P-D13). */
+export const rejectBookingSchema = z.object({
+  reason: z.string({ error: 'Motif invalide' }).trim().max(500, 'Motif trop long (500 caractères maximum)').optional(),
+});
+
+export type RejectBookingInput = z.infer<typeof rejectBookingSchema>;

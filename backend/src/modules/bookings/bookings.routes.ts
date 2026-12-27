@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { bookingsController } from './bookings.controller';
 import { authenticate } from '../../middlewares/auth.middleware';
 import { validate, idParam } from '../../middlewares/validate.middleware';
-import { createBookingSchema, disputeBookingSchema } from './bookings.schemas';
+import { createBookingSchema, disputeBookingSchema, rejectBookingSchema } from './bookings.schemas';
 
 const router = Router();
 
@@ -15,7 +15,7 @@ router.get('/', bookingsController.list);
 router.post('/', validate(createBookingSchema), bookingsController.create);
 router.get('/:id', bookingsController.getOne);
 router.put('/:id/accept',   bookingsController.accept);
-router.put('/:id/reject',   bookingsController.reject);
+router.put('/:id/reject',   validate(rejectBookingSchema), bookingsController.reject);
 router.put('/:id/start',    bookingsController.start);
 router.put('/:id/complete', bookingsController.complete);
 router.put('/:id/validate', bookingsController.validate);
