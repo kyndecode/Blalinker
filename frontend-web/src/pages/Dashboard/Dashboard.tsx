@@ -9,6 +9,7 @@ import ProviderVisibilitySteps from '../../components/provider/ProviderVisibilit
 import { CalendarDays, ClipboardList, Compass, Inbox, Search, Settings, User } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatLocale } from '../../utils/locale';
+import { formatDateTime } from '../../utils/dates';
 
 interface Booking {
   id: string;
@@ -163,7 +164,7 @@ export default function Dashboard() {
                       {b.service?.name || t('common.service')} · {name}
                     </p>
                     <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
-                      {b.scheduledAt ? new Date(b.scheduledAt).toLocaleDateString(formatLocale(i18n.language), { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : t('booking.date_tbd')}
+                      {b.scheduledAt ? formatDateTime(b.scheduledAt, formatLocale(i18n.language)) : t('booking.date_tbd')}
                     </p>
                   </div>
                   <span className={`badge ${STATUS_COLORS[b.status] || 'badge-gray'} shrink-0`}>

@@ -11,6 +11,7 @@ import { ReportDialog } from '../../components/report/ReportDialog';
 import { FormMessage } from '../../components/common/FormMessage';
 import { useTranslation } from 'react-i18next';
 import { formatLocale } from '../../utils/locale';
+import { formatDateTime } from '../../utils/dates';
 
 type BookingStatus = 'pending' | 'accepted' | 'rejected' | 'in_progress' | 'completed' | 'validated' | 'cancelled' | 'disputed';
 
@@ -176,11 +177,7 @@ export default function BookingDetail() {
   const canCancel = (status === 'pending' || status === 'accepted') && (isProvider || (isClient && !paid));
   const canReview = isClient && (status === 'completed' || status === 'validated') && !booking.review;
 
-  const scheduledAt = booking.scheduledAt
-    ? new Date(booking.scheduledAt).toLocaleString(locale, {
-        weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit',
-      })
-    : null;
+  const scheduledAt = booking.scheduledAt ? formatDateTime(booking.scheduledAt, locale, { weekday: true }) : null;
 
   const transitionButtons: Array<{ key: Transition; label: string; primary?: boolean; danger?: boolean }> = [];
   if (isProvider && status === 'pending') {
@@ -223,19 +220,25 @@ export default function BookingDetail() {
         <FormMessage tone="success">{notice}</FormMessage>
 
         {currentStep >= 0 && (
-          <ol className="flex items-center" aria-label={t('booking_detail.progress')}>
+          <ol className="grid grid-cols-5" aria-label={t('booking_detail.progress')}>
             {TIMELINE.map((step, i) => {
               const done = i <= currentStep;
+              const current = i === currentStep;
               return (
-                <li key={step.status} className="flex items-center flex-1 last:flex-none" aria-current={i === currentStep ? 'step' : undefined}>
+                <li key={step.status} className="relative flex flex-col items-center text-center" aria-current={current ? 'step' : undefined}>
+                  {/* Trait vers l'étape suivante, du centre de ce rond au centre du suivant. */}
+                  {i < TIMELINE.length - 1 && <span className={`absolute top-3.5 left-1/2 w-full h-0.5 ${i < currentStep ? 'bg-green-500' : 'bg-gray-200 dark:bg-gray-700'}`} aria-hidden="true" />}
                   <span
-                    title={t(step.labelKey)}
-                    className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 text-xs font-bold ${done ? 'bg-green-700 text-white' : 'bg-gray-200 dark:bg-gray-700 text-gray-500'} ${i === currentStep ? 'ring-2 ring-green-400 ring-offset-2 dark:ring-offset-gray-800' : ''}`}
+                    className={`relative w-7 h-7 rounded-full flex items-center justify-center shrink-0 text-xs font-bold ${done ? 'bg-green-700 text-white' : 'bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-300'} ${current ? 'ring-2 ring-green-400 ring-offset-2 dark:ring-offset-gray-800' : ''}`}
+                    aria-hidden="true"
                   >
-                    {done ? <CheckCircle className="w-4 h-4" aria-hidden="true" /> : i + 1}
-                    <span className="sr-only">{t(step.labelKey)}{done ? t('booking_detail.step_done') : ''}</span>
+                    {done ? <CheckCircle className="w-4 h-4" /> : i + 1}
                   </span>
-                  {i < TIMELINE.length - 1 && <span className={`flex-1 h-0.5 mx-1 ${i < currentStep ? 'bg-green-500' : 'bg-gray-200 dark:bg-gray-700'}`} aria-hidden="true" />}
+                  {/* Libellé visible de chaque étape (avant : seulement pour les lecteurs d'écran). */}
+                  <span className={`mt-1.5 px-0.5 text-[11px] sm:text-xs leading-tight break-words ${current ? 'font-semibold text-gray-900 dark:text-white' : 'text-gray-600 dark:text-gray-300'}`}>
+                    {t(step.labelKey)}
+                    {done && <span className="sr-only">{t('booking_detail.step_done')}</span>}
+                  </span>
                 </li>
               );
             })}
@@ -258,7 +261,7 @@ export default function BookingDetail() {
           {scheduledAt && (
             <div>
               <dt className="flex items-center gap-3 text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide"><Calendar className="w-4 h-4 text-green-700 dark:text-green-400 shrink-0" aria-hidden="true" />{t('booking_detail.date')}</dt>
-              <dd className="pl-7 text-sm text-gray-800 dark:text-gray-200 capitalize">{scheduledAt}</dd>
+              <dd className="pl-7 text-sm text-gray-800 dark:text-gray-200">{scheduledAt}</dd>
             </div>
           )}
           {booking.clientAddress && (

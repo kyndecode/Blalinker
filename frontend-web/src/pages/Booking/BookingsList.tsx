@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import api from '../../services/api';
 import { useAuthStore } from '../../store/authStore';
 import { formatLocale } from '../../utils/locale';
+import { formatDateTime } from '../../utils/dates';
 
 type BookingStatus =
   | 'pending'
@@ -141,9 +142,7 @@ export default function BookingsList() {
                     {contactName}
                   </p>
                   <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                    {booking.scheduledAt
-                      ? new Date(booking.scheduledAt).toLocaleString(locale)
-                      : new Date(booking.createdAt).toLocaleString(locale)}
+                    {formatDateTime(booking.scheduledAt ?? booking.createdAt, locale)}
                   </p>
                 </div>
                 <span className={`px-2.5 py-1 rounded-full text-xs font-semibold ${statusClass}`}>
