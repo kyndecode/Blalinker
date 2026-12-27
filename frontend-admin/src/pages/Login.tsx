@@ -101,13 +101,17 @@ export default function AdminLogin() {
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
   // Message laissé par une fin de session (ex. « Votre session a expiré »), affiché une seule fois.
+  // Lu au premier rendu, effacé après l'affichage : en mode strict (développement), React appelle
+  // l'initialiseur deux fois et l'effacer dès la première lecture faisait perdre le message.
   const [sessionNotice] = useState(() => {
     try {
       const notice = sessionStorage.getItem(ADMIN_NOTICE_KEY);
-      sessionStorage.removeItem(ADMIN_NOTICE_KEY);
       return notice ? translateServerMessage(notice, resolveLoginLang()) : '';
     } catch { return ''; }
   });
+  useEffect(() => {
+    try { sessionStorage.removeItem(ADMIN_NOTICE_KEY); } catch { /* stockage indisponible */ }
+  }, []);
   const [loading, setLoading] = useState(false);
   const [slow, setSlow] = useState(false);
   const [otpCode, setOtpCode] = useState('');
