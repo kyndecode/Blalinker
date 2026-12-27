@@ -444,4 +444,19 @@ describeDb('PostgreSQL réel : corrections serveur de la phase 3 (voie D1)', () 
       await prisma.contactRequest.delete({ where: { id: contact.id } });
     });
   });
+  // ─── P-D3 : messages de validation du profil prestataire en français ───────
+  describe('P-D3 : profil prestataire, messages de validation', () => {
+    it('tarif négatif, rayon et expérience invalides : messages français par champ', async () => {
+      const res = await request(app).put(api('/providers/me/profile')).set(auth(ids.pVerified))
+        .send({ hourlyRate: -500, dailyRate: 0, radiusKm: 0, yearsExperience: 99, businessName: 'A', country: 'Côte' });
+      expect(res.status).toBe(422);
+      expect(res.body.errors.hourlyRate).toEqual(['Le tarif horaire doit être supérieur à 0.']);
+      expect(res.body.errors.dailyRate).toEqual(['Le tarif journalier doit être supérieur à 0.']);
+      expect(res.body.errors.radiusKm[0]).toMatch(/rayon/i);
+      expect(res.body.errors.yearsExperience[0]).toMatch(/expérience/i);
+      expect(res.body.errors.businessName[0]).toMatch(/nom commercial/i);
+      expect(res.body.errors.country[0]).toMatch(/pays/i);
+      expect(JSON.stringify(res.body.errors)).not.toMatch(/Too (small|big)|Invalid input|expected /);
+    });
+  });
 });

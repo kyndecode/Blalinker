@@ -12,20 +12,33 @@ export const searchSchema = z.object({
   limit:          z.coerce.number().min(1).max(50).default(20),
 });
 
+/** Montant positif, avec des messages en français (zod répond sinon en anglais technique, P-D3). */
+const rate = (label: string) => z.coerce
+  .number({ error: `${label} : saisissez un nombre.` })
+  .positive(`${label} doit être supérieur à 0.`)
+  .max(100_000_000, `${label} est trop élevé.`);
+
 export const upsertProviderProfileSchema = z.object({
-  businessName: z.string().trim().min(2).max(200).optional(),
-  yearsExperience: z.coerce.number().int().min(0).max(70).optional(),
-  hourlyRate: z.coerce.number().positive().max(100_000_000).optional(),
-  dailyRate: z.coerce.number().positive().max(100_000_000).optional(),
-  currency: z.string().trim().toUpperCase().min(3).max(10).optional(),
-  radiusKm: z.coerce.number().int().min(1).max(200).optional(),
+  businessName: z.string({ error: 'Nom commercial invalide.' }).trim()
+    .min(2, 'Le nom commercial doit contenir au moins 2 caractères.').max(200, 'Le nom commercial est trop long (200 caractères maximum).').optional(),
+  yearsExperience: z.coerce.number({ error: 'Années d’expérience : saisissez un nombre.' })
+    .int('Années d’expérience : saisissez un nombre entier.')
+    .min(0, 'Les années d’expérience ne peuvent pas être négatives.')
+    .max(70, 'Années d’expérience : 70 au maximum.').optional(),
+  hourlyRate: rate('Le tarif horaire').optional(),
+  dailyRate: rate('Le tarif journalier').optional(),
+  currency: z.string({ error: 'Devise invalide.' }).trim().toUpperCase().min(3, 'Devise invalide.').max(10, 'Devise invalide.').optional(),
+  radiusKm: z.coerce.number({ error: 'Rayon d’intervention : saisissez un nombre.' })
+    .int('Rayon d’intervention : saisissez un nombre entier de kilomètres.')
+    .min(1, 'Le rayon d’intervention doit être d’au moins 1 km.')
+    .max(200, 'Le rayon d’intervention ne peut pas dépasser 200 km.').optional(),
   isAvailable: z.coerce.boolean().optional(),
-  bioPro: z.string().trim().max(3000).optional(),
-  city: z.string().trim().max(100).optional(),
-  country: z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/).optional(),
-  address: z.string().trim().max(500).optional(),
-  latitude: z.coerce.number().min(-90).max(90).optional(),
-  longitude: z.coerce.number().min(-180).max(180).optional(),
+  bioPro: z.string({ error: 'Présentation invalide.' }).trim().max(3000, 'La présentation est trop longue (3000 caractères maximum).').optional(),
+  city: z.string({ error: 'Ville invalide.' }).trim().max(100, 'Le nom de la ville est trop long (100 caractères maximum).').optional(),
+  country: z.string({ error: 'Pays invalide.' }).trim().toUpperCase().regex(/^[A-Z]{2}$/, 'Pays invalide : code à 2 lettres attendu.').optional(),
+  address: z.string({ error: 'Adresse invalide.' }).trim().max(500, 'L’adresse est trop longue (500 caractères maximum).').optional(),
+  latitude: z.coerce.number({ error: 'Position invalide.' }).min(-90, 'Position invalide.').max(90, 'Position invalide.').optional(),
+  longitude: z.coerce.number({ error: 'Position invalide.' }).min(-180, 'Position invalide.').max(180, 'Position invalide.').optional(),
 }).refine(
   (input) => (input.latitude === undefined && input.longitude === undefined)
     || (input.latitude !== undefined && input.longitude !== undefined),
