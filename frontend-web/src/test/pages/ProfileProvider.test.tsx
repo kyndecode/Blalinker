@@ -13,6 +13,9 @@
  *   sélectionnables, première sous-catégorie libre choisie par défaut.
  * - P-D5 : aucun état de la vérification d'identité (non envoyée, en attente, refusée + motif) sur
  *   le profil ; seul le badge « Identité vérifiée » existait.
+ * - P-D15 : doublon de service (409 SERVICE_ALREADY_EXISTS) : message précis et liste à jour.
+ * - P-D4 : « Supprimer » un service : la carte disparaît (plus de bascule « Inactif »), message
+ *   « Service supprimé », sous-catégorie de nouveau disponible.
  */
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -23,8 +26,8 @@ import { useAuthStore } from '../../store/authStore';
 import { tr, trRx } from '../tr';
 
 const { getMock, putMock, postMock } = vi.hoisted(() => ({ getMock: vi.fn(), putMock: vi.fn(), postMock: vi.fn() }));
-const { postFormMock } = vi.hoisted(() => ({ postFormMock: vi.fn() }));
-vi.mock('../../services/api', () => ({ default: { get: getMock, patch: vi.fn(), post: postMock, put: putMock, delete: vi.fn(), postForm: postFormMock } }));
+const { postFormMock, deleteMock } = vi.hoisted(() => ({ postFormMock: vi.fn(), deleteMock: vi.fn() }));
+vi.mock('../../services/api', () => ({ default: { get: getMock, patch: vi.fn(), post: postMock, put: putMock, delete: deleteMock, postForm: postFormMock } }));
 
 const CATEGORIES = [
   { id: 'c-bat', name: 'Bâtiment & Travaux', slug: 'batiment', children: [
@@ -33,11 +36,11 @@ const CATEGORIES = [
   ] },
 ];
 
-function mockProvider({ verified = false, services = [] as unknown[], profile = {} as Record<string, unknown> } = {}) {
+function mockProvider({ verified = false, services = [] as unknown[] | (() => unknown[]), profile = {} as Record<string, unknown> } = {}) {
   getMock.mockImplementation((url: string) => {
     if (url === '/users/me') return Promise.resolve({ data: { firstName: 'Awa', lastName: 'Koné', email: 'awa@example.test', role: 'provider', isVerified: verified } });
     if (url === '/providers/me/profile') return Promise.resolve({ data: { providerProfile: { businessName: 'Awa Services' }, profile } });
-    if (url === '/providers/me/services') return Promise.resolve({ data: { data: services } });
+    if (url === '/providers/me/services') return Promise.resolve({ data: { data: typeof services === 'function' ? services() : services } });
     if (url === '/categories') return Promise.resolve({ data: CATEGORIES });
     if (url === '/payouts/me/balance') return Promise.resolve({ data: { available: 0, held: 0, pendingWithdrawal: 0, currency: 'XOF' } });
     if (url === '/payouts/me') return Promise.resolve({ data: { data: [] } });
@@ -209,5 +212,49 @@ describe('profil prestataire : état de la vérification d’identité (P-D5)', 
     fireEvent.change(kycInput, { target: { files: [new File(['x'], 'piece.png', { type: 'image/png' })] } });
     expect(await screen.findByText(tr('profile.kyc_state.pending'))).toBeInTheDocument();
     expect(screen.queryByText(tr('profile.kyc_state.rejected'))).not.toBeInTheDocument();
+  });
+});
+
+describe('profil prestataire : doublon et suppression d’un service (P-D15, P-D4)', () => {
+  const PLUMBING_SERVICE = { id: 'sv1', title: 'Réparation de fuite', price: 15000, isActive: true, category: { id: 's-plomb', name: 'Plomberie', slug: 'plomberie' } };
+  const DUPLICATE = 'Vous proposez déjà un service dans cette catégorie : modifiez-le plutôt que d’en créer un nouveau.';
+
+  it('doublon refusé par le serveur : message précis, liste rechargée, sous-catégorie signalée', async () => {
+    let created = false;
+    mockProvider({ services: () => (created ? [PLUMBING_SERVICE] : []) });
+    postMock.mockImplementation(() => {
+      created = true; // service créé entre-temps (autre onglet) : le serveur refuse le doublon
+      return Promise.reject({ response: { status: 409, data: { code: 'SERVICE_ALREADY_EXISTS', error: DUPLICATE } } });
+    });
+    const user = userEvent.setup();
+    renderProfile();
+    const select = await screen.findByLabelText(tr('profile.category')) as HTMLSelectElement;
+    await waitFor(() => expect(select.value).toBe('s-plomb'));
+    await user.type(screen.getByLabelText(tr('profile.service_title')), 'Fuite');
+    await user.type(screen.getByLabelText(tr('service_edit.field_price')), '15000');
+    await user.click(screen.getByRole('button', { name: tr('profile.add_service') }));
+    expect(await screen.findByText(DUPLICATE)).toBeInTheDocument();
+    const taken = await within(select).findByRole('option', { name: new RegExp(`Plomberie.*${tr('profile.category_taken').replace(/[()]/g, '\\$&')}`) });
+    expect(taken).toBeDisabled();
+  });
+
+  it('suppression : carte retirée, « Service supprimé » annoncé, sous-catégorie libérée', async () => {
+    let deleted = false;
+    mockProvider({ services: () => (deleted ? [] : [PLUMBING_SERVICE]) });
+    deleteMock.mockImplementation(() => { deleted = true; return Promise.resolve({ data: { message: 'Service archivé', archived: true } }); });
+    const user = userEvent.setup();
+    renderProfile();
+    expect(await screen.findByText('Réparation de fuite')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: tr('common.delete') }));
+    const dialog = screen.getByRole('dialog', { name: tr('profile.delete_service_title') });
+    await user.click(within(dialog).getByRole('button', { name: tr('common.delete') }));
+    expect(deleteMock).toHaveBeenCalledWith('/providers/me/services/sv1');
+    expect(await screen.findByText(tr('profile.service_deleted'))).toBeInTheDocument();
+    expect(screen.queryByText('Réparation de fuite')).not.toBeInTheDocument();
+    expect(screen.queryByText(tr('profile.service_inactive'))).not.toBeInTheDocument();
+    const select = screen.getByLabelText(tr('profile.category')) as HTMLSelectElement;
+    const plumbing = within(select).getByRole('option', { name: /Plomberie/ });
+    expect(plumbing).toBeEnabled();
+    expect(plumbing).not.toHaveTextContent(tr('profile.category_taken'));
   });
 });

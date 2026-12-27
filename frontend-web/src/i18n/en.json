@@ -251,7 +251,8 @@
       "GOOGLE_LOGIN_ADMIN_FORBIDDEN": "Google sign-in is not allowed for this account.",
       "SESSION_CLOSED": "Your session was closed. Please sign in again.",
       "BOOKING_DATE_PASSED": "The requested date for this request has already passed: it can no longer be accepted. Decline it and give the client a reason.",
-      "SESSION_REVOKED": "Your session has been closed. Please sign in again."
+      "SESSION_REVOKED": "Your session has been closed. Please sign in again.",
+      "SERVICE_ALREADY_EXISTS": "You already offer a service in this subcategory: edit it instead of creating a new one."
     }
   },
   "offline": "Connection lost. Data may not be up to date.",
@@ -975,7 +976,8 @@
       "rejected": "Identity document declined: please send a new one.",
       "verified": "Identity verified: your profile can appear in search results."
     },
-    "kyc_reason": "Reason: {{reason}}"
+    "kyc_reason": "Reason: {{reason}}",
+    "service_deleted": "Service deleted."
   },
   "booking_new": {
     "no_provider_title": "Choose a provider first",

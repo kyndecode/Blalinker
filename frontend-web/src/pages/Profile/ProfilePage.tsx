@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ServiceEditDialog from '../../components/provider/ServiceEditDialog';
 import { ConfirmDialog } from '../../components/booking/BookingDialogs';
-import { classifyApiError, getApiErrorMessage } from '../../utils/apiError';
+import { classifyApiError, getApiErrorCode, getApiErrorMessage } from '../../utils/apiError';
 import { applyServerFieldErrors, focusFirstInvalidSoon } from '../../utils/formErrors';
 import { FormMessage } from '../../components/common/FormMessage';
 import { useForm } from 'react-hook-form';
@@ -207,6 +207,7 @@ export default function ProfilePage() {
   const [serviceLoading, setServiceLoading] = useState(false);
   const [serviceSaving, setServiceSaving] = useState(false);
   const [serviceError, setServiceError] = useState('');
+  const [serviceNotice, setServiceNotice] = useState('');
   const [serviceForm, setServiceForm] = useState<ProviderServiceCreateInput>({
     categoryId: '',
     title: '',
@@ -509,6 +510,7 @@ export default function ProfilePage() {
 
     setServiceSaving(true);
     setServiceError('');
+    setServiceNotice('');
     try {
       await api.post('/providers/me/services', {
         categoryId: serviceForm.categoryId,
@@ -526,6 +528,9 @@ export default function ProfilePage() {
       }));
       await loadProviderData();
     } catch (error: unknown) {
+      // P-D15 : doublon (service créé entre-temps, par exemple dans un autre onglet) : la liste est
+      // rechargée pour que la sous-catégorie apparaisse comme déjà proposée.
+      if (getApiErrorCode(error) === 'SERVICE_ALREADY_EXISTS') await loadProviderData();
       setServiceError(getApiErrorMessage(error, t('profile.service_create_error')));
     } finally {
       setServiceSaving(false);
@@ -533,6 +538,7 @@ export default function ProfilePage() {
   };
 
   const toggleService = async (service: ProviderService) => {
+    setServiceNotice('');
     try {
       await api.put(`/providers/me/services/${service.id}`, {
         isActive: !service.isActive,
@@ -544,8 +550,8 @@ export default function ProfilePage() {
   };
 
   // Modification et suppression via des fenêtres accessibles (plus d'invites du navigateur).
-  const editService = (service: ProviderService) => { setServiceDialogError(null); setEditingService(service); };
-  const removeService = (service: ProviderService) => { setServiceDialogError(null); setDeletingService(service); };
+  const editService = (service: ProviderService) => { setServiceDialogError(null); setServiceNotice(''); setEditingService(service); };
+  const removeService = (service: ProviderService) => { setServiceDialogError(null); setServiceNotice(''); setDeletingService(service); };
 
   const saveService = async (values: { title: string; description?: string; price: number }) => {
     if (!editingService) return;
@@ -566,7 +572,12 @@ export default function ProfilePage() {
     setServiceDialogBusy(true);
     try {
       await api.delete(`/providers/me/services/${deletingService.id}`);
+      // P-D4 : supprimé ou archivé par le serveur, le service disparaît de la liste (plus de bascule
+      // « Inactif ») et sa sous-catégorie redevient disponible.
+      const removedId = deletingService.id;
       setDeletingService(null);
+      setServices((prev) => prev.filter((service) => service.id !== removedId));
+      setServiceNotice(t('profile.service_deleted'));
       await loadProviderData();
     } catch (error: unknown) {
       setServiceDialogError(getApiErrorMessage(error, t('profile.service_delete_error')));
@@ -883,6 +894,7 @@ export default function ProfilePage() {
             <h2 className="text-base font-semibold text-gray-900 dark:text-white mb-4">{t('profile.services_title')}</h2>
 
             <FormMessage tone="error" className="mb-4">{serviceError}</FormMessage>
+            <FormMessage tone="success" className="mb-4">{serviceError ? null : serviceNotice}</FormMessage>
 
             <div className="grid md:grid-cols-2 gap-3">
               <div className="md:col-span-2">

@@ -22,6 +22,13 @@ beforeAll(async () => {
 afterEach(async () => { await i18next.changeLanguage('fr'); });
 
 describe('site en anglais', () => {
+  it('P-D15 : 409 SERVICE_ALREADY_EXISTS traduit (au lieu de « information changed in the meantime »)', async () => {
+    await i18next.changeLanguage('en');
+    const msg = getApiErrorMessage(httpError(409, { error: 'Vous proposez déjà un service dans cette catégorie.', code: 'SERVICE_ALREADY_EXISTS' }));
+    expect(msg).toBe(en.errors.codes.SERVICE_ALREADY_EXISTS);
+    expect(msg).not.toBe(en.errors.conflict);
+  });
+
   it('P-D10 : 409 BOOKING_DATE_PASSED traduit (au lieu du message générique des conflits)', async () => {
     await i18next.changeLanguage('en');
     const msg = getApiErrorMessage(httpError(409, { error: 'La date souhaitée pour cette demande est déjà passée.', code: 'BOOKING_DATE_PASSED' }));
