@@ -47,11 +47,16 @@ const who = (p: Person) => {
 function DisputeDialog({ report, onClose }: { report: AdminReport | null; onClose: () => void }) {
   const qc = useQueryClient();
   const toast = useToast();
-  const [outcome, setOutcome] = useState<'validate' | 'cancel'>('validate');
+  // Aucune décision pré-cochée (E5) : valider libère les fonds, annuler rembourse ; le membre
+  // choisit explicitement à chaque litige. La fenêtre est recréée à chaque ouverture (clé du
+  // litige dans la page), donc rien n'est conservé d'un litige à l'autre.
+  const [outcome, setOutcome] = useState<'validate' | 'cancel' | null>(null);
   const [note, setNote] = useState('');
   // Bouton toujours actif : un envoi incomplet explique quoi faire et place le focus sur le champ.
   const [tried, setTried] = useState(false);
   const noteRef = useRef<HTMLTextAreaElement>(null);
+  const firstOutcomeRef = useRef<HTMLInputElement>(null);
+  const outcomeError = tried && !outcome ? 'Choisissez une décision.' : null;
   const noteError = tried && note.trim().length < 5 ? 'Justifiez la décision (5 caractères minimum).' : null;
   // « Payée » seulement pour un paiement encaissé : le serveur ne libère que ceux-là (A-D14).
   // Paiement en cours : les fonds seront libérés à l'encaissement, jamais annoncés comme libérés.
@@ -94,22 +99,24 @@ function DisputeDialog({ report, onClose }: { report: AdminReport | null; onClos
       <form
         onSubmit={(e) => {
           e.preventDefault();
+          if (!outcome) { setTried(true); firstOutcomeRef.current?.focus(); return; }
           if (note.trim().length < 5) { setTried(true); noteRef.current?.focus(); return; }
           if (!resolve.isPending) resolve.mutate();
         }}
         className="space-y-3"
         noValidate
       >
-        <fieldset className="space-y-2">
+        <fieldset className="space-y-2" aria-describedby={outcomeError ? 'dispute-outcome-error' : undefined}>
           <legend className="mb-1 text-sm font-medium text-gray-700 dark:text-gray-200">Décision</legend>
           <label className="flex items-start gap-2 text-sm">
-            <input type="radio" name="outcome" checked={outcome === 'validate'} onChange={() => setOutcome('validate')} className="mt-1" />
+            <input ref={firstOutcomeRef} type="radio" name="outcome" checked={outcome === 'validate'} onChange={() => setOutcome('validate')} aria-invalid={Boolean(outcomeError)} className="mt-1" />
             <span>Mission réalisée : valider{paid ? ' et libérer les fonds au prestataire' : inProgress ? ' (fonds libérés à l’encaissement du paiement)' : ''}</span>
           </label>
           <label className="flex items-start gap-2 text-sm">
-            <input type="radio" name="outcome" checked={outcome === 'cancel'} onChange={() => setOutcome('cancel')} className="mt-1" />
+            <input type="radio" name="outcome" checked={outcome === 'cancel'} onChange={() => setOutcome('cancel')} aria-invalid={Boolean(outcomeError)} className="mt-1" />
             <span>Mission non réalisée : annuler{paid ? ' (remboursement à effectuer ensuite)' : ''}</span>
           </label>
+          {outcomeError && <p id="dispute-outcome-error" role="alert" className="text-xs text-red-600 dark:text-red-400">{outcomeError}</p>}
         </fieldset>
         <div>
           <label htmlFor="dispute-note" className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-200">Justification (journalisée)</label>
@@ -237,7 +244,8 @@ export default function Reports() {
         onClose={() => setDismissing(null)}
         onConfirm={(reason) => dismissing && update.mutate({ id: dismissing.id, next: 'dismissed', reason })}
       />
-      <DisputeDialog report={arbitrating} onClose={() => setArbitrating(null)} />
+      {/* Clé du litige : fenêtre recréée à chaque ouverture, aucune décision conservée (E5). */}
+      <DisputeDialog key={arbitrating?.id ?? 'ferme'} report={arbitrating} onClose={() => setArbitrating(null)} />
     </div>
   );
 }

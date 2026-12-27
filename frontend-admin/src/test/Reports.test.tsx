@@ -133,6 +133,8 @@ describe('arbitrage selon l’état réel du paiement (A-D14)', () => {
     expect(within(dialog).getByLabelText(/fonds libérés à l’encaissement/)).toBeInTheDocument();
 
     apiMock.post.mockResolvedValue({ data: { message: 'Mission validée', status: 'validated', paymentStatus: 'processing', fundsReleased: false } });
+    // Aucune décision pré-cochée (E5) : le choix est explicite.
+    await user.click(within(dialog).getByLabelText(/Mission réalisée/));
     await user.type(within(dialog).getByLabelText(/Justification/), 'Travail constaté sur photos');
     await user.click(within(dialog).getByRole('button', { name: 'Confirmer la décision' }));
     const message = await screen.findByText(/Mission validée/);
@@ -143,6 +145,7 @@ describe('arbitrage selon l’état réel du paiement (A-D14)', () => {
   it('validation d’un paiement encaissé : fonds libérés confirmés par le serveur', async () => {
     const { user, dialog } = await openDispute('completed');
     apiMock.post.mockResolvedValue({ data: { message: 'Mission validée', status: 'validated', paymentStatus: 'completed', fundsReleased: true } });
+    await user.click(within(dialog).getByLabelText(/Mission réalisée/));
     await user.type(within(dialog).getByLabelText(/Justification/), 'Travail constaté sur photos');
     await user.click(within(dialog).getByRole('button', { name: 'Confirmer la décision' }));
     expect(await screen.findByText(/Mission validée/)).toHaveTextContent(/fonds libérés au prestataire/);
@@ -158,7 +161,7 @@ describe('arbitrage : message fidèle à la réponse réelle du serveur (A-D14)'
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Arbitrer le litige' }));
     const dialog = screen.getByRole('dialog', { name: 'Arbitrer le litige' });
-    if (outcome === 'cancel') await user.click(within(dialog).getByLabelText(/Mission non réalisée/));
+    await user.click(within(dialog).getByLabelText(outcome === 'cancel' ? /Mission non réalisée/ : /Mission réalisée/));
     await user.type(within(dialog).getByLabelText(/Justification/), 'Décision motivée');
     await user.click(within(dialog).getByRole('button', { name: 'Confirmer la décision' }));
     const status = await screen.findByText(new RegExp(String(data.message).slice(0, 15)));
@@ -197,5 +200,62 @@ describe('arbitrage : message fidèle à la réponse réelle du serveur (A-D14)'
       message: 'Réservation annulée', status: 'cancelled', refundRequired: true, paymentStatus: 'completed', fundsReleased: false,
     });
     expect(text).toMatch(/Réservation payée : effectuez le remboursement depuis « Transactions »/);
+  });
+});
+
+/** E5 (A-D17) : chaque ouverture de l'arbitrage repart de zéro, aucune décision pré-cochée. */
+describe('arbitrage : aucune décision conservée d’un litige à l’autre (E5)', () => {
+  const radios = (dialog: HTMLElement) => within(dialog).getAllByRole('radio') as HTMLInputElement[];
+
+  it('après « annuler » sur un litige, le litige suivant s’ouvre sans décision cochée', async () => {
+    apiMock.get.mockResolvedValue({ data: { data: [report('r1', 'completed'), report('r2', 'completed')], meta: { total: 2, totalPages: 1 } } });
+    apiMock.post.mockReset();
+    apiMock.post.mockResolvedValue({ data: { message: 'Réservation annulée', status: 'cancelled', refundRequired: true } });
+    renderPage();
+    const user = userEvent.setup();
+    const [first] = await screen.findAllByRole('button', { name: 'Arbitrer le litige' });
+    await user.click(first);
+    let dialog = screen.getByRole('dialog', { name: 'Arbitrer le litige' });
+    expect(radios(dialog).some((r) => r.checked)).toBe(false);
+    await user.click(within(dialog).getByLabelText(/Mission non réalisée/));
+    await user.type(within(dialog).getByLabelText(/Justification/), 'Absence confirmée');
+    await user.click(within(dialog).getByRole('button', { name: 'Confirmer la décision' }));
+    await waitFor(() => expect(apiMock.post).toHaveBeenCalledWith('/admin/bookings/b-r1/resolve-dispute', { outcome: 'cancel', note: 'Absence confirmée' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Arbitrer le litige' })).not.toBeInTheDocument());
+
+    const buttons = await screen.findAllByRole('button', { name: 'Arbitrer le litige' });
+    await user.click(buttons[1]);
+    dialog = screen.getByRole('dialog', { name: 'Arbitrer le litige' });
+    expect(radios(dialog).some((r) => r.checked)).toBe(false);
+    expect(within(dialog).getByLabelText(/Justification/)).toHaveValue('');
+  });
+
+  it('fenêtre fermée sans confirmer puis rouverte : choix et justification effacés', async () => {
+    apiMock.get.mockResolvedValue({ data: { data: [report('r1', 'processing')], meta: { total: 1, totalPages: 1 } } });
+    renderPage();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Arbitrer le litige' }));
+    let dialog = screen.getByRole('dialog', { name: 'Arbitrer le litige' });
+    await user.click(within(dialog).getByLabelText(/Mission non réalisée/));
+    await user.type(within(dialog).getByLabelText(/Justification/), 'Brouillon');
+    await user.click(within(dialog).getByRole('button', { name: 'Annuler' }));
+    await user.click(await screen.findByRole('button', { name: 'Arbitrer le litige' }));
+    dialog = screen.getByRole('dialog', { name: 'Arbitrer le litige' });
+    expect(radios(dialog).some((r) => r.checked)).toBe(false);
+    expect(within(dialog).getByLabelText(/Justification/)).toHaveValue('');
+  });
+
+  it('décision obligatoire : sans choix, rien n’est envoyé et le choix est demandé', async () => {
+    apiMock.get.mockResolvedValue({ data: { data: [report('r1', 'completed')], meta: { total: 1, totalPages: 1 } } });
+    apiMock.post.mockReset();
+    renderPage();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Arbitrer le litige' }));
+    const dialog = screen.getByRole('dialog', { name: 'Arbitrer le litige' });
+    await user.type(within(dialog).getByLabelText(/Justification/), 'Décision motivée');
+    await user.click(within(dialog).getByRole('button', { name: 'Confirmer la décision' }));
+    expect(await within(dialog).findByText('Choisissez une décision.')).toBeInTheDocument();
+    expect(apiMock.post).not.toHaveBeenCalled();
+    expect(radios(dialog)[0]).toHaveFocus();
   });
 });
