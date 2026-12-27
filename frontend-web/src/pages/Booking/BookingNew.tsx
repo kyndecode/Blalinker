@@ -243,6 +243,7 @@ export default function BookingNew() {
             <Input
               id="booking-address"
               label={t('booking.address')}
+              requiredMark
               placeholder={t('booking_new.address_placeholder')}
               helperText={t('booking_new.address_help')}
               error={errors.address?.message}

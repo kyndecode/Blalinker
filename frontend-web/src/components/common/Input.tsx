@@ -4,10 +4,15 @@ interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   label?:      string;
   error?:      string;
   helperText?: string;
+  /**
+   * Champ obligatoire contrôlé par le formulaire (pas par le navigateur) : astérisque et
+   * aria-required, sans l'attribut « required » natif dont la bulle remplacerait le message du site.
+   */
+  requiredMark?: boolean;
 }
 
 export const Input = forwardRef<HTMLInputElement, InputProps>(
-  ({ label, error, helperText, id, className = '', ...props }, ref) => {
+  ({ label, error, helperText, requiredMark = false, id, className = '', ...props }, ref) => {
     const inputId = id || label?.toLowerCase().replace(/\s/g, '-');
 
     return (
@@ -15,7 +20,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
         {label && (
           <label htmlFor={inputId} className="text-sm font-medium text-gray-700 dark:text-gray-300">
             {label}
-            {props.required && <span className="text-red-500 ml-1" aria-hidden="true">*</span>}
+            {(props.required || requiredMark) && <span className="text-red-500 ml-1" aria-hidden="true">*</span>}
           </label>
         )}
         <input
@@ -23,6 +28,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
           id={inputId}
           className={`input ${error ? 'input-error' : ''} ${className}`}
           aria-invalid={!!error}
+          aria-required={requiredMark || undefined}
           aria-describedby={error ? `${inputId}-error` : helperText ? `${inputId}-helper` : undefined}
           {...props}
         />

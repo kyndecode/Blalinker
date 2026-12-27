@@ -98,4 +98,15 @@ describe('nouvelle réservation : cas limites (E2E-12, E2E-18)', () => {
     expect(await screen.findByText(tr('booking_new.no_provider_title'))).toBeInTheDocument();
     expect(screen.queryByLabelText(/Date et heure/)).not.toBeInTheDocument();
   });
+
+  it('adresse d’intervention obligatoire : astérisque comme les autres champs et aria-required (C-D7)', async () => {
+    renderPage();
+    await screen.findByRole('option', { name: /Plomberie/ });
+    const address = screen.getByLabelText(new RegExp(tr('booking.address')));
+    expect(address).toHaveAttribute('aria-required', 'true');
+    const label = document.querySelector('label[for="booking-address"]') as HTMLElement;
+    expect(label.textContent).toMatch(/\*$/);
+    // Pas d'attribut « required » natif : la bulle du navigateur ne remplace pas le message du site.
+    expect(address).not.toHaveAttribute('required');
+  });
 });
