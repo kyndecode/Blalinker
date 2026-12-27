@@ -35,6 +35,16 @@ export function servicesLabel(count: number): string {
   return count === 1 ? '1 prestation' : `${count} prestations`;
 }
 
+/**
+ * Catégorie principale : ses prestations directes ET celles de ses sous-catégories
+ * (avant : « 1 prestation » alors que les sous-catégories en comptaient 12).
+ */
+export function rootServicesLabel(direct: number, inSubcategories: number): string {
+  if (inSubcategories <= 0) return servicesLabel(direct);
+  if (direct <= 0) return `${servicesLabel(inSubcategories)} dans les sous-catégories`;
+  return `${servicesLabel(direct + inSubcategories)} (${direct} ${direct === 1 ? 'directe' : 'directes'}, ${inSubcategories} dans les sous-catégories)`;
+}
+
 /** « 1 sous-catégorie », « 3 sous-catégories ». */
 export function subcategoriesLabel(count: number): string {
   return count === 1 ? '1 sous-catégorie' : `${count} sous-catégories`;
@@ -263,7 +273,13 @@ export default function Categories() {
   const switchOpen = (id: string) => setOpen((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
 
   // Ligne d'information : passe à la ligne (adresses longues coupées) pour que la position reste visible.
-  const info = (c: Category) => `Adresse /${c.slug} · ${servicesLabel(c._count?.services ?? 0)} · Position ${c.sortOrder}`;
+  const count = (c: Category) => c._count?.services ?? 0;
+  const info = (c: Category, children?: Category[]) => {
+    const services = children
+      ? rootServicesLabel(count(c), children.reduce((sum, child) => sum + count(child), 0))
+      : servicesLabel(count(c));
+    return `Adresse /${c.slug} · ${services} · Position ${c.sortOrder}`;
+  };
 
   // « Modifier » principal, « Activer / Désactiver » secondaire, « Supprimer » à part et marqué dangereux.
   const actions = (c: Category) => {
@@ -346,7 +362,7 @@ export default function Categories() {
                         <StatusBadge active={root.isActive} />
                         {root.isActive && <HomeBadge />}
                       </div>
-                      <p className="mt-1 break-words text-xs text-gray-500 dark:text-gray-400">{info(root)}</p>
+                      <p className="mt-1 break-words text-xs text-gray-500 dark:text-gray-400">{info(root, children)}</p>
                     </div>
                   </div>
                   {actions(root)}

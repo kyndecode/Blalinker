@@ -12,7 +12,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const apiMock = vi.hoisted(() => ({ get: vi.fn(), put: vi.fn(), post: vi.fn(), delete: vi.fn() }));
 vi.mock('../services/api', () => ({ default: apiMock }));
 
-import Categories, { servicesLabel, subcategoriesLabel } from '../pages/Categories';
+import Categories, { rootServicesLabel, servicesLabel, subcategoriesLabel } from '../pages/Categories';
 import { ToastProvider } from '../components/ui/Toast';
 
 const cat = (id: string, name: string, slug: string, iconUrl: string | null, sortOrder: number, parentId: string | null = null, services = 0, isActive = true) =>
@@ -51,6 +51,16 @@ describe('libellés', () => {
     expect(subcategoriesLabel(1)).toBe('1 sous-catégorie');
     expect(subcategoriesLabel(2)).toBe('2 sous-catégories');
   });
+
+  // A-D10 (phase 3) : « 1 prestation » affiché alors que les sous-catégories en comptaient 12.
+  it('catégorie principale : total avec la part des sous-catégories', () => {
+    expect(rootServicesLabel(1, 12)).toBe('13 prestations (1 directe, 12 dans les sous-catégories)');
+    expect(rootServicesLabel(2, 1)).toBe('3 prestations (2 directes, 1 dans les sous-catégories)');
+    expect(rootServicesLabel(0, 12)).toBe('12 prestations dans les sous-catégories');
+    expect(rootServicesLabel(0, 1)).toBe('1 prestation dans les sous-catégories');
+    expect(rootServicesLabel(4, 0)).toBe('4 prestations');
+    expect(rootServicesLabel(0, 0)).toBe('Aucune prestation');
+  });
 });
 
 describe('organisation de la page', () => {
@@ -63,7 +73,8 @@ describe('organisation de la page', () => {
     const batiment = headings[0].closest('article') as HTMLElement;
     expect(within(batiment).getByText('Active')).toBeInTheDocument();
     expect(within(batiment).getByText('Visible sur l’accueil')).toBeInTheDocument();
-    expect(within(batiment).getByText('Adresse /batiment · 1 prestation · Position 1')).toBeInTheDocument();
+    // 1 prestation directe + Plomberie (5) + Électricité (3).
+    expect(within(batiment).getByText('Adresse /batiment · 9 prestations (1 directe, 8 dans les sous-catégories) · Position 1')).toBeInTheDocument();
     const education = headings[2].closest('article') as HTMLElement;
     expect(within(education).getByText('Inactive')).toBeInTheDocument();
     expect(within(education).queryByText('Visible sur l’accueil')).toBeNull();
