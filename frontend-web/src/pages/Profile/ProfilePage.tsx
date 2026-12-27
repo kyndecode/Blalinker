@@ -11,7 +11,7 @@ import { useAuthStore } from '../../store/authStore';
 import { Input } from '../../components/common/Input';
 import { Button } from '../../components/common/Button';
 import api from '../../services/api';
-import { BadgeCheck, MapPin } from 'lucide-react';
+import { AlertTriangle, BadgeCheck, Clock, Info, MapPin, type LucideIcon } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
@@ -103,6 +103,16 @@ interface ProviderProfileData {
   bioPro?: string | null;
 }
 
+/** État de la pièce d'identité renvoyé par `/providers/me/profile` (`profile.kycStatus`, P-D5). */
+type KycStatus = 'none' | 'pending' | 'rejected' | 'verified';
+const KYC_STATE: Record<KycStatus, { icon: LucideIcon; box: string }> = {
+  none: { icon: Info, box: 'bg-gray-50 text-gray-700 dark:bg-gray-800 dark:text-gray-300' },
+  pending: { icon: Clock, box: 'bg-blue-50 text-blue-800 dark:bg-blue-900/20 dark:text-blue-300' },
+  rejected: { icon: AlertTriangle, box: 'bg-red-50 text-red-800 dark:bg-red-900/20 dark:text-red-300' },
+  verified: { icon: BadgeCheck, box: 'bg-green-50 text-green-800 dark:bg-green-900/20 dark:text-green-300' },
+};
+const isKycStatus = (value: unknown): value is KycStatus => typeof value === 'string' && value in KYC_STATE;
+
 interface CategoryNode {
   id: string;
   name: string;
@@ -186,6 +196,7 @@ export default function ProfilePage() {
   const [serviceDialogBusy, setServiceDialogBusy] = useState(false);
   const [serviceDialogError, setServiceDialogError] = useState<string | null>(null);
   const [kycMsg, setKycMsg] = useState<Notice>(null);
+  const [kyc, setKyc] = useState<{ status: KycStatus; reason: string | null } | null>(null);
   const [balance, setBalance] = useState<{ available: number; held: number; pendingWithdrawal: number; currency: string } | null>(null);
   const [payouts, setPayouts] = useState<Array<{ id: string; amount: number; currency: string; status: string; createdAt: string }>>([]);
   const [payoutBusy, setPayoutBusy] = useState(false);
@@ -248,8 +259,14 @@ export default function ProfilePage() {
 
       const me = providerResponse.data as {
         providerProfile?: ProviderProfileData | null;
-        profile?: { latitude?: number | string | null; longitude?: number | string | null; address?: string | null } | null;
+        profile?: {
+          latitude?: number | string | null; longitude?: number | string | null; address?: string | null;
+          kycStatus?: string | null; idRejectionReason?: string | null;
+        } | null;
       };
+
+      const kycStatus = me.profile?.kycStatus;
+      setKyc(isKycStatus(kycStatus) ? { status: kycStatus, reason: me.profile?.idRejectionReason?.trim() || null } : null);
 
       setProviderLocation({
         latitude: me.profile?.latitude != null ? Number(me.profile.latitude) : undefined,
@@ -451,6 +468,8 @@ export default function ProfilePage() {
     try {
       const r = await api.postForm('/uploads/id-card', { file });
       setKycMsg({ tone: 'success', text: r.data.message || t('profile.kyc_sent') });
+      // Nouvelle pièce déposée : elle repasse « en attente » côté serveur.
+      setKyc({ status: 'pending', reason: null });
     } catch (error: unknown) {
       setKycMsg({ tone: 'error', text: getApiErrorMessage(error, t('profile.kyc_error')) });
     } finally {
@@ -572,6 +591,9 @@ export default function ProfilePage() {
       </div>
     );
   }
+
+  // P-D5 : état de la pièce d'identité (serveur) ; repli sur « vérifiée » si seul isVerified est connu.
+  const kycState = kyc ?? (profile?.isVerified ? { status: 'verified' as const, reason: null } : null);
 
   return (
     <div className="max-w-5xl mx-auto px-4 py-8 space-y-6">
@@ -698,12 +720,26 @@ export default function ProfilePage() {
                   accept="image/jpeg,image/png,image/webp,application/pdf"
                   className="sr-only"
                   disabled={kycUploading}
+                  aria-describedby={kycState ? 'kyc-state' : undefined}
                   onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) uploadKyc(f); }}
                 />
                 {kycUploading ? t('common.sending') : <span className="inline-flex items-center gap-1.5"><BadgeCheck aria-hidden="true" className="h-4 w-4" />{t('profile.kyc_upload')}</span>}
               </label>
-              {profile?.isVerified && <span className="badge badge-blue">{t('profile.identity_verified')}</span>}
             </div>
+            {kycState && (() => {
+              const { icon: KycIcon, box } = KYC_STATE[kycState.status];
+              return (
+                <p id="kyc-state" className={`mt-3 flex gap-2 rounded-lg px-3 py-2 text-sm ${box}`}>
+                  <KycIcon className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" />
+                  <span>
+                    <span>{t(`profile.kyc_state.${kycState.status}`)}</span>
+                    {kycState.status === 'rejected' && kycState.reason && (
+                      <span className="block font-medium">{t('profile.kyc_reason', { reason: kycState.reason })}</span>
+                    )}
+                  </span>
+                </p>
+              );
+            })()}
             <FormMessage tone={kycMsg?.tone ?? 'info'} className="mt-2">{kycMsg?.text}</FormMessage>
           </div>
 

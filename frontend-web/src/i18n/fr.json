@@ -967,7 +967,14 @@
       "bio_pro": "La présentation ne doit pas dépasser 3 000 caractères."
     },
     "one_service_per_category": "Un seul service par sous-catégorie : pour une sous-catégorie déjà proposée, modifiez le service existant.",
-    "category_taken": "(déjà proposé)"
+    "category_taken": "(déjà proposé)",
+    "kyc_state": {
+      "none": "Pièce d’identité : pas encore envoyée. Envoyez-la pour apparaître dans les résultats de recherche.",
+      "pending": "Pièce d’identité envoyée : notre équipe la vérifie.",
+      "rejected": "Pièce d’identité refusée : envoyez-en une nouvelle.",
+      "verified": "Identité vérifiée : votre profil peut apparaître dans les résultats de recherche."
+    },
+    "kyc_reason": "Motif : {{reason}}"
   },
   "booking_new": {
     "no_provider_title": "Choisissez d’abord un prestataire",

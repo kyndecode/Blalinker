@@ -11,6 +11,8 @@
  * - P-D7 : la règle « un seul service par sous-catégorie » n'était découverte qu'après l'envoi.
  *   Attendu : règle écrite sous la liste, sous-catégories déjà proposées signalées et non
  *   sélectionnables, première sous-catégorie libre choisie par défaut.
+ * - P-D5 : aucun état de la vérification d'identité (non envoyée, en attente, refusée + motif) sur
+ *   le profil ; seul le badge « Identité vérifiée » existait.
  */
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -31,10 +33,10 @@ const CATEGORIES = [
   ] },
 ];
 
-function mockProvider({ verified = false, services = [] as unknown[] } = {}) {
+function mockProvider({ verified = false, services = [] as unknown[], profile = {} as Record<string, unknown> } = {}) {
   getMock.mockImplementation((url: string) => {
     if (url === '/users/me') return Promise.resolve({ data: { firstName: 'Awa', lastName: 'Koné', email: 'awa@example.test', role: 'provider', isVerified: verified } });
-    if (url === '/providers/me/profile') return Promise.resolve({ data: { providerProfile: { businessName: 'Awa Services' }, profile: {} } });
+    if (url === '/providers/me/profile') return Promise.resolve({ data: { providerProfile: { businessName: 'Awa Services' }, profile } });
     if (url === '/providers/me/services') return Promise.resolve({ data: { data: services } });
     if (url === '/categories') return Promise.resolve({ data: CATEGORIES });
     if (url === '/payouts/me/balance') return Promise.resolve({ data: { available: 0, held: 0, pendingWithdrawal: 0, currency: 'XOF' } });
@@ -176,5 +178,36 @@ describe('profil prestataire : un service par sous-catégorie, annoncé avant l�
     const taken = await within(select).findByRole('option', { name: new RegExp(`Plomberie.*${tr('profile.category_taken').replace(/[()]/g, '\\$&')}`) });
     expect(taken).toBeDisabled();
     await waitFor(() => expect(select.value).toBe('s-elec'));
+  });
+});
+
+describe('profil prestataire : état de la vérification d’identité (P-D5)', () => {
+  it('pièce refusée : état et motif affichés', async () => {
+    mockProvider({ profile: { kycStatus: 'rejected', idRejectionReason: 'Photo floue, document illisible.' } });
+    renderProfile();
+    const state = await screen.findByText(tr('profile.kyc_state.rejected'));
+    expect(state.closest('#kyc-state')).toHaveTextContent('Photo floue, document illisible.');
+  });
+
+  it('pièce en attente puis aucune pièce : texte propre à chaque état', async () => {
+    mockProvider({ profile: { kycStatus: 'pending' } });
+    const { unmount } = renderProfile();
+    expect(await screen.findByText(tr('profile.kyc_state.pending'))).toBeInTheDocument();
+    unmount();
+    mockProvider({ profile: { kycStatus: 'none' } });
+    renderProfile();
+    expect(await screen.findByText(tr('profile.kyc_state.none'))).toBeInTheDocument();
+  });
+
+  it('pièce envoyée avec succès : l’état passe à « en attente »', async () => {
+    mockProvider({ profile: { kycStatus: 'rejected', idRejectionReason: 'Photo floue.' } });
+    postFormMock.mockResolvedValueOnce({ data: {} });
+    const { container } = renderProfile();
+    await screen.findByText(tr('profile.kyc_state.rejected'));
+    const kycInput = container.querySelector<HTMLInputElement>('input[type="file"][accept*="pdf"]')!;
+    expect(kycInput).toHaveAttribute('aria-describedby', 'kyc-state');
+    fireEvent.change(kycInput, { target: { files: [new File(['x'], 'piece.png', { type: 'image/png' })] } });
+    expect(await screen.findByText(tr('profile.kyc_state.pending'))).toBeInTheDocument();
+    expect(screen.queryByText(tr('profile.kyc_state.rejected'))).not.toBeInTheDocument();
   });
 });

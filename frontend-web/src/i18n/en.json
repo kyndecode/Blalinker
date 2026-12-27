@@ -967,7 +967,14 @@
       "bio_pro": "The bio must not exceed 3,000 characters."
     },
     "one_service_per_category": "One service per subcategory: for a subcategory you already offer, edit the existing service.",
-    "category_taken": "(already offered)"
+    "category_taken": "(already offered)",
+    "kyc_state": {
+      "none": "Identity document: not sent yet. Send it to appear in search results.",
+      "pending": "Identity document sent: our team is checking it.",
+      "rejected": "Identity document declined: please send a new one.",
+      "verified": "Identity verified: your profile can appear in search results."
+    },
+    "kyc_reason": "Reason: {{reason}}"
   },
   "booking_new": {
     "no_provider_title": "Choose a provider first",
