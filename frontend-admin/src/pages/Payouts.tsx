@@ -4,6 +4,7 @@ import api from '../services/api';
 import ConfirmDialog from '../components/ui/ConfirmDialog';
 import { useToast } from '../components/ui/Toast';
 import { getApiErrorMessage } from '../utils/apiError';
+import { useMyPermissions } from '../components/AdminLayout';
 import { paymentMethodLabel, payoutStatusLabel } from '../utils/labels';
 import { Check, X, BadgeCheck, ChevronLeft, ChevronRight } from 'lucide-react';
 
@@ -32,6 +33,8 @@ export default function Payouts() {
   const [status, setStatus] = useState('');
   const toast = useToast();
   const [pending, setPending] = useState<{ id: string; action: 'paid' | 'rejected' } | null>(null);
+  // Le serveur réserve le traitement des retraits à « payments.refund ».
+  const canProcess = useMyPermissions().can('payments.refund');
 
   const { data, isLoading, error } = useQuery({
     queryKey: ['admin-payouts', page, status],
@@ -70,6 +73,10 @@ export default function Payouts() {
         <option value="rejected">Rejetés</option>
       </select>
 
+      {!canProcess && (data?.data?.length ?? 0) > 0 && (
+        <p className="text-xs text-gray-500 dark:text-gray-400">Approuver, payer ou rejeter : permission « Rembourser » requise.</p>
+      )}
+
       <div role="region" aria-label="Tableau : Demandes de retrait" tabIndex={0} className="relative bg-white dark:bg-[#1a2744] shadow-sm dark:shadow-none rounded-xl border border-gray-100 dark:border-white/10 overflow-x-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-green-500">
         <table className="w-full min-w-[640px] text-sm">
           <thead>
@@ -100,10 +107,10 @@ export default function Payouts() {
                 <td className="px-4 py-3 text-gray-500 dark:text-gray-400">{new Date(p.createdAt).toLocaleDateString('fr-FR')}</td>
                 <td className="px-4 py-3">
                   <div className="flex gap-2 justify-end">
-                    {p.status === 'pending' && (
+                    {canProcess && p.status === 'pending' && (
                       <button title="Approuver" aria-label="Approuver le retrait" onClick={() => process.mutate({ id: p.id, action: 'approved' })} className="text-blue-700 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300"><Check className="w-4 h-4" /></button>
                     )}
-                    {(p.status === 'pending' || p.status === 'approved') && (
+                    {canProcess && (p.status === 'pending' || p.status === 'approved') && (
                       <>
                         <button title="Marquer payé" aria-label="Marquer le retrait comme payé" onClick={() => setPending({ id: p.id, action: 'paid' })} className="text-green-700 dark:text-green-400 hover:text-green-800 dark:hover:text-green-300"><BadgeCheck className="w-4 h-4" /></button>
                         <button title="Rejeter" aria-label="Rejeter le retrait" onClick={() => setPending({ id: p.id, action: 'rejected' })} className="text-red-600 dark:text-red-400 hover:text-red-800 dark:hover:text-red-300"><X className="w-4 h-4" /></button>

@@ -11,8 +11,11 @@ import Reviews from '../pages/Reviews';
 import Reports from '../pages/Reports';
 import Users from '../pages/Users';
 import { ToastProvider } from '../components/ui/Toast';
+import { useAdminAuthStore } from '../store/adminAuthStore';
 
 function renderPage(page: JSX.Element) {
+  // Super-administrateur : toutes les actions sont proposées (voir Permissions.test.tsx pour les autres).
+  useAdminAuthStore.getState().setTokens('jeton', null, { id: 's1', role: 'super_admin' });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>

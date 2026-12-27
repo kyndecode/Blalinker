@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import AccessDenied, { isForbidden } from '../components/AccessDenied';
+import { useMyPermissions } from '../components/AdminLayout';
 import ConfirmDialog from '../components/ui/ConfirmDialog';
 import ExportButton from '../components/ui/ExportButton';
 import Pagination from '../components/ui/Pagination';
@@ -30,6 +31,8 @@ export default function Transactions() {
   const [page, setPage] = useState(1);
   const [filters, setFilters] = useState({ status: '', method: '', from: '', to: '', sort: 'createdAt:desc' });
   const [refunding, setRefunding] = useState<TxRow | null>(null);
+  // Remboursement proposé seulement avec « payments.refund » (le serveur l'exige).
+  const canRefund = useMyPermissions().can('payments.refund');
   const set = (k: keyof typeof filters) => (v: string) => { setFilters((f) => ({ ...f, [k]: v })); setPage(1); };
 
   const { data, isLoading, error } = useQuery<{ data: TxRow[]; meta: { total: number; totalPages: number } }>({
@@ -60,6 +63,7 @@ export default function Transactions() {
         ]} />
       </FilterBar>
       {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{getApiErrorMessage(error)}</p>}
+      {!canRefund && rows.length > 0 && <p className="text-xs text-gray-500 dark:text-gray-400">Remboursements : permission « Rembourser » requise.</p>}
       <div role="region" aria-label="Tableau : Transactions" tabIndex={0} className="relative overflow-x-auto rounded-xl border border-gray-100 dark:border-white/10 bg-white dark:bg-[#1a2744] shadow-sm dark:shadow-none focus:outline-none focus-visible:ring-2 focus-visible:ring-green-500">
         <table className="w-full min-w-[760px] text-sm">
           <thead><tr className="border-b border-gray-200 dark:border-white/10 text-gray-500 dark:text-gray-400">
@@ -86,7 +90,7 @@ export default function Transactions() {
                 </td>
                 <td className="px-4 py-3 text-gray-500 dark:text-gray-400">{new Date(t.createdAt).toLocaleDateString('fr-FR')}</td>
                 <td className="px-4 py-3 text-right">
-                  {t.status === 'completed' && !t.releasedAt && (
+                  {canRefund && t.status === 'completed' && !t.releasedAt && (
                     <button onClick={() => { refund.reset(); setRefunding(t); }} className="rounded-lg border border-red-300 dark:border-red-500/40 px-3 py-1 text-xs text-red-700 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-500/10">Rembourser</button>
                   )}
                 </td>

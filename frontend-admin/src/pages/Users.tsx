@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Search } from 'lucide-react';
 import AccessDenied, { isForbidden } from '../components/AccessDenied';
+import { useMyPermissions } from '../components/AdminLayout';
 import ConfirmDialog from '../components/ui/ConfirmDialog';
 import Modal from '../components/ui/Modal';
 import Pagination from '../components/ui/Pagination';
@@ -95,6 +96,10 @@ function UserPanel({ userId, onClose, onStatus }: { userId: string | null; onClo
   const toast = useToast();
   const [rejecting, setRejecting] = useState(false);
   const [approving, setApproving] = useState(false);
+  // Actions proposées seulement avec la permission que le serveur exige (sinon refus 403).
+  const { can } = useMyPermissions();
+  const canVerify = can('providers.verify');
+  const canChangeStatus = can('users.suspend');
 
   const { data: user, isLoading, error } = useQuery<UserDetail>({
     queryKey: ['admin-user', userId],
@@ -159,7 +164,10 @@ function UserPanel({ userId, onClose, onStatus }: { userId: string | null; onClo
               {p?.dateOfBirth !== undefined && (
                 <p className="mt-1 text-gray-500 dark:text-gray-400">Date de naissance : {p.dateOfBirth ? new Date(p.dateOfBirth).toLocaleDateString('fr-FR') : 'non renseignée'}</p>
               )}
-              {p?.hasIdDocument && (
+              {p?.hasIdDocument && !canVerify && (
+                <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">Consulter et décider : permission « Valider KYC » requise.</p>
+              )}
+              {p?.hasIdDocument && canVerify && (
                 <div className="mt-3 flex flex-wrap gap-2">
                   <button onClick={() => viewDocument.mutate()} disabled={viewDocument.isPending} className="rounded-lg border border-blue-200 dark:border-blue-500/40 px-3 py-1.5 text-xs font-semibold text-blue-700 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-500/10 disabled:opacity-50">
                     {viewDocument.isPending ? 'Ouverture…' : 'Voir la pièce (lien temporaire)'}
@@ -173,7 +181,10 @@ function UserPanel({ userId, onClose, onStatus }: { userId: string | null; onClo
             </section>
           )}
 
-          {!isStaff && (
+          {!isStaff && !canChangeStatus && (
+            <p className="text-xs text-gray-500 dark:text-gray-400">Suspendre, bannir ou réactiver : permission « Suspendre / bannir » requise.</p>
+          )}
+          {!isStaff && canChangeStatus && (
             <div className="flex flex-wrap gap-2">
               {user.status !== 'active' && <button onClick={() => onStatus({ user, next: 'active' })} className="rounded-lg bg-green-700 px-3 py-1.5 text-xs font-semibold text-white">Réactiver</button>}
               {user.status !== 'suspended' && <button onClick={() => onStatus({ user, next: 'suspended' })} className="rounded-lg border border-orange-300 dark:border-orange-500/40 px-3 py-1.5 text-xs font-semibold text-orange-700 dark:text-orange-300">Suspendre</button>}
