@@ -42,10 +42,15 @@ interface PaginatedResponse<T> {
 const STATUS_OPTIONS: Array<{ value: ContactStatus; label: string }> = [
   { value: 'new', label: 'Nouveau' },
   { value: 'read', label: 'Lu' },
-  { value: 'answered', label: 'Repondu' },
-  { value: 'done', label: 'Termine' },
-  { value: 'closed', label: 'Cloture' },
+  { value: 'answered', label: 'Répondu' },
+  { value: 'done', label: 'Terminé' },
+  { value: 'closed', label: 'Clôturé' },
 ];
+
+/** Libellé affiché : celui de l'écran (accentué), le libellé du serveur ne sert qu'en repli. */
+function statusLabel(row: Pick<ContactRequestItem, 'status' | 'statusLabel'>): string {
+  return STATUS_OPTIONS.find((item) => item.value === row.status)?.label ?? row.statusLabel ?? row.status;
+}
 
 const STATUS_STYLES: Record<ContactStatus, string> = {
   new: 'bg-blue-100 dark:bg-blue-900/50 text-blue-800 dark:text-blue-300',
@@ -140,9 +145,9 @@ export default function Contacts() {
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Messages Contact</h1>
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Messages de contact</h1>
           <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-            Suivi client avec statuts, reponse admin et archivage.
+            Suivi des demandes : statut, réponse de l'équipe et archivage.
           </p>
         </div>
         <div className="text-xs text-gray-500 dark:text-gray-400">
@@ -162,7 +167,7 @@ export default function Contacts() {
                   setPage(1);
                 }}
                 aria-label="Rechercher une demande"
-                placeholder="Rechercher nom, email, telephone, sujet..."
+                placeholder="Rechercher nom, e-mail, téléphone, sujet…"
                 className="w-full bg-white dark:bg-[#1a2744] border border-gray-200 dark:border-white/10 rounded-lg pl-9 pr-3 py-2 text-sm text-gray-900 dark:text-white
                            focus:outline-none focus:ring-2 focus:ring-green-500"
               />
@@ -232,7 +237,7 @@ export default function Contacts() {
                     <td className="px-4 py-3 text-gray-700 dark:text-gray-300">{row.subjectLabel ?? row.subject}</td>
                     <td className="px-4 py-3">
                       <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${STATUS_STYLES[row.status]}`}>
-                        {row.statusLabel ?? row.status}
+                        {statusLabel(row)}
                       </span>
                     </td>
                     <td className="px-4 py-3 text-gray-500 dark:text-gray-400">{formatDate(row.createdAt)}</td>
@@ -275,9 +280,9 @@ export default function Contacts() {
               <div className="w-11 h-11 rounded-full bg-gray-100 dark:bg-white/10 flex items-center justify-center mb-3">
                 <Archive className="w-5 h-5 text-gray-500 dark:text-gray-400" />
               </div>
-              <p className="text-gray-700 dark:text-gray-300 font-medium">Selectionnez une demande</p>
+              <p className="text-gray-700 dark:text-gray-300 font-medium">Sélectionnez une demande</p>
               <p className="text-gray-500 dark:text-gray-400 text-xs mt-1">
-                Le detail s'affiche ici pour traiter et notifier le client.
+                Le détail s'affiche ici pour traiter la demande et prévenir le client.
               </p>
             </div>
           ) : (
@@ -291,7 +296,7 @@ export default function Contacts() {
                   {selectedContact.firstName} {selectedContact.lastName} - {selectedContact.email}
                 </p>
                 <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                  Telephone: {selectedContact.phone} ({selectedContact.countryCode})
+                  Téléphone : {selectedContact.phone} ({selectedContact.countryCode})
                 </p>
               </div>
 
@@ -302,7 +307,7 @@ export default function Contacts() {
 
               <div className="grid grid-cols-2 gap-3 text-xs">
                 <div>
-                  <p className="text-gray-500 dark:text-gray-400">Creee le</p>
+                  <p className="text-gray-500 dark:text-gray-400">Créée le</p>
                   <p className="text-gray-700 dark:text-gray-200 mt-0.5">{formatDate(selectedContact.createdAt)}</p>
                 </div>
                 <div>
@@ -327,7 +332,7 @@ export default function Contacts() {
               </div>
 
               <div className="space-y-2">
-                <label htmlFor="contact-admin-response" className="text-xs text-gray-500 dark:text-gray-400">Reponse admin (optionnelle)</label>
+                <label htmlFor="contact-admin-response" className="text-xs text-gray-500 dark:text-gray-400">Réponse de l'équipe (optionnelle)</label>
                 <textarea
                   id="contact-admin-response"
                   value={adminResponse}
@@ -336,7 +341,7 @@ export default function Contacts() {
                   maxLength={3000}
                   className="w-full bg-gray-50 dark:bg-[#0f1829] border border-gray-200 dark:border-white/10 rounded-lg px-3 py-2 text-sm text-gray-900 dark:text-white resize-none
                              focus:outline-none focus:ring-2 focus:ring-green-500"
-                  placeholder="Message envoye au client (email + notification)..."
+                  placeholder="Message envoyé au client (e-mail et notification)…"
                 />
                 <p className="text-[11px] text-gray-500 dark:text-gray-400 text-right">{adminResponse.length}/3000</p>
               </div>
@@ -361,7 +366,7 @@ export default function Contacts() {
               {nextStatus === 'closed' && (
                 <div className="bg-amber-50 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-700/40 rounded-lg p-3">
                   <p className="text-xs text-amber-900 dark:text-amber-200">
-                    Cette demande sera archivee (statut cloture). Le client sera notifie.
+                    Cette demande sera archivée (statut « Clôturé »). Le client en sera informé.
                   </p>
                 </div>
               )}

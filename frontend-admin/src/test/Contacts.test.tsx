@@ -2,6 +2,7 @@
  * Page Contacts (phase 3, défauts A-D3, A-D4, A-D5).
  * - A-D3 : chaque demande est atteignable et ouvrable au clavier.
  * - A-D4 : « Mettre à jour et notifier » affiche un succès ou une erreur.
+ * - A-D5 : textes accentués (écran et statuts, même si le serveur renvoie « Repondu »).
  */
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -112,5 +113,39 @@ describe('Contacts : retour de « Mettre à jour et notifier » (A-D4)', () => {
     // Le message disparaît quand on change de demande.
     await user.click(screen.getByRole('button', { name: /Awa Koné/ }));
     await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+  });
+});
+
+describe('Contacts : accents (A-D5)', () => {
+  const UNACCENTED = /\b(Repondu|Termine|Cloture|Selectionnez|detail|Telephone|Creee|Reponse|reponse|envoye|archivee|cloture|notifie|telephone)\b/;
+
+  function visibleText(): string {
+    const placeholders = Array.from(document.querySelectorAll('[placeholder]')).map((el) => el.getAttribute('placeholder'));
+    return `${document.body.textContent ?? ''} ${placeholders.join(' ')}`;
+  }
+
+  it('statuts affichés avec accents, quel que soit le libellé du serveur', async () => {
+    mockList();
+    renderPage();
+    const row = (await screen.findByRole('button', { name: /Koffi Yao/ })).closest('tr') as HTMLElement;
+    expect(within(row).getByText('Répondu')).toBeInTheDocument();
+    const filter = screen.getByRole('combobox', { name: 'Filtrer par statut' });
+    expect(within(filter).getByRole('option', { name: 'Répondu' })).toBeInTheDocument();
+    expect(within(filter).getByRole('option', { name: 'Terminé' })).toBeInTheDocument();
+    expect(within(filter).getByRole('option', { name: 'Clôturé' })).toBeInTheDocument();
+  });
+
+  it('aucun mot sans accent dans la liste, le détail vide et le détail ouvert', async () => {
+    mockList();
+    renderPage();
+    await screen.findByRole('button', { name: /Awa Koné/ });
+    expect(screen.getByText('Sélectionnez une demande')).toBeInTheDocument();
+    expect(visibleText()).not.toMatch(UNACCENTED);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: /Awa Koné/ }));
+    await user.selectOptions(screen.getByLabelText('Changer le statut'), 'closed');
+    expect(screen.getByText(/Téléphone/)).toBeInTheDocument();
+    expect(screen.getByText('Créée le')).toBeInTheDocument();
+    expect(visibleText()).not.toMatch(UNACCENTED);
   });
 });
