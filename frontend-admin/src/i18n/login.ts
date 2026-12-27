@@ -128,6 +128,8 @@ const SERVER_MESSAGES_EN: Record<string, string> = {
   'Session MFA expirée': 'Verification session expired. Please sign in again.',
   'Session expirée : reconnectez-vous.': 'Session expired: please sign in again.',
   'Votre session a expiré. Veuillez vous reconnecter.': 'Your session has expired. Please sign in again.',
+  'Votre session a été fermée. Veuillez vous reconnecter.': 'Your session was closed. Please sign in again.',
+  'Session terminée. Veuillez vous reconnecter.': 'Session ended. Please sign in again.',
   'Trop de tentatives. Reconnectez-vous.': 'Too many attempts. Please sign in again.',
   'Trop de tentatives. Demandez un nouveau code.': 'Too many attempts. Request a new code.',
   'Trop de tentatives. Réessayez dans quelques minutes.': 'Too many attempts. Try again in a few minutes.',
