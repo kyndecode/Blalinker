@@ -176,13 +176,13 @@ const SERVICES_BY_PROVIDER: Readonly<Record<number, readonly string[]>> = {
 interface TeamSpec { n: number; preset: string | null; label: string; permissions: Permission[]; status: UserStatusValue; deleted?: boolean }
 const CUSTOM_PERMISSIONS: Permission[] = ['users.read', 'bookings.read', 'contacts.handle', 'stats.read'];
 const PRESET_ORDER = ['admin', 'manager', 'support_manager', 'kyc_manager', 'payment_manager', 'accounting', 'marketing',
-  'moderator', 'support_client', 'support_provider', 'commercial', 'auditor'] as const;
+  'moderator', 'support_client', 'support_provider', 'commercial', 'auditor', 'ops_manager'] as const;
 const TEAM: readonly TeamSpec[] = [
   ...PRESET_ORDER.map((preset, i) => ({ n: i + 1, preset, label: ROLE_LABELS[preset], permissions: [...ROLE_PRESETS[preset]], status: 'active' as const })),
-  { n: 13, preset: null, label: 'Personnalisé', permissions: CUSTOM_PERMISSIONS, status: 'active' },
-  { n: 14, preset: null, label: 'Sans permission', permissions: [], status: 'active' },
-  { n: 15, preset: 'moderator', label: 'Retiré de l\'équipe', permissions: [...ROLE_PRESETS.moderator], status: 'suspended', deleted: true },
-  { n: 16, preset: 'support_client', label: 'Suspendu', permissions: [...ROLE_PRESETS.support_client], status: 'suspended' },
+  { n: 14, preset: null, label: 'Personnalisé', permissions: CUSTOM_PERMISSIONS, status: 'active' },
+  { n: 15, preset: null, label: 'Sans permission', permissions: [], status: 'active' },
+  { n: 16, preset: 'moderator', label: 'Retiré de l\'équipe', permissions: [...ROLE_PRESETS.moderator], status: 'suspended', deleted: true },
+  { n: 17, preset: 'support_client', label: 'Suspendu', permissions: [...ROLE_PRESETS.support_client], status: 'suspended' },
 ];
 export const TEAM_SIZE = TEAM.length;
 

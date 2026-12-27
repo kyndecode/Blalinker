@@ -210,7 +210,7 @@ describe('comptes : chaque état réel', () => {
     expect(plan.users.some((u) => u.role === 'client' && profileOf.get(u.id)!.idCardUrl)).toBe(true);
   });
 
-  it('équipe de test : 12 rôles prédéfinis + personnalisé + sans permission + retiré + suspendu, rôle admin seulement', () => {
+  it('équipe de test : 13 rôles prédéfinis + personnalisé + sans permission + retiré + suspendu, rôle admin seulement', () => {
     const team = plan.users.filter((u) => u.role === 'admin');
     expect(team.length).toBe(TEAM_SIZE);
     for (const preset of Object.keys(ROLE_PRESETS)) {
