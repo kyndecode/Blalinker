@@ -6,7 +6,7 @@ import ConfirmDialog from '../components/ui/ConfirmDialog';
 import ExportButton from '../components/ui/ExportButton';
 import Pagination from '../components/ui/Pagination';
 import { useToast } from '../components/ui/Toast';
-import { DateFilter, FilterBar, SelectFilter } from '../components/ui/Filters';
+import { DateFilter, FilterBar, SearchInput, SelectFilter } from '../components/ui/Filters';
 import api from '../services/api';
 import { getApiErrorMessage } from '../utils/apiError';
 import { PAYMENT_METHOD_LABELS, paymentMethodLabel } from '../utils/labels';
@@ -42,7 +42,8 @@ export default function Transactions() {
   const qc = useQueryClient();
   const toast = useToast();
   const [page, setPage] = useState(1);
-  const [filters, setFilters] = useState({ status: '', method: '', from: '', to: '', sort: 'createdAt:desc' });
+  // Recherche (E6) : client, prestataire, référence de la réservation ou de la transaction, référence du paiement.
+  const [filters, setFilters] = useState({ search: '', status: '', method: '', from: '', to: '', sort: 'createdAt:desc' });
   const [refunding, setRefunding] = useState<TxRow | null>(null);
   // Remboursement proposé seulement avec « payments.refund » (le serveur l'exige).
   const canRefund = useMyPermissions().can('payments.refund');
@@ -67,6 +68,7 @@ export default function Transactions() {
         <ExportButton dataset="transactions" params={filters} />
       </div>
       <FilterBar>
+        <SearchInput value={filters.search} onChange={set('search')} placeholder="Client, prestataire, référence…" />
         <SelectFilter label="Statut" value={filters.status} onChange={set('status')} options={[{ value: '', label: 'Tous' }, ...Object.entries(TX_STATUS).map(([value, s]) => ({ value, label: s.label }))]} />
         <SelectFilter label="Moyen" value={filters.method} onChange={set('method')} options={[{ value: '', label: 'Tous' }, ...Object.entries(PAYMENT_METHOD_LABELS).map(([value, label]) => ({ value, label }))]} />
         <DateFilter label="Du" value={filters.from} onChange={set('from')} />

@@ -3,7 +3,8 @@
  * client, prestataire et référence de la réservation affichés (l'API les renvoie déjà :
  * payer, payee, bookingId). La même référence figure sur la carte du litige.
  */
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -60,5 +61,30 @@ describe('Transactions : retrouver un paiement (A-D11)', () => {
     }], meta: { total: 1, totalPages: 1 } } });
     renderPage(<Reports />);
     expect(await screen.findByRole('article')).toHaveTextContent('Réservation 7c9e6679');
+  });
+});
+
+/** E6 (A-D11, fin) : champ de recherche transmis au serveur (`search`), export compris. */
+describe('Transactions : recherche (E6)', () => {
+  it('la recherche (client, prestataire, référence) est envoyée au serveur et remet la page 1', async () => {
+    apiMock.get.mockResolvedValue({ data: { data: [TX], meta: { total: 1, totalPages: 1 } } });
+    renderPage(<Transactions />);
+    const user = userEvent.setup();
+    const field = await screen.findByRole('searchbox', { name: /Rechercher/ });
+    expect(field).toHaveAttribute('placeholder', expect.stringMatching(/Client, prestataire, référence/));
+    await user.type(field, '7c9e6679');
+    await waitFor(() => expect(apiMock.get).toHaveBeenCalledWith('/admin/transactions', {
+      params: expect.objectContaining({ search: '7c9e6679', page: 1 }),
+    }));
+  });
+
+  it('aucune transaction trouvée pour une recherche : message adapté', async () => {
+    apiMock.get.mockImplementation((_url: string, opts?: { params?: { search?: string } }) => Promise.resolve({
+      data: opts?.params?.search ? { data: [], meta: { total: 0, totalPages: 0 } } : { data: [TX], meta: { total: 1, totalPages: 1 } },
+    }));
+    renderPage(<Transactions />);
+    const user = userEvent.setup();
+    await user.type(await screen.findByRole('searchbox', { name: /Rechercher/ }), 'introuvable');
+    expect(await screen.findByText('Aucune transaction ne correspond.')).toBeInTheDocument();
   });
 });

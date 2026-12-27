@@ -65,11 +65,46 @@ export function bookingWhere(q: Record<string, unknown>): Prisma.BookingWhereInp
   };
 }
 
+/**
+ * Début d'un identifiant (référence affichée : 8 premiers caractères, ou identifiant complet) en
+ * intervalle [début000…, débutfff…] : les identifiants sont des UUID (pas de recherche « commence
+ * par » sur ce type), comparés dans l'ordre de leur forme hexadécimale. 6 caractères minimum.
+ */
+export function uuidPrefixRange(value: string): { gte: string; lte: string } | undefined {
+  const hex = value.trim().toLowerCase().replace(/-/g, '');
+  if (!/^[0-9a-f]{6,32}$/.test(hex)) return undefined;
+  const fmt = (h: string) => `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+  return { gte: fmt(hex.padEnd(32, '0')), lte: fmt(hex.padEnd(32, 'f')) };
+}
+
+/** Personne d'une transaction (client qui paie, prestataire payé) : e-mail, téléphone, nom. */
+function personMatch(search: string): Prisma.UserWhereInput[] {
+  return [
+    { email: { contains: search, mode: 'insensitive' } },
+    { phone: { contains: search } },
+    { profile: { is: { firstName: { contains: search, mode: 'insensitive' } } } },
+    { profile: { is: { lastName: { contains: search, mode: 'insensitive' } } } },
+  ];
+}
+
 export function transactionWhere(q: Record<string, unknown>): Prisma.TransactionWhereInput {
+  const search = text(q.search);
+  const ref = search ? uuidPrefixRange(search) : undefined;
   return {
     ...(isOneOf(TX_STATUSES, q.status) ? { status: q.status } : {}),
     ...(isOneOf(TX_METHODS, q.method) ? { method: q.method } : {}),
     ...(dateRange(q) ? { createdAt: dateRange(q) } : {}),
+    // E6 (A-D11) : client, prestataire (dont nom commercial), référence de la réservation ou de
+    // la transaction (début affiché ou complet), référence du paiement.
+    ...(search ? {
+      OR: [
+        ...personMatch(search).map((p) => ({ payer: p })),
+        ...personMatch(search).map((p) => ({ payee: p })),
+        { payee: { providerProfile: { is: { businessName: { contains: search, mode: 'insensitive' } } } } },
+        { externalRef: { contains: search, mode: 'insensitive' } },
+        ...(ref ? [{ id: ref }, { bookingId: ref }] : []),
+      ],
+    } : {}),
   };
 }
 
