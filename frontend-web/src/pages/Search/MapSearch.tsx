@@ -170,7 +170,7 @@ export default function MapSearch() {
     <div className="max-w-7xl mx-auto px-4 py-6">
       {activeParent && (
         <div className="flex items-center gap-2 mb-4 text-sm text-gray-500 dark:text-gray-400">
-          <button onClick={() => navigate('/search')} className="hover:text-green-700 dark:hover:text-green-400">
+          <button onClick={() => navigate('/search?mode=map')} className="hover:text-green-700 dark:hover:text-green-400">
             {t('search.all_categories')}
           </button>
           <span>/</span>
@@ -224,10 +224,11 @@ export default function MapSearch() {
 
             <div className="flex flex-col gap-4">
               <div>
-                <label className="text-sm font-medium text-gray-700 dark:text-gray-300 block mb-1">
+                <label htmlFor="map-radius" className="text-sm font-medium text-gray-700 dark:text-gray-300 block mb-1">
                   {t('search.radius')}: <strong>{filters.radius} km</strong>
                 </label>
                 <input
+                  id="map-radius"
                   type="range"
                   min={1}
                   max={50}
@@ -238,10 +239,11 @@ export default function MapSearch() {
               </div>
 
               <div>
-                <label className="text-sm font-medium text-gray-700 dark:text-gray-300 block mb-1">
+                <label htmlFor="map-min-rating" className="text-sm font-medium text-gray-700 dark:text-gray-300 block mb-1">
                   {t('search.min_rating')}
                 </label>
                 <select
+                  id="map-min-rating"
                   value={filters.min_rating}
                   onChange={(event) => setFilters((prev) => ({ ...prev, min_rating: Number(event.target.value), page: 1 }))}
                   className="input"
@@ -254,10 +256,11 @@ export default function MapSearch() {
               </div>
 
               <div>
-                <label className="text-sm font-medium text-gray-700 dark:text-gray-300 block mb-1">
+                <label htmlFor="map-max-price" className="text-sm font-medium text-gray-700 dark:text-gray-300 block mb-1">
                   {t('search.max_price')}
                 </label>
                 <input
+                  id="map-max-price"
                   type="number"
                   min={0}
                   step={100}
@@ -277,12 +280,14 @@ export default function MapSearch() {
 
               {!activeParent && allCategories.length > 0 && (
                 <div>
-                  <label className="text-sm font-medium text-gray-700 dark:text-gray-300 block mb-1">
+                  <label htmlFor="map-category" className="text-sm font-medium text-gray-700 dark:text-gray-300 block mb-1">
                     {t('search.category')}
                   </label>
                   <select
+                    id="map-category"
                     value={categorySlug}
-                    onChange={(event) => navigate(event.target.value ? `/search?category=${event.target.value}` : '/search')}
+                    // Le choix d'une catégorie garde la carte (avant : retour à la liste).
+                    onChange={(event) => navigate(event.target.value ? `/search?mode=map&category=${encodeURIComponent(event.target.value)}` : '/search?mode=map')}
                     className="input"
                   >
                     <option value="">{t('search.all_categories')}</option>
