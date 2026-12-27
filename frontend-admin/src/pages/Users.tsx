@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useSearchParams } from 'react-router-dom';
 import { Search } from 'lucide-react';
+import type { KycStatus } from '../components/KycBadge';
 import AccessDenied, { isForbidden } from '../components/AccessDenied';
 import { useMyPermissions } from '../components/AdminLayout';
 import ConfirmDialog from '../components/ui/ConfirmDialog';
@@ -21,6 +23,8 @@ interface UserDetail extends UserRow {
   profile: (NonNullable<UserRow['profile']> & {
     city?: string | null; country?: string | null; idVerified?: boolean; idVerifiedAt?: string | null;
     hasIdDocument?: boolean; dateOfBirth?: string | null; address?: string | null;
+    /** État de la pièce (contrat serveur A-D2). */
+    kycStatus?: KycStatus; idRejectedAt?: string | null; idRejectionReason?: string | null;
   }) | null;
   _count?: { clientBookings: number; providerBookings: number; receivedReviews: number };
 }
@@ -133,6 +137,9 @@ function UserPanel({ userId, onClose, onStatus }: { userId: string | null; onClo
 
   const isStaff = user ? STAFF.includes(user.role) : false;
   const p = user?.profile;
+  // État de la pièce : celui du serveur ; ancienne API : déduit (validée, déposée, aucune).
+  const kyc: KycStatus = p?.kycStatus ?? (p?.idVerified ? 'verified' : p?.hasIdDocument ? 'pending' : 'none');
+  const day = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleDateString('fr-FR') : '');
 
   return (
     <Modal open={Boolean(userId)} onClose={onClose} title={user ? fullName(user) : 'Utilisateur'} size="lg">
@@ -157,10 +164,14 @@ function UserPanel({ userId, onClose, onStatus }: { userId: string | null; onClo
             <section aria-labelledby="kyc-title" className="rounded-xl border border-gray-200 dark:border-white/10 p-4">
               <h3 id="kyc-title" className="mb-2 font-semibold">Vérification d’identité</h3>
               <p className="text-gray-700 dark:text-gray-300">
-                {p?.idVerified
-                  ? `Identité vérifiée${p.idVerifiedAt ? ` le ${new Date(p.idVerifiedAt).toLocaleDateString('fr-FR')}` : ''}.`
-                  : p?.hasIdDocument ? 'Pièce déposée, en attente de vérification.' : 'Aucune pièce déposée.'}
+                {kyc === 'verified' && `Identité vérifiée${p?.idVerifiedAt ? ` le ${day(p.idVerifiedAt)}` : ''}.`}
+                {kyc === 'pending' && 'Pièce déposée, en attente de vérification.'}
+                {kyc === 'rejected' && `Pièce refusée${p?.idRejectedAt ? ` le ${day(p.idRejectedAt)}` : ''}${p?.idRejectionReason ? ` : « ${p.idRejectionReason} »` : ''}.`}
+                {kyc === 'none' && 'Aucune pièce déposée.'}
               </p>
+              {kyc === 'rejected' && (
+                <p className="mt-1 text-gray-500 dark:text-gray-400">En attente d’une nouvelle pièce du prestataire : elle pourra alors être vérifiée.</p>
+              )}
               {p?.dateOfBirth !== undefined && (
                 <p className="mt-1 text-gray-500 dark:text-gray-400">Date de naissance : {p.dateOfBirth ? new Date(p.dateOfBirth).toLocaleDateString('fr-FR') : 'non renseignée'}</p>
               )}
@@ -172,10 +183,13 @@ function UserPanel({ userId, onClose, onStatus }: { userId: string | null; onClo
                   <button onClick={() => viewDocument.mutate()} disabled={viewDocument.isPending} className="rounded-lg border border-blue-200 dark:border-blue-500/40 px-3 py-1.5 text-xs font-semibold text-blue-700 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-500/10 disabled:opacity-50">
                     {viewDocument.isPending ? 'Ouverture…' : 'Voir la pièce (lien temporaire)'}
                   </button>
-                  {!p.idVerified && (
+                  {kyc === 'pending' && (
                     <button onClick={() => { verify.reset(); setApproving(true); }} className="rounded-lg bg-green-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-green-800">Valider l’identité</button>
                   )}
-                  <button onClick={() => { verify.reset(); setRejecting(true); }} className="rounded-lg border border-red-300 dark:border-red-500/40 px-3 py-1.5 text-xs font-semibold text-red-700 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-500/10">Refuser la pièce</button>
+                  {/* Pièce déjà refusée : ni validation ni nouveau refus avant le dépôt d'une nouvelle pièce. */}
+                  {kyc !== 'rejected' && (
+                    <button onClick={() => { verify.reset(); setRejecting(true); }} className="rounded-lg border border-red-300 dark:border-red-500/40 px-3 py-1.5 text-xs font-semibold text-red-700 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-500/10">Refuser la pièce</button>
+                  )}
                 </div>
               )}
             </section>
@@ -225,11 +239,17 @@ function UserPanel({ userId, onClose, onStatus }: { userId: string | null; onClo
 export default function Users() {
   const qc = useQueryClient();
   const toast = useToast();
+  const [params, setParams] = useSearchParams();
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
   const [role, setRole] = useState('');
-  const [selected, setSelected] = useState<string | null>(null);
+  // « ?open=<id> » : fiche ouverte directement (lien « Ouvrir la fiche » de la page Prestataires).
+  const [selected, setSelected] = useState<string | null>(() => params.get('open'));
+  const closePanel = () => {
+    setSelected(null);
+    if (params.has('open')) { const next = new URLSearchParams(params); next.delete('open'); setParams(next, { replace: true }); }
+  };
   const [statusAction, setStatusAction] = useState<StatusAction | null>(null);
 
   const { data, isLoading, error } = useQuery<{ data: UserRow[]; meta: { total: number; totalPages: number } }>({
@@ -327,7 +347,7 @@ export default function Users() {
 
       {data?.meta && <Pagination page={page} totalPages={data.meta.totalPages} total={data.meta.total} label="utilisateurs" onChange={setPage} />}
 
-      <UserPanel userId={selected} onClose={() => setSelected(null)} onStatus={(a) => { updateStatus.reset(); setStatusAction(a); }} />
+      <UserPanel userId={selected} onClose={closePanel} onStatus={(a) => { updateStatus.reset(); setStatusAction(a); }} />
 
       <ConfirmDialog
         open={Boolean(statusAction)}
