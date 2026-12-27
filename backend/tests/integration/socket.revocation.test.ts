@@ -14,6 +14,11 @@ jest.mock('../../src/utils/jwt.util', () => ({
   isTokenRevoked: jest.fn().mockResolvedValue(false),
 }));
 jest.mock('../../src/config/redis', () => ({ redis: { get: jest.fn(), setex: jest.fn(), on: jest.fn() } }));
+// Sessions fermées (A-D13) : la base est simulée par cette liste.
+const closedSessions = new Set<string>();
+jest.mock('../../src/utils/accessSession.util', () => ({
+  isAccessSessionActive: jest.fn(async (_userId: string, sessionId: string) => !closedSessions.has(sessionId)),
+}));
 
 import { createServer, type Server as HttpServer } from 'http';
 import type { AddressInfo } from 'net';
@@ -72,6 +77,12 @@ describe('révocation des connexions temps réel', () => {
     await expect(closed).resolves.toEqual(['io server disconnect', 'io server disconnect']);
     await new Promise((r) => setTimeout(r, 100));
     expect(other.connected).toBe(true);
+  });
+
+  it('session fermée (déconnexion forcée, suspension) : l’ancien jeton ne peut plus rouvrir de connexion', async () => {
+    closedSessions.add('session-revoquee');
+    await expect(open('u4:session-revoquee')).rejects.toThrow('Session terminée');
+    await expect(open('u4:session-ouverte')).resolves.toBeDefined();
   });
 
   it('jeton absent ou invalide : connexion refusée dès l’ouverture', async () => {

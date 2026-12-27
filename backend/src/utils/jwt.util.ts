@@ -33,13 +33,19 @@ export function signRefreshToken(payload: RefreshPayload): string {
   });
 }
 
-/** Vérifie un access token (rejette un refresh token présenté comme access) */
+/**
+ * Vérifie un access token (rejette un refresh token présenté comme access). Tout jeton d'accès
+ * émis par l'API porte l'identifiant de sa session : sans lui, sa révocation serait impossible.
+ */
 export function verifyAccessToken(token: string): JwtPayload {
   const payload = jwt.verify(token, env.JWT_PUBLIC_KEY, {
     algorithms: ['RS256'],
   }) as JwtPayload;
   if (payload.type !== 'access') {
     throw new jwt.JsonWebTokenError('Type de token invalide');
+  }
+  if (typeof payload.sessionId !== 'string' || !payload.sessionId) {
+    throw new jwt.JsonWebTokenError('Session du jeton absente');
   }
   return payload;
 }

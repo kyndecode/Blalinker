@@ -14,6 +14,7 @@ import { prisma } from '../config/database';
 import { redis } from '../config/redis';
 import { logger } from '../config/logger';
 import { verifyAccessToken, isTokenRevoked } from '../utils/jwt.util';
+import { isAccessSessionActive } from '../utils/accessSession.util';
 import { BOOKING_TRANSITIONS, runBookingTransition } from '../modules/bookings/bookings.controller';
 import { sessionRoom, setSocketServer, userRoom } from './socketRegistry';
 
@@ -71,6 +72,8 @@ export async function authenticateSocket(socket: Socket, next: (err?: Error) => 
     if (typeof token !== 'string' || !token) return next(new Error('Token manquant'));
     if (await isTokenRevoked(token)) return next(new Error('Token révoqué'));
     const payload = verifyAccessToken(token);
+    // Session fermée (déconnexion forcée, suspension…) : pas de reconnexion avec l'ancien jeton.
+    if (!(await isAccessSessionActive(payload.userId, payload.sessionId))) return next(new Error('Session terminée'));
     socket.data.user = { userId: payload.userId, role: payload.role } satisfies SocketUser;
     socket.data.sessionId = payload.sessionId;
     return next();

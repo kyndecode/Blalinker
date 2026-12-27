@@ -26,6 +26,7 @@ import { writeAudit } from '../../utils/audit.util';
 import { mfaService, isAdminRole } from './mfa.service';
 import type { RegisterInput, LoginInput, ResendOtpInput, GoogleLoginInput } from './auth.schemas';
 import { disconnectSession, disconnectUser } from '../../realtime/socketRegistry';
+import { rotationSuccessor } from '../../utils/accessSession.util';
 
 export type MfaMethod = 'totp' | 'email' | 'recovery';
 
@@ -701,15 +702,7 @@ export class AuthService {
 
   /** Session issue de la rotation récente (< 30 s) de `sessionId`, ou null. */
   private async _rotationSuccessor(sessionId: string, userId: string): Promise<string | null> {
-    try {
-      const stored = await redis.get(`refresh:replay:${sessionId}`);
-      if (!stored) return null;
-      const entry = JSON.parse(decrypt(stored)) as { tokens: { refreshToken: string } };
-      const successor = verifyRefreshToken(entry.tokens.refreshToken);
-      return successor.userId === userId ? successor.sessionId : null;
-    } catch {
-      return null;
-    }
+    return rotationSuccessor(sessionId, userId);
   }
 
   /**
@@ -862,7 +855,9 @@ export class AuthService {
     });
 
     // Sécurité : invalider toutes les sessions existantes après changement de mot de passe
+    // (jetons d'accès refusés immédiatement, connexions temps réel coupées).
     await prisma.userSession.deleteMany({ where: { userId: user.id } });
+    disconnectUser(user.id);
     await writeAudit({ userId: user.id, action: 'auth.password.reset', entity: 'user', entityId: user.id, ip: ctx.ip });
 
     logger.info(`Mot de passe réinitialisé: ${user.id}`);

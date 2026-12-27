@@ -24,6 +24,8 @@ jest.mock('../../src/config/env', () => {
   };
 });
 
+import jsonwebtoken from 'jsonwebtoken';
+import { env } from '../../src/config/env';
 import {
   signAccessToken,
   verifyAccessToken,
@@ -38,6 +40,11 @@ describe('jwt.util — claims de type (anti-confusion)', () => {
     expect(payload.userId).toBe('u1');
     expect(payload.role).toBe('client');
     expect(payload.type).toBe('access');
+  });
+
+  it('rejette un jeton d’accès sans identifiant de session (révocation impossible, A-D13)', () => {
+    const token = jsonwebtoken.sign({ userId: 'u1', role: 'client', type: 'access' }, env.JWT_PRIVATE_KEY, { algorithm: 'RS256', expiresIn: 600 });
+    expect(() => verifyAccessToken(token)).toThrow('Session du jeton absente');
   });
 
   it('rejette un refresh token présenté comme access token', () => {

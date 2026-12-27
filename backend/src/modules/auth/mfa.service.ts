@@ -25,6 +25,7 @@ import { sendEmail } from '../../config/email';
 import { encrypt, decrypt } from '../../utils/encryption.util';
 import { writeAudit } from '../../utils/audit.util';
 import { maskEmail } from '../../utils/mask.util';
+import { disconnectUser } from '../../realtime/socketRegistry';
 
 export const TOTP_ISSUER = 'BLA Services';
 export const TOTP_ALGORITHM = 'SHA1';
@@ -290,6 +291,7 @@ export class MfaService {
       await tx.mfaRecoveryCode.deleteMany({ where: { userId: targetUserId } });
       await tx.userSession.deleteMany({ where: { userId: targetUserId } });
     });
+    disconnectUser(targetUserId);
 
     await writeAudit({
       userId: audit.actorId,
