@@ -62,6 +62,15 @@ function withoutJargon(message: string): string {
   return message.replace(/\s*\bOTP\b/g, '');
 }
 
+/**
+ * Message anglais par défaut de la bibliothèque de validation du serveur (zod), quand le schéma
+ * ne donne pas de texte : « Too small: … », « Invalid input: … », « Required »…
+ */
+const DEFAULT_VALIDATION_MESSAGE = /^(Too (small|big)\b|Invalid\b|Unrecognized key|Expected\b|Required$|(String|Number|Array) must\b)/;
+function isDefaultValidationMessage(message: string): boolean {
+  return DEFAULT_VALIDATION_MESSAGE.test(message.trim());
+}
+
 function fieldErrorsOf(errors: unknown): Record<string, string> {
   const out: Record<string, string> = {};
   if (Array.isArray(errors)) {
@@ -93,9 +102,12 @@ export function classifyApiError(error: unknown): ClassifiedApiError {
   // Texte du serveur (français) : seulement sur le site français.
   const serverMessage = french ? rawServerMessage : undefined;
   const rawFieldErrors = fieldErrorsOf(data.errors);
-  const fieldErrors: Record<string, string> = french
-    ? rawFieldErrors
-    : Object.fromEntries(Object.keys(rawFieldErrors).map((field) => [field, tr('errors.field_invalid', 'Please check this field.')]));
+  // Site anglais : le serveur répond en français. Site français : un message anglais par défaut de
+  // la validation (« Too small: expected number to be >0 ») n'est jamais montré tel quel.
+  const fieldErrors: Record<string, string> = Object.fromEntries(Object.entries(rawFieldErrors).map(([field, message]) => [
+    field,
+    french && !isDefaultValidationMessage(message) ? message : tr('errors.field_invalid', 'Vérifiez ce champ.'),
+  ]));
   const byCode = codeMessage(code);
   const base = { status, code, fieldErrors };
   const own = (kind: ApiErrorKind, message: string | undefined, key: string, fallback: string): ClassifiedApiError => {

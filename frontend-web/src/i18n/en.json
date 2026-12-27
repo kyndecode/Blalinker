@@ -859,7 +859,15 @@
     "current_password_google": "Signed up with Google? First create a password with “Forgot password”, then come back here.",
     "email": "Email",
     "phone": "Phone",
-    "location_saved_pending": "Location saved. You will appear in search results once our team has approved your ID document."
+    "location_saved_pending": "Location saved. You will appear in search results once our team has approved your ID document.",
+    "field_errors": {
+      "business_name": "The business name must be 2 to 200 characters long.",
+      "currency": "Enter the currency code (for example XOF).",
+      "years_experience": "Enter a whole number of years, from 0 to 70.",
+      "radius": "Enter a whole radius, from 1 to 200 km.",
+      "rate": "The rate must be greater than 0 (100,000,000 at most).",
+      "bio_pro": "The bio must not exceed 3,000 characters."
+    }
   },
   "booking_new": {
     "no_provider_title": "Choose a provider first",

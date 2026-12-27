@@ -2,6 +2,9 @@
  * Profil d'un PRESTATAIRE (phase 3, défauts relevés par le testeur prestataire) :
  * - P-D2 : « Vous êtes désormais visible » n'est annoncé qu'à un prestataire dont l'identité est
  *   validée ; sinon on explique qu'il sera visible après la validation de sa pièce d'identité.
+ * - P-D3 : tarif négatif : « Too small: expected number to be >0 » (anglais technique, champ non
+ *   désigné). Attendu : motif traduit sous le champ, focus, rien envoyé ; refus du serveur sous le
+ *   champ concerné, dans la langue du site.
  */
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -9,7 +12,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ProfilePage from '../../pages/Profile/ProfilePage';
 import { useAuthStore } from '../../store/authStore';
-import { tr } from '../tr';
+import { tr, trRx } from '../tr';
 
 const { getMock, putMock, postMock } = vi.hoisted(() => ({ getMock: vi.fn(), putMock: vi.fn(), postMock: vi.fn() }));
 vi.mock('../../services/api', () => ({ default: { get: getMock, patch: vi.fn(), post: postMock, put: putMock, delete: vi.fn(), postForm: vi.fn() } }));
@@ -76,5 +79,33 @@ describe('profil prestataire : position (P-D2)', () => {
     mockProvider({ verified: true });
     await saveGpsPosition();
     expect(await screen.findByText(tr('profile.location_saved'))).toBeInTheDocument();
+  });
+});
+
+describe('profil prestataire : tarifs et champs vérifiés avant l’envoi (P-D3)', () => {
+  it('tarif horaire négatif : motif traduit sous le champ, focus, aucun envoi', async () => {
+    mockProvider();
+    const user = userEvent.setup();
+    renderProfile();
+    const hourly = await screen.findByLabelText(trRx('profile.hourly_rate'));
+    await user.type(hourly, '-500');
+    await user.click(screen.getByRole('button', { name: tr('profile.save_provider') }));
+    expect(await screen.findByText(tr('profile.field_errors.rate'))).toBeInTheDocument();
+    expect(hourly).toHaveAttribute('aria-invalid', 'true');
+    await waitFor(() => expect(hourly).toHaveFocus());
+    expect(putMock).not.toHaveBeenCalled();
+  });
+
+  it('refus du serveur avec un message anglais par défaut : motif traduit sous le champ concerné', async () => {
+    mockProvider();
+    putMock.mockRejectedValueOnce({ response: { status: 422, data: { error: 'Données invalides', code: 'VALIDATION_ERROR', errors: { dailyRate: ['Too small: expected number to be >0'] } } } });
+    const user = userEvent.setup();
+    renderProfile();
+    const daily = await screen.findByLabelText(trRx('profile.daily_rate'));
+    await user.type(daily, '30000');
+    await user.click(screen.getByRole('button', { name: tr('profile.save_provider') }));
+    await waitFor(() => expect(daily).toHaveAttribute('aria-invalid', 'true'));
+    expect(screen.getByText(tr('profile.field_errors.rate'))).toBeInTheDocument();
+    expect(screen.queryByText(/Too small/)).not.toBeInTheDocument();
   });
 });

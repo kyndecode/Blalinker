@@ -859,7 +859,15 @@
     "current_password_google": "Compte créé avec Google ? Créez d’abord un mot de passe avec « Mot de passe oublié », puis revenez ici.",
     "email": "E-mail",
     "phone": "Téléphone",
-    "location_saved_pending": "Position enregistrée. Vous serez visible dans la recherche dès que notre équipe aura validé votre pièce d’identité."
+    "location_saved_pending": "Position enregistrée. Vous serez visible dans la recherche dès que notre équipe aura validé votre pièce d’identité.",
+    "field_errors": {
+      "business_name": "Le nom commercial doit contenir de 2 à 200 caractères.",
+      "currency": "Indiquez le code de la devise (par exemple XOF).",
+      "years_experience": "Indiquez un nombre entier d’années, de 0 à 70.",
+      "radius": "Indiquez un rayon entier, de 1 à 200 km.",
+      "rate": "Le tarif doit être supérieur à 0 (100 000 000 au maximum).",
+      "bio_pro": "La présentation ne doit pas dépasser 3 000 caractères."
+    }
   },
   "booking_new": {
     "no_provider_title": "Choisissez d’abord un prestataire",

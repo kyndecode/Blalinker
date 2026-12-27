@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ServiceEditDialog from '../../components/provider/ServiceEditDialog';
 import { ConfirmDialog } from '../../components/booking/BookingDialogs';
 import { classifyApiError, getApiErrorMessage } from '../../utils/apiError';
-import { applyServerFieldErrors } from '../../utils/formErrors';
+import { applyServerFieldErrors, focusFirstInvalidSoon } from '../../utils/formErrors';
 import { FormMessage } from '../../components/common/FormMessage';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -45,6 +45,37 @@ function tooLarge(file: File, t: TFunction, locale: string): string | null {
 }
 
 type FormData = z.infer<ReturnType<typeof buildSchema>>;
+
+/** Champs du profil prestataire, contrôlés comme le serveur (providers.schemas.ts) avant l'envoi. */
+type ProviderField = 'businessName' | 'currency' | 'yearsExperience' | 'radiusKm' | 'hourlyRate' | 'dailyRate' | 'bioPro';
+const PROVIDER_FIELD_KEY: Record<ProviderField, string> = {
+  businessName: 'business_name',
+  currency: 'currency',
+  yearsExperience: 'years_experience',
+  radiusKm: 'radius',
+  hourlyRate: 'rate',
+  dailyRate: 'rate',
+  bioPro: 'bio_pro',
+};
+const isProviderField = (field: string): field is ProviderField => field in PROVIDER_FIELD_KEY;
+
+function invalidProviderFields(p: ProviderProfileData): ProviderField[] {
+  const invalid: ProviderField[] = [];
+  const name = (p.businessName ?? '').trim();
+  if (name && (name.length < 2 || name.length > 200)) invalid.push('businessName');
+  const currency = (p.currency ?? '').trim();
+  if (currency && (currency.length < 3 || currency.length > 10)) invalid.push('currency');
+  const years = Number(p.yearsExperience ?? 0);
+  if (!Number.isInteger(years) || years < 0 || years > 70) invalid.push('yearsExperience');
+  const radius = Number(p.radiusKm ?? 10);
+  if (!Number.isInteger(radius) || radius < 1 || radius > 200) invalid.push('radiusKm');
+  for (const field of ['hourlyRate', 'dailyRate'] as const) {
+    const rate = p[field];
+    if (rate != null && (!Number.isFinite(rate) || rate <= 0 || rate > 100_000_000)) invalid.push(field);
+  }
+  if ((p.bioPro ?? '').trim().length > 3000) invalid.push('bioPro');
+  return invalid;
+}
 
 interface ProfileData {
   firstName?: string;
@@ -119,6 +150,8 @@ export default function ProfilePage() {
   const [providerSaving, setProviderSaving] = useState(false);
   const [providerSuccess, setProviderSuccess] = useState('');
   const [providerError, setProviderError] = useState('');
+  const [providerFieldErrors, setProviderFieldErrors] = useState<Partial<Record<ProviderField, string>>>({});
+  const providerCardRef = useRef<HTMLDivElement>(null);
 
   const [providerProfile, setProviderProfile] = useState<ProviderProfileData>({
     businessName: '',
@@ -292,10 +325,28 @@ export default function ProfilePage() {
     }
   };
 
+  /** Motif traduit sous chaque champ signalé, focus sur le premier (rien n'est envoyé). */
+  const showProviderFieldErrors = (fields: ProviderField[]) => {
+    setProviderFieldErrors(Object.fromEntries(fields.map((field) => [field, t(`profile.field_errors.${PROVIDER_FIELD_KEY[field]}`)])));
+    focusFirstInvalidSoon(providerCardRef.current ?? undefined);
+  };
+
+  /** Saisie d'un champ du profil prestataire : son motif d'erreur disparaît. */
+  const editProvider = <K extends ProviderField | 'isAvailable'>(field: K, value: ProviderProfileData[K]) => {
+    setProviderProfile((prev) => ({ ...prev, [field]: value }));
+    if (field !== 'isAvailable') setProviderFieldErrors((prev) => ({ ...prev, [field]: undefined }));
+  };
+
   const saveProviderProfile = async () => {
-    setProviderSaving(true);
     setProviderError('');
     setProviderSuccess('');
+    const invalid = invalidProviderFields(providerProfile);
+    if (invalid.length > 0) {
+      showProviderFieldErrors(invalid);
+      return;
+    }
+    setProviderFieldErrors({});
+    setProviderSaving(true);
 
     try {
       await api.put('/providers/me/profile', {
@@ -311,7 +362,10 @@ export default function ProfilePage() {
       setProviderSuccess(t('profile.provider_updated'));
       await loadProviderData();
     } catch (error: unknown) {
-      setProviderError(getApiErrorMessage(error, t('profile.provider_update_error')));
+      // Refus de validation du serveur : motif traduit sous le champ concerné.
+      const refused = Object.keys(classifyApiError(error).fieldErrors).filter(isProviderField);
+      if (refused.length > 0) showProviderFieldErrors(refused);
+      else setProviderError(getApiErrorMessage(error, t('profile.provider_update_error')));
     } finally {
       setProviderSaving(false);
     }
@@ -667,7 +721,7 @@ export default function ProfilePage() {
             )}
           </div>
 
-          <div className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-2xl p-6">
+          <div ref={providerCardRef} className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-2xl p-6">
             <h2 className="text-base font-semibold text-gray-900 dark:text-white mb-4">{t('profile.provider_title')}</h2>
 
             <FormMessage tone="error" className="mb-4">{providerError}</FormMessage>
@@ -675,59 +729,81 @@ export default function ProfilePage() {
 
             <div className="grid md:grid-cols-2 gap-4">
               <Input
+                id="provider-business-name"
                 label={t('profile.business_name')}
                 value={providerProfile.businessName || ''}
-                onChange={(e) => setProviderProfile((prev) => ({ ...prev, businessName: e.target.value }))}
+                error={providerFieldErrors.businessName}
+                onChange={(e) => editProvider('businessName', e.target.value)}
               />
               <Input
+                id="provider-currency"
                 label={t('profile.currency')}
                 value={providerProfile.currency || 'XOF'}
-                onChange={(e) => setProviderProfile((prev) => ({ ...prev, currency: e.target.value }))}
+                error={providerFieldErrors.currency}
+                onChange={(e) => editProvider('currency', e.target.value)}
               />
               <Input
+                id="provider-years-experience"
                 label={t('profile.years_experience')}
                 type="number"
+                min={0}
+                max={70}
                 value={providerProfile.yearsExperience ?? 0}
-                onChange={(e) => setProviderProfile((prev) => ({ ...prev, yearsExperience: Number(e.target.value || 0) }))}
+                error={providerFieldErrors.yearsExperience}
+                onChange={(e) => editProvider('yearsExperience', Number(e.target.value || 0))}
               />
               <Input
+                id="provider-radius"
                 label={t('profile.radius')}
                 type="number"
+                min={1}
+                max={200}
                 value={providerProfile.radiusKm ?? 10}
-                onChange={(e) => setProviderProfile((prev) => ({ ...prev, radiusKm: Number(e.target.value || 10) }))}
+                error={providerFieldErrors.radiusKm}
+                onChange={(e) => editProvider('radiusKm', Number(e.target.value || 10))}
               />
               <Input
+                id="provider-hourly-rate"
                 label={t('profile.hourly_rate')}
                 type="number"
+                min={1}
                 value={providerProfile.hourlyRate ?? ''}
-                onChange={(e) => setProviderProfile((prev) => ({ ...prev, hourlyRate: e.target.value ? Number(e.target.value) : null }))}
+                error={providerFieldErrors.hourlyRate}
+                onChange={(e) => editProvider('hourlyRate', e.target.value ? Number(e.target.value) : null)}
               />
               <Input
+                id="provider-daily-rate"
                 label={t('profile.daily_rate')}
                 type="number"
+                min={1}
                 value={providerProfile.dailyRate ?? ''}
-                onChange={(e) => setProviderProfile((prev) => ({ ...prev, dailyRate: e.target.value ? Number(e.target.value) : null }))}
+                error={providerFieldErrors.dailyRate}
+                onChange={(e) => editProvider('dailyRate', e.target.value ? Number(e.target.value) : null)}
               />
             </div>
 
             <div className="mt-4">
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
+              <label htmlFor="provider-bio-pro" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
                 {t('profile.bio_pro')}
               </label>
               <textarea
+                id="provider-bio-pro"
                 rows={4}
-                className="input resize-none"
+                className={`input resize-none ${providerFieldErrors.bioPro ? 'input-error' : ''}`}
                 value={providerProfile.bioPro || ''}
-                onChange={(e) => setProviderProfile((prev) => ({ ...prev, bioPro: e.target.value }))}
+                onChange={(e) => editProvider('bioPro', e.target.value)}
                 placeholder={t('profile.bio_pro_placeholder')}
+                aria-invalid={!!providerFieldErrors.bioPro}
+                aria-describedby={providerFieldErrors.bioPro ? 'provider-bio-pro-error' : undefined}
               />
+              {providerFieldErrors.bioPro && <p id="provider-bio-pro-error" role="alert" className="text-red-600 dark:text-red-400 text-xs mt-1">{providerFieldErrors.bioPro}</p>}
             </div>
 
             <label className="mt-4 inline-flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
               <input
                 type="checkbox"
                 checked={Boolean(providerProfile.isAvailable)}
-                onChange={(e) => setProviderProfile((prev) => ({ ...prev, isAvailable: e.target.checked }))}
+                onChange={(e) => editProvider('isAvailable', e.target.checked)}
                 className="w-4 h-4 accent-green-600"
               />
               {t('profile.available_for_bookings')}

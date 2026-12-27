@@ -67,3 +67,18 @@ describe('site en français', () => {
     expect(getApiErrorMessage(httpError(401, { error: 'Identifiants incorrects' }))).toBe('Identifiants incorrects');
   });
 });
+
+describe('messages de validation par défaut du serveur (anglais technique, P-D3)', () => {
+  it('site français : « Too small: expected number to be >0 » devient « Vérifiez ce champ. »', () => {
+    const c = classifyApiError(httpError(422, { error: 'Données invalides', code: 'VALIDATION_ERROR', errors: { price: ['Too small: expected number to be >0'], title: ['Le titre est trop court'] } }));
+    expect(c.fieldErrors.price).toBe(fr.errors.field_invalid);
+    expect(c.fieldErrors.title).toBe('Le titre est trop court');
+    expect(c.message).toBe(fr.errors.field_invalid);
+  });
+
+  it.each(['Invalid input: expected number, received string', 'Too big: expected number to be <=70', 'Invalid email address', 'Required', 'Expected number, received nan'])(
+    'site français : « %s » n’est jamais affiché', (raw) => {
+      const c = classifyApiError(httpError(422, { error: 'Données invalides', errors: { field: [raw] } }));
+      expect(c.fieldErrors.field).toBe(fr.errors.field_invalid);
+    });
+});
