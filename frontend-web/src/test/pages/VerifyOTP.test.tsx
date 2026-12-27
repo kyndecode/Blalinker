@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import VerifyOTP from '../../pages/Auth/VerifyOTP';
 import { tr, trRx } from '../tr';
+import en from '../../i18n/en.json';
 
 const { postMock, setTokensMock, setUserMock } = vi.hoisted(() => ({
   postMock: vi.fn(),
@@ -58,6 +59,37 @@ describe('VerifyOTP page', () => {
       });
     });
     expect(await screen.findByText(fill(tr('auth.otp_sent_email'), { email: 'a***@example.com' }))).toBeInTheDocument();
+  });
+
+  it('E2 : renvoi pendant le délai du serveur : code précédent toujours valable, bouton désactivé avec décompte', async () => {
+    const user = userEvent.setup();
+    postMock.mockResolvedValue({ data: {
+      message: 'Votre code précédent est toujours valable : nouveau renvoi possible dans 35 s.',
+      code: 'OTP_STILL_VALID', resent: false, retryAfter: 35, delivery: { channels: ['email'], email: 'a***@example.com' },
+    } });
+    renderVerify();
+    await user.click(screen.getByRole('button', { name: trRx('auth.resend') }));
+
+    expect(await screen.findByText(fill(tr('auth.otp_still_valid'), { seconds: '35' }))).toBeInTheDocument();
+    expect(screen.queryByText(tr('auth.otp_resent'))).not.toBeInTheDocument();
+    const button = screen.getByRole('button', { name: fill(tr('auth.otp_resend_in'), { seconds: '35' }) });
+    expect(button).toBeDisabled();
+  });
+
+  it('E2 : vrai renvoi : « Nouveau code envoyé » et décompte égal au délai du serveur', async () => {
+    const user = userEvent.setup();
+    postMock.mockResolvedValue({ data: { message: 'Nouveau code envoyé.', resent: true, retryAfter: 45, delivery: { channels: ['email'], email: 'a***@example.com' } } });
+    renderVerify();
+    await user.click(screen.getByRole('button', { name: trRx('auth.resend') }));
+
+    expect(await screen.findByText(tr('auth.otp_resent'))).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: fill(tr('auth.otp_resend_in'), { seconds: '45' }) })).toBeDisabled();
+  });
+
+  it('E2 : message « code toujours valable » traduit en anglais, avec le délai', () => {
+    expect(en.auth.otp_still_valid).toContain('{{seconds}}');
+    expect(en.auth.otp_still_valid).toMatch(/previous code is still valid/i);
+    expect(tr('auth.otp_still_valid')).toContain('{{seconds}}');
   });
 
   it('canal réel transmis par l’inscription : e-mail annoncé, jamais un SMS non envoyé', () => {

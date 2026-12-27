@@ -36,7 +36,8 @@ export default function VerifyOTP() {
   const [code, setCode] = useState('');
   const [fieldError, setFieldError] = useState('');
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
+  // Confirmation d'un vrai renvoi (succès) ou code précédent encore valable (information, E2).
+  const [notice, setNotice] = useState<{ tone: 'success' | 'info'; text: string } | null>(null);
   const [loading, setLoading] = useState(false);
   const [resendCooldown, setResendCooldown] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -100,12 +101,21 @@ export default function VerifyOTP() {
   const handleResend = async () => {
     if (resendCooldown > 0) return;
     setError('');
-    setNotice('');
+    setNotice(null);
     try {
       const res = await api.post('/auth/resend-otp', { phone: phone || undefined, email: email || undefined });
-      setDelivery((previous) => parseDelivery(res?.data?.delivery) ?? previous);
-      setNotice(t('auth.otp_resent'));
-      setResendCooldown(60);
+      const data = (res?.data ?? {}) as { delivery?: unknown; resent?: unknown; code?: unknown; retryAfter?: unknown };
+      setDelivery((previous) => parseDelivery(data.delivery) ?? previous);
+      // Délai annoncé par le serveur (avant de pouvoir redemander un code) ; 60 s à défaut.
+      const announced = Number(data.retryAfter);
+      const wait = Number.isFinite(announced) && announced > 0 ? Math.min(Math.ceil(announced), 600) : 60;
+      // E2 : pendant ce délai, le serveur n'envoie rien et le code précédent reste valable.
+      if (data.resent === false || data.code === 'OTP_STILL_VALID') {
+        setNotice({ tone: 'info', text: t('auth.otp_still_valid', { seconds: wait }) });
+      } else {
+        setNotice({ tone: 'success', text: t('auth.otp_resent') });
+      }
+      setResendCooldown(wait);
     } catch (err: unknown) {
       setError(getApiErrorMessage(err, t('auth.otp_resend_error')));
     }
@@ -131,8 +141,8 @@ export default function VerifyOTP() {
         </div>
 
         <FormMessage tone="error" className="mb-5">{error}</FormMessage>
-        <FormMessage tone="success" className="mb-5">{notice}</FormMessage>
-        <FormMessage tone="info" className="mb-5">{pending && !notice ? t('auth.pending_verify_notice') : null}</FormMessage>
+        <FormMessage tone="success" className="mb-5">{notice?.tone === 'success' ? notice.text : null}</FormMessage>
+        <FormMessage tone="info" className="mb-5">{notice?.tone === 'info' ? notice.text : pending && !notice ? t('auth.pending_verify_notice') : null}</FormMessage>
 
         <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
           <Input

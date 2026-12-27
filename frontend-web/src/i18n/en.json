@@ -104,6 +104,7 @@
     "otp_sent_unknown": "Enter the 6-digit code we sent you. Remember to check your spam folder.",
     "otp_incomplete": "Enter all 6 digits of the code.",
     "otp_resent": "New code sent.",
+    "otp_still_valid": "Your previous code is still valid. You can request a new one in {{seconds}} s.",
     "pending_verify_notice": "Your account is not activated yet. Enter the code you received when signing up. Code expired or missing? Request a new one with \"Resend code\"."
   },
   "search": {

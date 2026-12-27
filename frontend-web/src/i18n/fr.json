@@ -104,6 +104,7 @@
     "otp_sent_unknown": "Saisissez le code à 6 chiffres que nous vous avons envoyé. Pensez à vérifier vos courriers indésirables.",
     "otp_incomplete": "Saisissez les 6 chiffres du code.",
     "otp_resent": "Nouveau code envoyé.",
+    "otp_still_valid": "Votre code précédent est toujours valable, nouveau renvoi possible dans {{seconds}} s.",
     "pending_verify_notice": "Votre compte n’est pas encore activé. Saisissez le code reçu lors de l’inscription. Code expiré ou introuvable ? Demandez-en un nouveau avec « Renvoyer le code »."
   },
   "search": {

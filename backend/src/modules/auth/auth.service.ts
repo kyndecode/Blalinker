@@ -215,12 +215,42 @@ export class AuthService {
       throw Object.assign(new Error('Compte déjà vérifié'), { status: 409 });
     }
 
+    // E2 : pendant le délai minimal entre deux codes, rien n'est envoyé. Le code précédent reste
+    // valable (il n'est plus supprimé avant de constater le délai) et la réponse le dit, avec le
+    // délai restant. Seuls les comptes déjà identifiés plus haut arrivent ici (aucune nouvelle
+    // information sur l'existence d'un compte).
+    const cooldown = await this._otpCooldown(user.id, purpose);
+    if (cooldown) {
+      const fallback: OtpChannel[] = user.email ? ['email'] : user.phone ? ['sms'] : [];
+      return {
+        message: `Votre code précédent est toujours valable : nouveau renvoi possible dans ${cooldown.retryAfter} s.`,
+        code: 'OTP_STILL_VALID' as const,
+        resent: false,
+        retryAfter: cooldown.retryAfter,
+        delivery: describeDelivery(cooldown.channels ?? fallback, user.phone ?? undefined, user.email ?? undefined),
+      };
+    }
+
     await prisma.otpCode.deleteMany({
       where: { userId: user.id, purpose, usedAt: null },
     });
 
     const delivery = await this._sendOtp(user.id, user.phone ?? undefined, user.email ?? undefined, purpose, ip);
-    return { message: 'Nouveau code envoyé.', delivery };
+    return { message: 'Nouveau code envoyé.', resent: true, retryAfter: OTP_RESEND_COOLDOWN_SEC, delivery };
+  }
+
+  /** Délai minimal en cours entre deux codes (secondes restantes, canaux du dernier code), sinon null. */
+  private async _otpCooldown(userId: string, purpose: OtpFlowPurpose): Promise<{ retryAfter: number; channels: OtpChannel[] | null } | null> {
+    const cooldownKey = `otp:cooldown:${userId}:${purpose}`;
+    try {
+      const remaining = await redis.ttl(cooldownKey);
+      if (typeof remaining !== 'number' || remaining <= 0) return null;
+      logger.info('OTP non renvoyé : un code récent est encore valable', { userId, purpose, retryAfterSec: remaining });
+      const channels = parseChannels(await redis.get(cooldownKey).catch(() => null));
+      return { retryAfter: remaining, channels };
+    } catch {
+      return null; // Redis indisponible : envoi normal (le délai minimal ne s'applique pas).
+    }
   }
 
   /** Connexion — vérifie les credentials et envoie l'OTP MFA */
