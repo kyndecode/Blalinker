@@ -340,7 +340,8 @@ export default function ProfilePage() {
         longitude: providerLocation.longitude,
         address: providerLocation.address || undefined,
       });
-      setLocMsg({ tone: 'success', text: t('profile.location_saved') });
+      // Visible dans la recherche seulement une fois l'identité validée (règle du serveur).
+      setLocMsg({ tone: 'success', text: t(profile?.isVerified ? 'profile.location_saved' : 'profile.location_saved_pending') });
     } catch (error: unknown) {
       setLocMsg({ tone: 'error', text: getApiErrorMessage(error, t('profile.location_error')) });
     } finally {

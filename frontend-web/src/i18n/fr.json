@@ -858,7 +858,8 @@
     "current_password_help": "Demandé pour confirmer que c’est bien vous.",
     "current_password_google": "Compte créé avec Google ? Créez d’abord un mot de passe avec « Mot de passe oublié », puis revenez ici.",
     "email": "E-mail",
-    "phone": "Téléphone"
+    "phone": "Téléphone",
+    "location_saved_pending": "Position enregistrée. Vous serez visible dans la recherche dès que notre équipe aura validé votre pièce d’identité."
   },
   "booking_new": {
     "no_provider_title": "Choisissez d’abord un prestataire",

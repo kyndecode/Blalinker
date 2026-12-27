@@ -858,7 +858,8 @@
     "current_password_help": "Required to confirm it is really you.",
     "current_password_google": "Signed up with Google? First create a password with “Forgot password”, then come back here.",
     "email": "Email",
-    "phone": "Phone"
+    "phone": "Phone",
+    "location_saved_pending": "Location saved. You will appear in search results once our team has approved your ID document."
   },
   "booking_new": {
     "no_provider_title": "Choose a provider first",
