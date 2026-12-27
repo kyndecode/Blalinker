@@ -52,6 +52,8 @@ describe('connexion à l’administration', () => {
 
 describe('équipe : création d’un membre', () => {
   function renderTeam() {
+    // Seul un membre habilité (ici super-administrateur) ouvre la page Équipe.
+    useAdminAuthStore.getState().setTokens('jeton', null, { id: 's1', role: 'super_admin' });
     apiMock.get.mockImplementation(async (url: string) => (url === '/admin/team/meta'
       ? { data: { permissions: ['users.read'], presets: [{ key: 'support', label: 'Support', permissions: ['users.read'] }] } }
       : { data: { data: [] } }));

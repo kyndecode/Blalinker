@@ -6,6 +6,7 @@ import Modal from '../components/ui/Modal';
 import { useToast } from '../components/ui/Toast';
 import { getApiErrorMessage } from '../utils/apiError';
 import { SelectField, TextField, fieldErrors, useFocusFirstError } from '../components/ui/Field';
+import { useMyPermissions } from '../components/AdminLayout';
 
 /** Règle identique au serveur : 10 caractères minimum, une majuscule, une minuscule, un chiffre. */
 export function passwordIssues(pw: string): string[] {
@@ -88,16 +89,21 @@ export default function Team() {
   const toast = useToast();
   const [pwTarget, setPwTarget] = useState<Member | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Member | null>(null);
+  // Sans « admins.manage », aucun appel : le serveur le refuserait (403) de toute façon.
+  const { can, loaded: permissionsLoaded, failed: permissionsFailed } = useMyPermissions();
+  const allowed = permissionsLoaded && can('admins.manage');
 
   const { data: meta } = useQuery({
     queryKey: ['team-meta'],
     queryFn: () => api.get('/admin/team/meta').then((r) => r.data as { permissions: string[]; presets: Preset[] }),
+    enabled: allowed,
   });
 
   const { data, isLoading, error } = useQuery({
     queryKey: ['team'],
     queryFn: () => api.get('/admin/team', { params: { limit: 100 } }).then((r) => r.data),
     retry: false,
+    enabled: allowed,
   });
 
   const invalidate = () => qc.invalidateQueries({ queryKey: ['team'] });
@@ -122,7 +128,15 @@ export default function Team() {
       api.post(`/admin/team/${id}/reset-password`, { password, forceLogout: true }),
   });
 
-  if ((error as { response?: { status?: number } })?.response?.status === 403) {
+  if (!permissionsLoaded) {
+    return (
+      <p role={permissionsFailed ? 'alert' : 'status'} className="py-20 text-center text-gray-500 dark:text-white/70">
+        {permissionsFailed ? 'Impossible de vérifier vos droits. Rechargez la page.' : 'Chargement…'}
+      </p>
+    );
+  }
+
+  if (!allowed || (error as { response?: { status?: number } })?.response?.status === 403) {
     return (
       <div className="text-center py-20 text-gray-500 dark:text-white/60">
         <Shield className="w-10 h-10 mx-auto mb-3 text-gray-300 dark:text-white/30" />

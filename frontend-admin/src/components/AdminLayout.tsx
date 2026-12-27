@@ -58,9 +58,9 @@ export const NAV_GROUPS: NavGroup[] = [
 ];
 
 /** Permissions de l'utilisateur connecté (super-administrateur : toutes). */
-export function useMyPermissions(): { can: (permission?: string) => boolean; loaded: boolean } {
+export function useMyPermissions(): { can: (permission?: string) => boolean; loaded: boolean; failed: boolean } {
   const role = useAdminAuthStore((s) => s.user?.role);
-  const { data, isSuccess } = useQuery<{ permissions?: string[] }>({
+  const { data, isSuccess, isError } = useQuery<{ permissions?: string[] }>({
     queryKey: ['admin-me'],
     queryFn: () => api.get('/users/me').then((r) => r.data),
     staleTime: 5 * 60_000,
@@ -69,6 +69,7 @@ export function useMyPermissions(): { can: (permission?: string) => boolean; loa
   const held = new Set(data?.permissions ?? []);
   return {
     loaded: role === 'super_admin' || isSuccess,
+    failed: role !== 'super_admin' && isError,
     can: (permission?: string) => !permission || role === 'super_admin' || held.has(permission),
   };
 }
