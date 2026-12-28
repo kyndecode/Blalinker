@@ -7,6 +7,7 @@ import axios from 'axios';
 import { env } from './env';
 import { logger } from './logger';
 import { maskEmail } from '../utils/mask.util';
+import { escapeHtml } from '../utils/html.util';
 
 const BREVO_API_URL = 'https://api.brevo.com/v3/smtp/email';
 
@@ -85,6 +86,25 @@ export function isEmailConfigured(): boolean {
   return Boolean(env.BREVO_API_KEY);
 }
 
+/** Domaines de premier niveau réservés aux tests et réseaux locaux (RFC 2606, 6761, 6762). */
+const RESERVED_TLDS = new Set(['test', 'invalid', 'local', 'example', 'localhost']);
+/** Domaines d'exemple réservés (RFC 2606), sous-domaines compris. */
+const RESERVED_DOMAINS = ['example.com', 'example.net', 'example.org'];
+
+/** Domaine de l'adresse, en minuscules, sans point final ('' si illisible). */
+function emailDomain(address: string): string {
+  const at = address.lastIndexOf('@');
+  return at < 0 ? '' : address.slice(at + 1).trim().toLowerCase().replace(/\.+$/, '');
+}
+
+/** Adresse de test : jamais transmise au fournisseur d'envoi (quota et réputation préservés). */
+export function isReservedEmailDomain(address: string): boolean {
+  const domain = emailDomain(address);
+  if (!domain) return false;
+  const tld = domain.slice(domain.lastIndexOf('.') + 1);
+  return RESERVED_TLDS.has(tld) || RESERVED_DOMAINS.some((d) => domain === d || domain.endsWith(`.${d}`));
+}
+
 export async function sendEmail(payload: EmailPayload): Promise<boolean> {
   if (!env.BREVO_API_KEY) {
     const isTestRuntime = process.env.NODE_ENV === 'test' || typeof process.env.JEST_WORKER_ID !== 'undefined';
@@ -97,6 +117,15 @@ export async function sendEmail(payload: EmailPayload): Promise<boolean> {
     }
     logger.debug(`[EMAIL DEV] À: ${maskEmail(payload.to)} | Sujet: ${payload.subject}`);
     return true;
+  }
+
+  if (isReservedEmailDomain(payload.to)) {
+    // Domaine seul dans le journal : jamais l'adresse complète.
+    logger.warn('[EMAIL] Adresse de domaine réservé (test) : e-mail non envoyé', {
+      domain: emailDomain(payload.to),
+      subject: payload.subject,
+    });
+    return false;
   }
 
   const startedAt = Date.now();
@@ -292,6 +321,40 @@ export const emailTemplates = {
       <p style="color:#4b5563;font-size:14px">
         Si c'était vous, ignorez ce message.<br>
         Sinon, <a href="${process.env.APP_URL}/reset-password" style="color:#dc2626;font-weight:700">changez votre mot de passe immédiatement</a>.
+      </p>
+    `),
+  }),
+
+  /** Invitation à rejoindre l'équipe d'administration (lien à usage unique, 48 h maximum). */
+  adminInvitation: (link: string, roleLabel: string, expiresAt: Date) => ({
+    subject: 'Invitation à rejoindre l’équipe Blalinker | BLA',
+    html: baseTemplate(`
+      <h2 style="color:#111827;font-size:20px;margin:0 0 12px">Invitation à l’équipe d’administration</h2>
+      <p style="color:#4b5563;font-size:15px;line-height:1.6">
+        Vous êtes invité à rejoindre l’équipe Blalinker en tant que <strong>${escapeHtml(roleLabel)}</strong>.
+        Ce lien personnel ne fonctionne qu’une fois et expire le
+        <strong>${escapeHtml(expiresAt.toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short', timeZone: 'UTC' }))} (UTC)</strong>.
+      </p>
+      <p style="margin:24px 0">
+        <a href="${escapeHtml(link)}" style="background:#15803d;color:#ffffff;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:700">Accepter l’invitation</a>
+      </p>
+      <p style="color:#6b7280;font-size:13px">
+        Si vous n’attendiez pas cette invitation, ignorez ce message : aucun compte ne sera créé.
+      </p>
+    `),
+  }),
+
+  /** Avis envoyé à l'ANCIENNE adresse après un changement d'adresse e-mail (adresse nouvelle masquée). */
+  emailChanged: (maskedNewEmail: string) => ({
+    subject: 'Adresse e-mail de votre compte modifiée | BLA',
+    html: baseTemplate(`
+      <h2 style="color:#111827;font-size:20px;margin:0 0 12px">Adresse e-mail modifiée</h2>
+      <p style="color:#4b5563;font-size:15px;line-height:1.6">
+        L'adresse e-mail de votre compte vient d'être remplacée par <strong>${escapeHtml(maskedNewEmail)}</strong>.
+      </p>
+      <p style="color:#4b5563;font-size:14px">
+        Si vous n'êtes pas à l'origine de ce changement, écrivez-nous sans attendre à
+        <a href="mailto:contact@blalinker.com" style="color:#dc2626;font-weight:700">contact@blalinker.com</a>.
       </p>
     `),
   }),

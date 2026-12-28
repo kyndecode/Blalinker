@@ -6,6 +6,7 @@ jest.mock('../../src/config/env', () => ({ env: { ADMIN_TOTP_REQUIRED: false } }
 jest.mock('../../src/config/database', () => ({ prisma: { user: { findFirst: jest.fn() } } }));
 jest.mock('../../src/config/logger', () => ({ logger: { warn: jest.fn(), error: jest.fn(), info: jest.fn() } }));
 jest.mock('../../src/utils/jwt.util', () => ({ verifyAccessToken: jest.fn(), isTokenRevoked: jest.fn() }));
+jest.mock('../../src/utils/accessSession.util', () => ({ isAccessSessionActive: jest.fn() }));
 jest.mock('../../src/middlewares/security.middleware', () => ({ makeStore: () => undefined }));
 
 import type { Request, Response } from 'express';

@@ -1,4 +1,6 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { X } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 
 interface ModalProps {
   open: boolean;
@@ -14,9 +16,15 @@ interface ModalProps {
  * focus placé dans la fenêtre puis rendu à l'élément d'origine.
  */
 export function Modal({ open, title, onClose, children, description }: ModalProps) {
+  const { t } = useTranslation();
   const titleId = useId();
   const descId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
+
+  // Référence stable : une fonction onClose recréée à chaque rendu ne doit pas relancer
+  // l'ouverture (avant : le focus revenait au premier champ pendant la saisie).
+  const onCloseRef = useRef(onClose);
+  useEffect(() => { onCloseRef.current = onClose; }, [onClose]);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -25,14 +33,27 @@ export function Modal({ open, title, onClose, children, description }: ModalProp
     const first = panel?.querySelector<HTMLElement>('input, textarea, select, button:not([data-modal-close])');
     (first ?? panel)?.focus();
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
+      if (event.key === 'Escape') { onCloseRef.current(); return; }
+      // Tabulation maintenue dans la fenêtre (sinon le focus partait sur la page en arrière-plan).
+      if (event.key !== 'Tab' || !panel) return;
+      const focusables = Array.from(panel.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      )).filter((el) => el.offsetParent !== null || el === document.activeElement);
+      if (!focusables.length) return;
+      const firstEl = focusables[0];
+      const lastEl = focusables[focusables.length - 1];
+      if (event.shiftKey && (document.activeElement === firstEl || !panel.contains(document.activeElement))) {
+        event.preventDefault(); lastEl.focus();
+      } else if (!event.shiftKey && (document.activeElement === lastEl || !panel.contains(document.activeElement))) {
+        event.preventDefault(); firstEl.focus();
+      }
     };
     document.addEventListener('keydown', onKey);
     return () => {
       document.removeEventListener('keydown', onKey);
       previous?.focus?.();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 
@@ -54,9 +75,9 @@ export function Modal({ open, title, onClose, children, description }: ModalProp
             data-modal-close
             onClick={onClose}
             className="rounded-lg p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-500"
-            aria-label="Fermer"
+            aria-label={t('common.close')}
           >
-            ✕
+            <X aria-hidden="true" className="h-5 w-5" />
           </button>
         </div>
         {description && <p id={descId} className="text-sm text-gray-600 dark:text-gray-300 mb-4">{description}</p>}

@@ -1,117 +1,30 @@
 ﻿import { type FormEvent, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { fetchSiteStats, fetchTestimonials, type PublicStat } from '../../services/site';
 import api from '../../services/api';
 import { contentLocale, settingText, useSiteSettings } from '../../hooks/useSiteContent';
+import { Hammer, RefreshCw } from 'lucide-react';
+import CategoryIcon from '../../components/common/CategoryIcon';
+import { categoryLabel, subcategoryLabel } from '../../utils/categories';
 
 /** Catégorie active publiée par l'administration (GET /categories). */
 interface ApiCategory { id: string; name: string; slug: string; iconUrl: string | null; children?: Array<{ id: string; name: string; slug: string }> }
+/**
+ * Styles des cartes de catégories (cycle de 8 couleurs). Aucune liste de catégories intégrée :
+ * seules les catégories réellement publiées (GET /categories) sont affichées, pour ne jamais
+ * proposer un lien vers une catégorie inexistante.
+ */
 const CARD_STYLES = [
-  'bg-orange-50 dark:bg-orange-950/40 border-orange-100 dark:border-orange-900',
-  'bg-blue-50 dark:bg-blue-950/40 border-blue-100 dark:border-blue-900',
-  'bg-pink-50 dark:bg-pink-950/40 border-pink-100 dark:border-pink-900',
-  'bg-green-50 dark:bg-green-950/40 border-green-100 dark:border-green-900',
-];
-
-const CATEGORIES = [
-  {
-    slug: 'batiment',
-    labelKey: 'home.categories.batiment.label',
-    icon: '🏗️',
-    bg: 'bg-orange-50 dark:bg-orange-950/40',
-    border: 'border-orange-100 dark:border-orange-900',
-    subKeys: [
-      'home.categories.batiment.sub1',
-      'home.categories.batiment.sub2',
-      'home.categories.batiment.sub3',
-    ],
-  },
-  {
-    slug: 'transport',
-    labelKey: 'home.categories.transport.label',
-    icon: '🚗',
-    bg: 'bg-blue-50 dark:bg-blue-950/40',
-    border: 'border-blue-100 dark:border-blue-900',
-    subKeys: [
-      'home.categories.transport.sub1',
-      'home.categories.transport.sub2',
-      'home.categories.transport.sub3',
-    ],
-  },
-  {
-    slug: 'beaute',
-    labelKey: 'home.categories.beaute.label',
-    icon: '💇',
-    bg: 'bg-pink-50 dark:bg-pink-950/40',
-    border: 'border-pink-100 dark:border-pink-900',
-    subKeys: [
-      'home.categories.beaute.sub1',
-      'home.categories.beaute.sub2',
-      'home.categories.beaute.sub3',
-    ],
-  },
-  {
-    slug: 'education',
-    labelKey: 'home.categories.education.label',
-    icon: '🎓',
-    bg: 'bg-violet-50 dark:bg-violet-950/40',
-    border: 'border-violet-100 dark:border-violet-900',
-    subKeys: [
-      'home.categories.education.sub1',
-      'home.categories.education.sub2',
-      'home.categories.education.sub3',
-    ],
-  },
-  {
-    slug: 'nettoyage-menage',
-    labelKey: 'home.categories.nettoyage.label',
-    icon: '🧹',
-    bg: 'bg-teal-50 dark:bg-teal-950/40',
-    border: 'border-teal-100 dark:border-teal-900',
-    subKeys: [
-      'home.categories.nettoyage.sub1',
-      'home.categories.nettoyage.sub2',
-      'home.categories.nettoyage.sub3',
-    ],
-  },
-  {
-    slug: 'numerique',
-    labelKey: 'home.categories.numerique.label',
-    icon: '💻',
-    bg: 'bg-indigo-50 dark:bg-indigo-950/40',
-    border: 'border-indigo-100 dark:border-indigo-900',
-    subKeys: [
-      'home.categories.numerique.sub1',
-      'home.categories.numerique.sub2',
-      'home.categories.numerique.sub3',
-    ],
-  },
-  {
-    slug: 'reparation',
-    labelKey: 'home.categories.reparation.label',
-    icon: '🔧',
-    bg: 'bg-amber-50 dark:bg-amber-950/40',
-    border: 'border-amber-100 dark:border-amber-900',
-    subKeys: [
-      'home.categories.reparation.sub1',
-      'home.categories.reparation.sub2',
-      'home.categories.reparation.sub3',
-    ],
-  },
-  {
-    slug: 'emploi',
-    labelKey: 'home.categories.emploi.label',
-    icon: '💼',
-    bg: 'bg-green-50 dark:bg-green-950/40',
-    border: 'border-green-100 dark:border-green-900',
-    subKeys: [
-      'home.categories.emploi.sub1',
-      'home.categories.emploi.sub2',
-      'home.categories.emploi.sub3',
-    ],
-  },
+  { card: 'bg-orange-50 dark:bg-orange-950/40 border-orange-100 dark:border-orange-900', icon: 'text-orange-700 dark:text-orange-300' },
+  { card: 'bg-blue-50 dark:bg-blue-950/40 border-blue-100 dark:border-blue-900', icon: 'text-blue-700 dark:text-blue-300' },
+  { card: 'bg-pink-50 dark:bg-pink-950/40 border-pink-100 dark:border-pink-900', icon: 'text-pink-700 dark:text-pink-300' },
+  { card: 'bg-violet-50 dark:bg-violet-950/40 border-violet-100 dark:border-violet-900', icon: 'text-violet-700 dark:text-violet-300' },
+  { card: 'bg-teal-50 dark:bg-teal-950/40 border-teal-100 dark:border-teal-900', icon: 'text-teal-700 dark:text-teal-300' },
+  { card: 'bg-indigo-50 dark:bg-indigo-950/40 border-indigo-100 dark:border-indigo-900', icon: 'text-indigo-700 dark:text-indigo-300' },
+  { card: 'bg-amber-50 dark:bg-amber-950/40 border-amber-100 dark:border-amber-900', icon: 'text-amber-700 dark:text-amber-300' },
+  { card: 'bg-green-50 dark:bg-green-950/40 border-green-100 dark:border-green-900', icon: 'text-green-700 dark:text-green-300' },
 ];
 
 /** Colonnes de la bande d'indicateurs selon leur nombre (classes Tailwind statiques). */
@@ -138,12 +51,6 @@ const STEPS = [
   },
 ];
 
-const QUICK_CHIPS = [
-  { labelKey: 'home.quick.plumber', query: 'Plombier' },
-  { labelKey: 'home.quick.electrician', query: 'Électricien' },
-  { labelKey: 'home.quick.carpenter', query: 'Menuisier' },
-  { labelKey: 'home.quick.ac', query: 'Climatisation' },
-];
 
 export default function Home() {
   const { t, i18n } = useTranslation();
@@ -153,35 +60,38 @@ export default function Home() {
   // Données réelles uniquement ; en cas d'absence ou d'erreur, la section est masquée.
   const locale = contentLocale(i18n?.language);
   const { data: settings } = useSiteSettings();
-  // Catégories gérées depuis l'administration ; à défaut, catégories intégrées.
-  const { data: apiCategories = [] } = useQuery<ApiCategory[]>({
+  // Catégories gérées depuis l'administration, et elles seules : pendant le chargement un
+  // squelette de même taille (aucun saut de mise en page), en cas d'échec un bouton « Réessayer ».
+  const {
+    data: apiCategories = [], isPending: categoriesPending, isError: categoriesError,
+    isFetching: categoriesFetching, refetch: refetchCategories,
+  } = useQuery<ApiCategory[]>({
     queryKey: ['home-categories'],
     queryFn: () => api.get('/categories').then((r) => (Array.isArray(r.data) ? r.data : [])),
     staleTime: 5 * 60_000,
-    retry: 1,
   });
   const heroTitle = settingText(settings, 'home.heroTitle', locale);
   const heroSubtitle = settingText(settings, 'home.heroSubtitle', locale);
-  const homeCategories = apiCategories.length > 0
-    ? apiCategories.slice(0, 8).map((c, i) => ({
-      slug: c.slug,
-      label: c.name,
-      icon: c.iconUrl,
-      style: CARD_STYLES[i % CARD_STYLES.length],
-      subs: (c.children ?? []).slice(0, 3).map((child) => child.name),
-    }))
-    : CATEGORIES.map((c) => ({ slug: c.slug, label: t(c.labelKey), icon: c.icon, style: `${c.bg} ${c.border}`, subs: c.subKeys.map((k) => t(k)) }));
+  const homeCategories = apiCategories.slice(0, 8).map((c, i) => ({
+    slug: c.slug,
+    label: categoryLabel(t, c.slug, c.name),
+    icon: c.iconUrl,
+    style: CARD_STYLES[i % CARD_STYLES.length],
+    subs: (c.children ?? []).slice(0, 3).map((child) => ({ slug: child.slug, label: subcategoryLabel(t, child.slug, child.name) })),
+  }));
+  const categoriesLoading = categoriesPending || (categoriesError && categoriesFetching);
+  // Raccourcis : sous-catégories réellement publiées (aucun raccourci vers une catégorie absente,
+  // ni requête figée dans une langue) ; masqués s'il n'y en a pas.
+  const quickLinks = apiCategories.flatMap((c) => c.children ?? []).slice(0, 4);
   const { data: stats = [] } = useQuery({
     queryKey: ['site-stats'],
     queryFn: fetchSiteStats,
     staleTime: 5 * 60_000,
-    retry: 1,
   });
   const { data: testimonials = [] } = useQuery({
     queryKey: ['site-testimonials'],
     queryFn: fetchTestimonials,
     staleTime: 5 * 60_000,
-    retry: 1,
   });
 
   const formatStat = (stat: PublicStat) => {
@@ -212,8 +122,8 @@ export default function Home() {
         </div>
 
         <div className="relative mx-auto max-w-4xl px-4 py-24 sm:py-32 text-center">
-          <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-1.5 text-xs font-medium text-white/80 backdrop-blur-sm" data-testid="home-countries">
-            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-orange-400" />
+          <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/30 px-4 py-1.5 text-xs font-medium text-white" data-testid="home-countries">
+            <span aria-hidden="true" className="h-1.5 w-1.5 motion-safe:animate-pulse rounded-full bg-orange-400" />
             {t('home.available_in')}
           </div>
 
@@ -237,7 +147,7 @@ export default function Home() {
             role="search"
           >
             <div className="relative flex-1">
-              <svg className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <svg aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
               </svg>
               <input
@@ -257,20 +167,19 @@ export default function Home() {
             </button>
           </form>
 
-          <div className="mt-4 flex flex-wrap justify-center gap-2">
-            {QUICK_CHIPS.map((chip) => {
-              const queryValue = t(chip.labelKey);
-              return (
-                <button
-                  key={chip.labelKey}
-                  onClick={() => navigate(`/search?q=${encodeURIComponent(chip.query)}`)}
-                  className="rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs text-white/70 backdrop-blur-sm transition-colors hover:bg-white/20 hover:text-white"
+          {quickLinks.length > 0 && (
+            <nav aria-label={t('home.quick_aria')} className="mt-4 flex flex-wrap justify-center gap-2">
+              {quickLinks.map((sub) => (
+                <Link
+                  key={sub.id}
+                  to={`/search?category=${encodeURIComponent(sub.slug)}`}
+                  className="tap rounded-full border border-white/30 px-3 py-1 text-xs text-white transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                 >
-                  {queryValue}
-                </button>
-              );
-            })}
-          </div>
+                  {subcategoryLabel(t, sub.slug, sub.name)}
+                </Link>
+              ))}
+            </nav>
+          )}
         </div>
       </section>
 
@@ -303,29 +212,66 @@ export default function Home() {
             <p className="mt-2 text-gray-500 dark:text-gray-400">{t('home.categories_sub')}</p>
           </div>
 
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
-            {homeCategories.map((category) => (
+          {categoriesLoading ? (
+            <div
+              className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4"
+              data-testid="home-categories-loading"
+              aria-busy="true"
+              aria-label={t('home.categories_loading')}
+            >
+              {Array.from({ length: 8 }).map((_, index) => (
+                <div key={index} className="min-h-28 animate-pulse rounded-2xl border border-gray-100 bg-gray-100 dark:border-gray-800 dark:bg-gray-800" />
+              ))}
+            </div>
+          ) : categoriesError ? (
+            <div className="mx-auto flex max-w-md flex-col items-center gap-3 rounded-2xl border border-gray-200 bg-gray-50 p-6 text-center dark:border-gray-800 dark:bg-gray-900" role="status">
+              <p className="text-sm text-gray-700 dark:text-gray-300">{t('home.categories_error')}</p>
               <button
-                key={category.slug}
-                onClick={() => navigate(`/search?category=${encodeURIComponent(category.slug)}`)}
-                className={`group flex flex-col items-start gap-2 rounded-2xl border p-4 sm:p-5 text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-500 ${category.style}`}
+                type="button"
+                onClick={() => { void refetchCategories(); }}
+                className="inline-flex items-center gap-2 rounded-xl bg-green-700 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-green-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-500"
               >
-                {category.icon && /^https:\/\//.test(category.icon)
-                  ? <img src={category.icon} alt="" className="h-9 w-9 rounded-lg object-cover" loading="lazy" />
-                  : <span className="text-3xl transition-transform duration-200 group-hover:scale-110" aria-hidden="true">{category.icon || '🏷️'}</span>}
-                <span className="text-sm font-bold text-gray-900 dark:text-white">{category.label}</span>
-                {category.subs.length > 0 && (
-                  <div className="hidden sm:flex flex-wrap gap-1 mt-0.5">
-                    {category.subs.map((sub) => (
-                      <span key={sub} className="text-[10px] text-gray-600 dark:text-gray-400 bg-white/60 dark:bg-black/20 rounded-full px-1.5 py-0.5">
-                        {sub}
-                      </span>
-                    ))}
-                  </div>
-                )}
+                <RefreshCw aria-hidden="true" className="h-4 w-4" />
+                {t('home.categories_retry')}
               </button>
-            ))}
-          </div>
+            </div>
+          ) : homeCategories.length === 0 ? (
+            <p className="text-center text-sm text-gray-600 dark:text-gray-400">{t('home.categories_empty')}</p>
+          ) : (
+            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
+              {homeCategories.map((category) => (
+                // Toute la carte mène à la catégorie (lien étendu par ::after) ; chaque sous-catégorie
+                // est son propre lien, au-dessus (C-D6). Aucun lien imbriqué dans un autre.
+                <li
+                  key={category.slug}
+                  className={`group relative flex min-h-28 flex-col items-start gap-2 rounded-2xl border p-4 sm:p-5 text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${category.style.card}`}
+                >
+                  <Link
+                    to={`/search?category=${encodeURIComponent(category.slug)}`}
+                    className="flex flex-col items-start gap-2 focus-visible:outline-none after:absolute after:inset-0 after:rounded-2xl focus-visible:after:ring-2 focus-visible:after:ring-green-500"
+                  >
+                    <span className={`transition-transform duration-200 group-hover:scale-110 ${category.style.icon}`}>
+                      <CategoryIcon value={category.icon} slug={category.slug} />
+                    </span>
+                    <span className="text-sm font-bold text-gray-900 dark:text-white">{category.label}</span>
+                  </Link>
+                  {category.subs.length > 0 && (
+                    <div className="hidden sm:flex flex-wrap gap-1 mt-0.5">
+                      {category.subs.map((sub) => (
+                        <Link
+                          key={sub.slug}
+                          to={`/search?category=${encodeURIComponent(sub.slug)}`}
+                          className="relative z-10 text-xs text-gray-600 dark:text-gray-400 bg-white/60 dark:bg-black/20 rounded-full px-2 py-1 hover:underline hover:text-gray-900 dark:hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-500"
+                        >
+                          {sub.label}
+                        </Link>
+                      ))}
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       </section>
 
@@ -364,18 +310,20 @@ export default function Home() {
       <section className="px-4 py-16 sm:py-20">
         <div className="mx-auto max-w-3xl overflow-hidden rounded-3xl bg-gradient-to-br from-green-700 to-green-900 shadow-xl">
           <div className="px-8 py-12 text-center sm:px-12">
-            <div className="mb-4 inline-flex h-16 w-16 items-center justify-center rounded-2xl bg-white/10 text-4xl">🛠️</div>
+            <div className="mb-4 inline-flex h-16 w-16 items-center justify-center rounded-2xl bg-white/10 text-white">
+              <Hammer aria-hidden="true" className="h-8 w-8" strokeWidth={1.75} />
+            </div>
             <h2 className="mb-3 text-2xl font-extrabold text-white sm:text-3xl">{t('home.cta_title')}</h2>
             <p className="mx-auto mb-8 max-w-md text-base text-green-100">{t('home.cta_desc')}</p>
-            <button
-              onClick={() => navigate('/register?role=provider')}
+            <Link
+              to="/register?role=provider"
               className="inline-flex items-center gap-2 rounded-xl bg-orange-700 px-8 py-3.5 text-sm font-bold text-white shadow-lg transition-colors hover:bg-orange-800 active:bg-orange-900"
             >
               {t('home.cta_btn')}
               <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 8l4 4m0 0l-4 4m4-4H3" />
               </svg>
-            </button>
+            </Link>
           </div>
         </div>
       </section>

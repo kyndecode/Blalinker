@@ -32,8 +32,8 @@ export default function AuditLog() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-white">Journal d'audit</h1>
-          <p className="mt-0.5 text-sm text-white/70">Traçabilité des actions sensibles et des connexions (qui, quoi, quand, IP).</p>
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Journal d'audit</h1>
+          <p className="mt-0.5 text-sm text-gray-500 dark:text-white/70">Traçabilité des actions sensibles et des connexions (qui, quoi, quand, IP).</p>
         </div>
         <ExportButton dataset="audit" params={filters} />
       </div>
@@ -43,10 +43,10 @@ export default function AuditLog() {
         <DateFilter label="Du" value={filters.from} onChange={set('from')} />
         <DateFilter label="Au" value={filters.to} onChange={set('to')} />
       </FilterBar>
-      {error && <p role="alert" className="text-sm text-red-400">{getApiErrorMessage(error)}</p>}
-      <div role="region" aria-label="Tableau : Journal d'audit" tabIndex={0} className="relative overflow-x-auto rounded-xl border border-white/10 bg-[#1a2744] focus:outline-none focus-visible:ring-2 focus-visible:ring-green-500">
+      {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{getApiErrorMessage(error)}</p>}
+      <div role="region" aria-label="Tableau : Journal d'audit" tabIndex={0} className="relative overflow-x-auto rounded-xl border border-gray-100 dark:border-white/10 bg-white dark:bg-[#1a2744] shadow-sm dark:shadow-none focus:outline-none focus-visible:ring-2 focus-visible:ring-green-500">
         <table className="w-full min-w-[720px] text-sm">
-          <thead><tr className="border-b border-white/10 text-gray-400">
+          <thead><tr className="border-b border-gray-200 dark:border-white/10 text-gray-500 dark:text-gray-400">
             <th scope="col" className="px-4 py-3 text-left font-medium">Date</th>
             <th scope="col" className="px-4 py-3 text-left font-medium">Auteur</th>
             <th scope="col" className="px-4 py-3 text-left font-medium">Action</th>
@@ -54,21 +54,21 @@ export default function AuditLog() {
             <th scope="col" className="px-4 py-3 text-left font-medium">IP</th>
           </tr></thead>
           <tbody>
-            {isLoading && <tr><td colSpan={5} className="px-4 py-6 text-center text-white/70">Chargement…</td></tr>}
-            {!isLoading && rows.length === 0 && <tr><td colSpan={5} className="px-4 py-8 text-center text-white/70">Aucune action ne correspond.</td></tr>}
+            {isLoading && <tr><td colSpan={5} className="px-4 py-6 text-center text-gray-500 dark:text-white/70">Chargement…</td></tr>}
+            {!isLoading && rows.length === 0 && <tr><td colSpan={5} className="px-4 py-8 text-center text-gray-500 dark:text-white/70">Aucune action ne correspond.</td></tr>}
             {rows.map((row) => (
-              <tr key={row.id} className="border-b border-white/5 hover:bg-white/5">
-                <td className="whitespace-nowrap px-4 py-3 text-gray-400">{new Date(row.createdAt).toLocaleString('fr-FR')}</td>
-                <td className="px-4 py-3 text-gray-300">{row.user?.email ?? '-'}{row.user?.adminTitle ? <span className="block text-xs text-gray-400">{row.user.adminTitle}</span> : null}</td>
-                <td className="px-4 py-3"><span className="font-mono text-xs text-green-400">{row.action}</span></td>
-                <td className="px-4 py-3 text-xs text-gray-400">{row.entity ? `${row.entity}${row.entityId ? ` · ${row.entityId.slice(0, 8)}` : ''}` : '-'}</td>
-                <td className="px-4 py-3 text-xs text-gray-400">{row.ipAddress ?? '-'}</td>
+              <tr key={row.id} className="border-b border-gray-100 dark:border-white/5 hover:bg-gray-50 dark:hover:bg-white/5">
+                <td className="whitespace-nowrap px-4 py-3 text-gray-500 dark:text-gray-400">{new Date(row.createdAt).toLocaleString('fr-FR')}</td>
+                <td className="px-4 py-3 text-gray-700 dark:text-gray-300">{row.user?.email ?? '-'}{row.user?.adminTitle ? <span className="block text-xs text-gray-500 dark:text-gray-400">{row.user.adminTitle}</span> : null}</td>
+                <td className="px-4 py-3"><span className="font-mono text-xs text-green-700 dark:text-green-400">{row.action}</span></td>
+                <td className="px-4 py-3 text-xs text-gray-500 dark:text-gray-400">{row.entity ? `${row.entity}${row.entityId ? ` · ${row.entityId.slice(0, 8)}` : ''}` : '-'}</td>
+                <td className="px-4 py-3 text-xs text-gray-500 dark:text-gray-400">{row.ipAddress ?? '-'}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      {data?.meta && <Pagination page={page} totalPages={data.meta.totalPages} total={data.meta.total} label="entrées" onChange={setPage} />}
+      {data?.meta && <Pagination page={page} totalPages={data.meta.totalPages} total={data.meta.total} noun={{ one: 'entrée', other: 'entrées' }} onChange={setPage} />}
     </div>
   );
 }

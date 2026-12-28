@@ -5,7 +5,7 @@ jest.mock('../../src/config/database', () => ({
 }));
 jest.mock('../../src/config/logger', () => ({ logger: { error: jest.fn(), warn: jest.fn(), info: jest.fn() } }));
 
-import { notifyStaff, notifyUser, notifyUsers } from '../../src/modules/notifications/notifications.service';
+import { notificationI18n, notifyStaff, notifyUser, notifyUsers } from '../../src/modules/notifications/notifications.service';
 import { logger } from '../../src/config/logger';
 
 describe('service de notifications', () => {
@@ -51,5 +51,25 @@ describe('service de notifications', () => {
     const count = await notifyStaff('reports.handle', { type: 'report.created', title: 'T' });
     expect(count).toBe(2);
     expect(createMany.mock.calls[0][0].data.map((r: { userId: string }) => r.userId)).toEqual(['sa', 'sup']);
+  });
+});
+
+describe('notificationI18n : clé et paramètres de traduction (C-D10 / P-D16)', () => {
+  it('paramètres obligatoires et valeurs autorisées', () => {
+    expect(notificationI18n({ type: 'booking.dispute_resolved', data: { bookingId: 'b', outcome: 'cancel' } }))
+      .toEqual({ key: 'booking.dispute_resolved', params: { outcome: 'cancel' } });
+    expect(notificationI18n({ type: 'booking.dispute_resolved', data: { outcome: 'autre' } })).toBeNull();
+    expect(notificationI18n({ type: 'report.updated', data: { status: 'dismissed', reason: 'Doublon' } }))
+      .toEqual({ key: 'report.updated', params: { status: 'dismissed', reason: 'Doublon' } });
+    expect(notificationI18n({ type: 'report.updated', data: {} })).toBeNull();
+  });
+
+  it('paramètres facultatifs et données invalides', () => {
+    expect(notificationI18n({ type: 'booking.rejected', data: { bookingId: 'b', status: 'rejected' } }))
+      .toEqual({ key: 'booking.rejected', params: {} });
+    expect(notificationI18n({ type: 'booking.rejected', data: { reason: 'Indisponible ce jour-là' } }))
+      .toEqual({ key: 'booking.rejected', params: { reason: 'Indisponible ce jour-là' } });
+    expect(notificationI18n({ type: 'booking.accepted', data: null })).toEqual({ key: 'booking.accepted', params: {} });
+    expect(notificationI18n({ type: 'contact_request', data: { subject: 'other' } })).toBeNull();
   });
 });

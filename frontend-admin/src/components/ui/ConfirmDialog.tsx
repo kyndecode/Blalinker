@@ -32,7 +32,7 @@ export default function ConfirmDialog({
       <form onSubmit={(e) => { e.preventDefault(); if (!tooShort) onConfirm(text.trim()); }} className="space-y-3">
         {reason && (
           <div>
-            <label htmlFor="confirm-reason" className="mb-1 block text-sm font-medium text-gray-200">
+            <label htmlFor="confirm-reason" className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-200">
               {reason.label}{reason.required ? '' : ' (facultatif)'}
             </label>
             <textarea
@@ -43,14 +43,14 @@ export default function ConfirmDialog({
               placeholder={reason.placeholder}
               onChange={(e) => setText(e.target.value)}
               aria-invalid={reason.required && text.length > 0 && tooShort}
-              className="w-full rounded-lg border border-white/10 bg-[#0f1b33] px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-green-500"
+              className="w-full rounded-lg border border-gray-200 dark:border-white/10 bg-white dark:bg-[#0f1b33] px-3 py-2 text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-green-500"
             />
-            {reason.required && min > 1 && <p className="mt-1 text-xs text-gray-400">{min} caractères minimum.</p>}
+            {reason.required && min > 1 && <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{min} caractères minimum.</p>}
           </div>
         )}
-        {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
+        {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
         <div className="flex gap-3 pt-1">
-          <button type="button" onClick={onClose} className="flex-1 rounded-lg border border-white/15 py-2 text-sm text-gray-200 hover:bg-white/5">Annuler</button>
+          <button type="button" onClick={onClose} className="flex-1 rounded-lg border border-gray-200 dark:border-white/15 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-white/5">Annuler</button>
           <button
             type="submit"
             disabled={busy || tooShort}

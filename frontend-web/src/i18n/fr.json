@@ -1,8 +1,13 @@
 {
   "app": {
-    "name": "BLA",
+    "name": "{{brand}}",
     "tagline": "Trouvez le bon professionnel,",
-    "tagline2": "en quelques secondes"
+    "tagline2": "en quelques secondes",
+    "session_loading": "Chargement de votre session…",
+    "server_waking": "Le serveur se réveille après une période d’inactivité : comptez 30 à 40 secondes. Inutile de recliquer.",
+    "wake_connecting": "Connexion au serveur en cours…",
+    "wake_failed": "Le serveur ne répond pas pour le moment. Vérifiez votre connexion, puis réessayez.",
+    "wake_retry": "Réessayer"
   },
   "nav": {
     "home": "Accueil",
@@ -14,14 +19,15 @@
     "become_provider": "Devenir prestataire",
     "about": "À propos",
     "contact": "Contact",
-    "my_account": "Mon compte"
+    "my_account": "Mon compte",
+    "register_short": "S’inscrire"
   },
   "auth": {
     "login": "Se connecter",
     "register": "Créer un compte",
     "logout": "Se déconnecter",
     "phone": "Numéro de téléphone",
-    "email": "Email",
+    "email": "E-mail",
     "password": "Mot de passe",
     "password_min": "Minimum 8 caractères",
     "otp_title": "Vérification",
@@ -45,16 +51,16 @@
     "phone_format_helper": "Le numéro sera envoyé au format international ({{dialCode}}...). Longueur attendue : {{min}} à {{max}} chiffres.",
     "phone_format_helper_exact": "Le numéro sera envoyé au format international ({{dialCode}}...). Longueur attendue : {{min}} chiffres.",
     "email_placeholder": "vous@exemple.com",
-    "password_rules": "8 caractères minimum, une majuscule et un chiffre",
+    "password_rules": "8 caractères minimum, avec une majuscule, une minuscule et un chiffre",
     "register_submit": "Créer mon compte",
     "register_error": "Erreur lors de l'inscription",
-    "login_subtitle": "Accédez à votre espace BLA Services",
-    "phone_or_email": "Téléphone ou email",
-    "phone_or_email_placeholder": "+221 77 000 00 00 ou email@exemple.com",
-    "otp_label": "Code OTP",
+    "login_subtitle": "Accédez à votre espace {{brand}}",
+    "phone_or_email": "Téléphone ou e-mail",
+    "phone_or_email_placeholder": "vous@exemple.com",
+    "otp_label": "Code de vérification",
     "otp_invalid": "Code incorrect",
     "otp_sent_to": "Code envoyé au",
-    "otp_input_label": "Entrer le code OTP à 6 chiffres",
+    "otp_input_label": "Saisissez le code à 6 chiffres",
     "otp_digit": "Chiffre",
     "otp_resend_in": "Renvoyer dans {{seconds}}s",
     "otp_resend_error": "Erreur lors du renvoi du code",
@@ -63,7 +69,43 @@
     "google_continue": "Continuer avec Google",
     "google_loading": "Connexion Google...",
     "google_unavailable": "Connexion Google indisponible pour le moment.",
-    "otp_not_password_hint": "Vous recevrez un code OTP de vérification. Votre mot de passe ne vous est jamais envoyé par e-mail."
+    "otp_not_password_hint": "Vous recevrez un code de vérification. Votre mot de passe ne vous est jamais envoyé par e-mail.",
+    "reset_code_sent": "Si un compte correspond, un code de réinitialisation a été envoyé.",
+    "password_mismatch": "Les deux mots de passe ne sont pas identiques.",
+    "reset_success": "Mot de passe réinitialisé. Vous pouvez vous connecter.",
+    "forgot_subtitle": "Saisissez votre e-mail ou votre téléphone pour recevoir un code.",
+    "reset_subtitle": "Saisissez le code reçu et votre nouveau mot de passe.",
+    "send_code": "Envoyer le code",
+    "new_password": "Nouveau mot de passe",
+    "confirm_password": "Confirmer le mot de passe",
+    "reset_password_action": "Réinitialiser le mot de passe",
+    "resend_code": "Renvoyer un code",
+    "back_to_login": "Retour à la connexion",
+    "otp_format": "Saisissez le code à 6 chiffres reçu.",
+    "phone_invalid_length": "Numéro invalide : {{length}} chiffres attendus pour ce pays.",
+    "phone_invalid": "Le numéro de téléphone ne respecte pas le format attendu.",
+    "first_name_required": "Le prénom est requis.",
+    "first_name_too_long": "Prénom trop long.",
+    "last_name_required": "Le nom est requis.",
+    "last_name_too_long": "Nom trop long.",
+    "phone_required": "Numéro de téléphone requis.",
+    "phone_too_long": "Numéro trop long.",
+    "password_uppercase": "Au moins une majuscule.",
+    "password_lowercase": "Au moins une minuscule.",
+    "password_digit": "Au moins un chiffre.",
+    "reset_title": "Choisissez un nouveau mot de passe",
+    "google_error_timeout": "La connexion Google a pris trop de temps. Réessayez.",
+    "google_error_cancelled": "Connexion Google annulée.",
+    "google_error_no_credential": "Aucun compte Google n’a été transmis. Réessayez.",
+    "email_required": "Saisissez votre adresse e-mail.",
+    "otp_sent_email": "Code envoyé par e-mail à {{email}}. Pensez à vérifier vos courriers indésirables.",
+    "otp_sent_sms": "Code envoyé par SMS au {{phone}}.",
+    "otp_sent_both": "Code envoyé par SMS au {{phone}} et par e-mail à {{email}}.",
+    "otp_sent_unknown": "Saisissez le code à 6 chiffres que nous vous avons envoyé. Pensez à vérifier vos courriers indésirables.",
+    "otp_incomplete": "Saisissez les 6 chiffres du code.",
+    "otp_resent": "Nouveau code envoyé.",
+    "otp_still_valid": "Votre code précédent est toujours valable, nouveau renvoi possible dans {{seconds}} s.",
+    "pending_verify_notice": "Votre compte n’est pas encore activé. Saisissez le code reçu lors de l’inscription. Code expiré ou introuvable ? Demandez-en un nouveau avec « Renvoyer le code »."
   },
   "search": {
     "title": "Trouver un prestataire",
@@ -89,7 +131,10 @@
     "prev": "Précédent",
     "next": "Suivant",
     "results_one": "{{count}} prestataire trouvé",
-    "results_other": "{{count}} prestataires trouvés"
+    "results_other": "{{count}} prestataires trouvés",
+    "rating_min": "{{rating}} étoiles et plus",
+    "keyword_city_link": "Recherche par mot-clé et par ville",
+    "max_price_placeholder": "Ex. : 15000"
   },
   "provider": {
     "rating": "{{rating}} sur 5",
@@ -102,7 +147,9 @@
     "book": "Réserver",
     "verified": "Identité vérifiée",
     "reviews_one": "{{count}} avis",
-    "reviews_other": "{{count}} avis"
+    "reviews_other": "{{count}} avis",
+    "premium_title": "Prestataire Premium",
+    "view_profile": "Voir le profil"
   },
   "booking": {
     "new": "Nouvelle réservation",
@@ -120,7 +167,9 @@
       "validated": "Validée",
       "cancelled": "Annulée",
       "disputed": "En litige"
-    }
+    },
+    "date_tbd": "Date à définir",
+    "price_tbd": "Prix à définir"
   },
   "payment": {
     "title": "Paiement",
@@ -131,13 +180,83 @@
     "free_money": "Free Money",
     "confirm": "Confirmer le paiement",
     "success": "Paiement réussi !",
-    "error": "Échec du paiement"
+    "error": "Échec du paiement",
+    "status": {
+      "pending": "En attente",
+      "processing": "En cours de traitement",
+      "completed": "Payé",
+      "failed": "Échec",
+      "refunded": "Remboursé"
+    }
   },
   "errors": {
-    "network": "Problème de connexion. Vérifiez votre réseau.",
-    "server": "Erreur serveur. Réessayez dans quelques instants.",
-    "unauthorized": "Session expirée. Reconnectez-vous.",
-    "not_found": "Introuvable."
+    "network": "Connexion impossible. Vérifiez votre réseau puis réessayez.",
+    "server": "Erreur du serveur. Réessayez dans quelques instants.",
+    "unauthorized": "Identifiants incorrects.",
+    "not_found": "Introuvable.",
+    "session_expired": "Votre session a expiré. Veuillez vous reconnecter.",
+    "timeout": "Le serveur met du temps à répondre. Réessayez dans un instant.",
+    "forbidden": "Vous n'avez pas l'autorisation d'effectuer cette action.",
+    "not_found_item": "Cet élément n'existe pas ou a été supprimé.",
+    "conflict": "Les informations ont changé entre-temps. Rechargez la page puis réessayez.",
+    "rate_limit": "Trop de tentatives. Patientez quelques minutes avant de réessayer.",
+    "validation": "Certaines informations sont incorrectes. Corrigez les champs signalés.",
+    "unavailable": "Le service est momentanément indisponible. Réessayez dans quelques instants.",
+    "generic": "Une erreur inattendue est survenue. Réessayez.",
+    "required": "Ce champ est obligatoire.",
+    "invalid_email": "Veuillez saisir une adresse e-mail valide.",
+    "identifier_required": "Saisissez votre adresse e-mail ou votre numéro de téléphone.",
+    "password_required": "Saisissez votre mot de passe.",
+    "page_title": "Cette page n’a pas pu s’afficher",
+    "page_text": "Une erreur inattendue est survenue. Rechargez la page ; si le problème continue, revenez à l’accueil.",
+    "page_reload": "Recharger la page",
+    "field_invalid": "Vérifiez ce champ.",
+    "codes": {
+      "RATE_LIMIT_EXCEEDED": "Trop de requêtes. Patientez quelques minutes avant de réessayer.",
+      "AUTH_RATE_LIMIT": "Trop de tentatives de connexion. Patientez quelques minutes avant de réessayer.",
+      "REGISTER_RATE_LIMIT": "Trop d’inscriptions depuis cette connexion. Réessayez plus tard.",
+      "EMAIL_RATE_LIMIT": "Trop d’envois de code. Patientez avant d’en demander un nouveau.",
+      "RESET_RATE_LIMIT": "Trop de tentatives de réinitialisation. Patientez 15 minutes.",
+      "CONTACT_RATE_LIMIT": "Trop de messages envoyés. Réessayez plus tard.",
+      "PROFILE_RATE_LIMIT": "Trop de tentatives de modification. Patientez 15 minutes.",
+      "EMAIL_TAKEN": "Cette adresse e-mail est déjà utilisée. Connectez-vous ou utilisez « Mot de passe oublié ».",
+      "PHONE_TAKEN": "Ce numéro de téléphone est déjà utilisé. Connectez-vous ou utilisez « Mot de passe oublié ».",
+      "CURRENT_PASSWORD_REQUIRED": "Saisissez votre mot de passe actuel pour changer d’adresse e-mail. Compte créé avec Google : créez d’abord un mot de passe avec « Mot de passe oublié ».",
+      "INVALID_CURRENT_PASSWORD": "Mot de passe actuel incorrect.",
+      "ACCOUNT_SUSPENDED": "Ce compte est suspendu. Contactez l’assistance.",
+      "ACCOUNT_BANNED": "Ce compte a été fermé. Contactez l’assistance.",
+      "ACCOUNT_PENDING": "Ce compte n’est pas encore vérifié. Saisissez le code reçu par e-mail.",
+      "ACCOUNT_INACTIVE": "Ce compte est inactif. Contactez l’assistance.",
+      "CAPTCHA_FAILED": "La vérification anti-robot a échoué. Réessayez.",
+      "OTP_DELIVERY_FAILED": "Le code n’a pas pu être envoyé. Réessayez dans un instant.",
+      "BOOKING_STATUS_CONFLICT": "Cette réservation a changé entre-temps. Rechargez la page.",
+      "BOOKING_DUPLICATE": "Une réservation identique existe déjà.",
+      "BOOKING_ALREADY_PAID": "Cette réservation est déjà payée.",
+      "BOOKING_NOT_FINISHED": "La prestation n’est pas encore terminée.",
+      "BOOKING_NOT_DISPUTED": "Cette réservation n’est pas en litige.",
+      "BOOKING_NOT_SHARED": "Vous n’avez pas accès à cette réservation.",
+      "DATE_IN_PAST": "Choisissez une date dans le futur.",
+      "PROVIDER_UNAVAILABLE": "Ce prestataire n’est pas disponible pour le moment.",
+      "CLIENT_ONLY": "Cette action est réservée aux clients.",
+      "REVIEW_EXISTS": "Vous avez déjà laissé un avis pour cette prestation.",
+      "REVIEW_NOT_PUBLISHED": "Cet avis n’est pas encore publié.",
+      "REPORT_PENDING": "Un signalement est déjà en cours de traitement.",
+      "FILE_TOO_LARGE": "Fichier trop volumineux.",
+      "PAYLOAD_TOO_LARGE": "Fichier trop volumineux.",
+      "UNSUPPORTED_FILE_TYPE": "Format de fichier non accepté.",
+      "INVALID_UPLOAD": "Le fichier n’a pas pu être lu. Réessayez avec un autre fichier.",
+      "STORAGE_UNAVAILABLE": "L’envoi de fichiers est momentanément indisponible. Réessayez plus tard.",
+      "ID_DOCUMENT_MISSING": "Ajoutez votre pièce d’identité.",
+      "ID_DOCUMENT_UNREADABLE": "Pièce d’identité illisible. Envoyez une photo nette.",
+      "GOOGLE_LOGIN_NOT_CONFIGURED": "La connexion Google n’est pas disponible pour le moment.",
+      "GOOGLE_LOGIN_ADMIN_FORBIDDEN": "La connexion Google n’est pas autorisée pour ce compte.",
+      "SESSION_CLOSED": "Votre session a été fermée. Reconnectez-vous.",
+      "BOOKING_DATE_PASSED": "La date souhaitée pour cette demande est déjà passée : elle ne peut plus être acceptée. Refusez-la en indiquant un motif au client.",
+      "SESSION_REVOKED": "Votre session a été fermée. Reconnectez-vous.",
+      "SERVICE_ALREADY_EXISTS": "Vous proposez déjà un service dans cette sous-catégorie : modifiez-le plutôt que d’en créer un nouveau.",
+      "SERVICE_CATEGORY_INACTIVE": "Ce service n’est plus proposé : sa catégorie a été retirée du site. Choisissez un autre service.",
+      "CATEGORY_UNAVAILABLE": "Cette catégorie n’est plus disponible. Choisissez-en une autre."
+    }
   },
   "offline": "Connexion perdue. Les données peuvent ne pas être à jour.",
   "home": {
@@ -146,7 +265,7 @@
     "stats_completed_missions": "Missions réalisées",
     "stats_average_rating": "Note moyenne ({{count}} avis)",
     "categories_title": "Nos services",
-    "categories_sub": "Cliquez sur un service pour trouver des professionnels disponibles",
+    "categories_sub": "Choisissez une catégorie pour trouver des professionnels disponibles",
     "how_title": "Comment ça marche ?",
     "how_sub": "Simple, rapide et sécurisé",
     "step1_title": "Recherchez",
@@ -156,20 +275,22 @@
     "step3_title": "Validez",
     "step3_desc": "Confirmez la réalisation de la mission puis laissez un avis",
     "cta_title": "Vous êtes prestataire ?",
-    "cta_desc": "Rejoignez BLA Services et développez votre clientèle. Inscription gratuite, commissions transparentes.",
-    "cta_btn": "Rejoindre BLA",
+    "cta_desc": "Rejoignez {{brand}} et développez votre clientèle. Inscription gratuite, commissions transparentes.",
+    "cta_btn": "Rejoindre {{brand}}",
     "testimonials_title": "Ce que disent nos utilisateurs",
     "search_btn": "Chercher",
     "available_countries": "Disponible partout en Afrique",
     "available_in": "Disponible partout en Afrique",
-    "hero_subtitle": "Plombiers, électriciens, menuisiers: des prestataires vérifiés et notés, près de chez vous.",
-    "search_placeholder": "Quel service recherchez-vous ?",
+    "hero_subtitle": "Plombiers, électriciens, menuisiers : des prestataires vérifiés et notés, près de chez vous.",
+    "search_placeholder": "Rechercher un service",
     "search_aria": "Rechercher un service",
     "quick": {
       "plumber": "Plombier",
       "electrician": "Électricien",
       "carpenter": "Menuisier",
-      "ac": "Climatisation"
+      "ac": "Climatisation",
+      "cleaning": "Ménage",
+      "hairdresser": "Coiffure"
     },
     "categories": {
       "batiment": {
@@ -224,7 +345,12 @@
     "testimonials": {
       "client": "Client",
       "client_in": "Client · {{city}}"
-    }
+    },
+    "categories_loading": "Chargement des catégories",
+    "categories_error": "Les catégories n’ont pas pu être chargées. Vérifiez votre connexion puis réessayez.",
+    "categories_retry": "Réessayer",
+    "categories_empty": "Les catégories de services arrivent bientôt. Utilisez la recherche pour trouver un prestataire.",
+    "quick_aria": "Raccourcis vers les services"
   },
   "footer": {
     "company": "Entreprise",
@@ -242,10 +368,10 @@
     "privacy": "Politique de confidentialité",
     "newsletter_title": "Restez informé",
     "newsletter_sub": "Recevez les meilleures offres et actualités.",
-    "newsletter_placeholder": "Votre email",
+    "newsletter_placeholder": "Votre adresse e-mail",
     "newsletter_btn": "S'abonner",
     "copyright": "Tous droits réservés.",
-    "tagline": "La marketplace africaine de services",
+    "tagline": "La place de marché africaine des services",
     "navigation": "Navigation",
     "nav_search": "Rechercher",
     "nav_faq": "FAQ",
@@ -254,7 +380,7 @@
     "follow_us": "Suivez-nous",
     "legal_notice": "Mentions légales",
     "payments": "Paiement en ligne sécurisé",
-    "email_label": "Email :",
+    "email_label": "E-mail :",
     "phone_label": "Téléphone :",
     "available_in": "Disponibilité :",
     "service_area": "Partout en Afrique",
@@ -281,10 +407,15 @@
     "sending": "Envoi…",
     "save": "Enregistrer",
     "saving": "Enregistrement…",
-    "out_of_5": "{{rating}} sur 5"
+    "out_of_5": "{{rating}} sur 5",
+    "not_provided": "Non renseigné",
+    "service": "Service",
+    "optional": "(facultatif)",
+    "edit": "Modifier",
+    "delete": "Supprimer"
   },
   "contact": {
-    "title": "Contact & Support",
+    "title": "Contact et assistance",
     "subtitle": "Une question sur votre compte, une réservation, un paiement ou un partenariat ? Écrivez-nous et nous vous répondons rapidement.",
     "prefill_loading": "Pré-remplissage de vos informations en cours...",
     "success": "Demande enregistrée avec succès. Référence : {{requestId}}.",
@@ -292,8 +423,8 @@
     "phone_helper_exact": "Format attendu : {{dialCode}}... ({{min}} chiffres).",
     "subject": "Objet de la demande",
     "message": "Message",
-    "message_placeholder": "Décrivez votre besoin en détail (maximum 1500 caractères).",
-    "message_hint": "Maximum 1500 caractères. Soyez précis pour une réponse plus rapide.",
+    "message_placeholder": "Décrivez votre besoin en détail (1 500 caractères maximum).",
+    "message_hint": "1 500 caractères maximum. Soyez précis pour une réponse plus rapide.",
     "submit": "Envoyer ma demande",
     "direct_title": "Assistance directe",
     "direct_phone_label": "Par téléphone",
@@ -309,27 +440,35 @@
       "provider_partnership": "Partenariat / Devenir prestataire",
       "security_report": "Sécurité / Signalement",
       "other": "Autre demande"
-    }
+    },
+    "message_too_short": "Message trop court (10 caractères minimum).",
+    "message_too_long": "Message trop long (1 500 caractères maximum).",
+    "prefill_provider": "Bonjour, je souhaite contacter le prestataire {{name}} avant de confirmer ma réservation.",
+    "phone_invalid_length": "Numéro invalide : {{length}} chiffres attendus.",
+    "prefill_provider_unknown": "Bonjour, je souhaite contacter un prestataire avant de confirmer ma réservation."
   },
   "about": {
-    "title": "À propos de BLA Services",
-    "intro": "BLA Services est une marketplace de services construite pour offrir une expérience simple, fiable et sécurisée, même sur connexion faible. Nous connectons les clients aux meilleurs prestataires vérifiés.",
+    "title": "À propos de {{brand}}",
+    "intro": "{{brand}} est une place de marché de services conçue pour offrir une expérience simple, fiable et sécurisée, même avec une connexion lente. Nous mettons en relation les clients et les meilleurs prestataires vérifiés.",
     "founder": "Fondateur",
     "education": "Parcours académique",
     "mission_title": "Notre mission",
-    "mission_text": "Digitaliser les services du quotidien en Afrique avec une plateforme mobile-first, robuste et crédible, qui protège les utilisateurs et valorise les prestataires sérieux.",
+    "mission_text": "Numériser les services du quotidien en Afrique avec une plateforme pensée pour le mobile, robuste et crédible, qui protège les utilisateurs et valorise les prestataires sérieux.",
     "values_title": "Nos engagements",
     "values_1": "Expérience utilisateur guidée, simple et rapide.",
     "values_2": "Vérification des profils et mécanismes anti-fraude.",
     "values_3": "Transparence sur les prix, la qualité et les statuts.",
-    "values_4": "Amélioration continue grâce aux données et à l'intelligence artificielle."
+    "values_4": "Amélioration continue grâce aux données et à l'intelligence artificielle.",
+    "education_1": "Université de Tours",
+    "education_2": "École informatique Sup de Vinci, Nantes",
+    "founder_role": "Ingénieur des données et analyste"
   },
   "faq": {
     "title": "Questions fréquentes (FAQ)",
     "subtitle": "Les réponses essentielles pour clients et prestataires.",
     "q1": {
-      "question": "Comment créer un compte sur BLA Services ?",
-      "answer": "Cliquez sur « Créer un compte », choisissez votre rôle, renseignez nom, prénom, e-mail et téléphone, puis validez le code OTP reçu."
+      "question": "Comment créer un compte sur {{brand}} ?",
+      "answer": "Cliquez sur « Créer un compte », choisissez votre rôle, renseignez nom, prénom, e-mail et téléphone, puis saisissez le code de vérification reçu."
     },
     "q2": {
       "question": "Le téléphone et l'e-mail sont-ils obligatoires ?",
@@ -371,13 +510,13 @@
   "legal_notice": {
     "title": "Mentions légales",
     "editor_title": "Éditeur du site",
-    "editor_text": "BLA Services. Responsable de publication : Jean Yves Kpangban, Data Engineer / Analytics. Contact : contact@blalinker.com.",
+    "editor_text": "{{brand}}. Responsable de publication : Jean Yves Kpangban, ingénieur des données et analyste. Contact : contact@blalinker.com.",
     "hosting_title": "Hébergement",
     "hosting_text": "Application hébergée sur une infrastructure cloud avec supervision continue, journalisation et mesures de sécurité appliquées.",
     "ip_title": "Propriété intellectuelle",
     "ip_text": "Les contenus, marques, visuels et textes de la plateforme sont protégés. Toute reproduction non autorisée est interdite.",
     "liability_title": "Responsabilité",
-    "liability_text": "BLA Services met en œuvre tous les moyens raisonnables pour assurer la disponibilité, la fiabilité et la sécurité du service."
+    "liability_text": "{{brand}} met en œuvre tous les moyens raisonnables pour assurer la disponibilité, la fiabilité et la sécurité du service."
   },
   "privacy": {
     "title": "Politique de confidentialité",
@@ -423,7 +562,7 @@
     "sections": {
       "scope": {
         "title": "1. Objet",
-        "text": "Ces conditions régissent l'accès et l'utilisation de la plateforme BLA Services pour les clients et les prestataires."
+        "text": "Ces conditions régissent l'accès et l'utilisation de la plateforme {{brand}} pour les clients et les prestataires."
       },
       "account": {
         "title": "2. Compte utilisateur",
@@ -443,7 +582,7 @@
       },
       "liability": {
         "title": "6. Responsabilité",
-        "text": "BLA Services agit comme intermédiaire technologique et met en place des mécanismes de sécurité, vérification et résolution de litiges."
+        "text": "{{brand}} agit comme intermédiaire technologique et met en place des mécanismes de sécurité, vérification et résolution de litiges."
       },
       "termination": {
         "title": "7. Suspension / clôture de compte",
@@ -464,7 +603,7 @@
     "geo_unavailable": "La géolocalisation n’est pas disponible sur cet appareil.",
     "geo_denied": "Position refusée ou indisponible : indiquez plutôt une ville.",
     "what_label": "Que recherchez-vous ?",
-    "what_placeholder": "Ex. : plombier, coiffure, électricité…",
+    "what_placeholder": "Ex. : plombier, coiffure",
     "what_help": "Les fautes de frappe et les accents sont tolérés.",
     "suggestions": "Suggestions",
     "suggest_category": "Catégorie",
@@ -497,7 +636,13 @@
     "price_on_quote": "Prix sur devis",
     "view_profile": "Voir le profil",
     "pagination": "Pagination",
-    "page_of": "Page {{page}} / {{total}}"
+    "page_of": "Page {{page}} / {{total}}",
+    "empty_help": "Dites-nous ce que vous cherchez : notre équipe vous aide à trouver un professionnel. Vous êtes du métier ? Proposez vos services.",
+    "empty_contact": "Nous contacter",
+    "empty_become_provider": "Devenir prestataire",
+    "unknown_category": "Cette catégorie n’existe pas ou n’est plus proposée.",
+    "subcategory_label": "Sous-catégorie",
+    "subcategory_all": "Toutes les sous-catégories"
   },
   "provider_page": {
     "not_found": "Prestataire introuvable.",
@@ -511,12 +656,15 @@
     "report": "Signaler ce profil",
     "this_provider": "ce prestataire",
     "similar_title": "Prestataires similaires",
-    "provider_fallback": "Prestataire"
+    "provider_fallback": "Prestataire",
+    "unavailable_notice": "Ce prestataire n’accepte pas de nouvelles demandes pour le moment. Vous pouvez lui écrire ou choisir un autre prestataire.",
+    "not_bookable_notice": "Ce prestataire ne propose pas encore de service réservable. Vous pouvez lui écrire ou choisir un autre prestataire."
   },
   "content_page": {
     "not_found_title": "Page introuvable",
     "not_found_text": "Cette page n’existe pas ou n’est plus publiée.",
-    "back_home": "Retour à l’accueil"
+    "back_home": "Retour à l’accueil",
+    "updated_on": "Mis à jour le {{date}}"
   },
   "announcement": {
     "region": "Annonce",
@@ -534,10 +682,104 @@
     "mark_all": "Tout marquer comme lu",
     "mark_all_count": "Tout marquer comme lu ({{count}})",
     "empty_short": "Aucune notification pour le moment.",
-    "empty_long": "Aucune notification. Vous serez prévenu ici de chaque étape de vos réservations.",
+    "empty_long": "Aucune notification. Chaque étape de vos réservations s’affichera ici.",
     "unread_prefix": "Non lue : ",
     "fallback_title": "Notification",
-    "see_all": "Voir toutes les notifications"
+    "see_all": "Voir toutes les notifications",
+    "types": {
+      "booking": {
+        "created": {
+          "title": "Nouvelle demande de réservation",
+          "body": "Un client vous a envoyé une demande : acceptez-la ou refusez-la."
+        },
+        "accepted": {
+          "title": "Réservation acceptée",
+          "body": "Le prestataire a accepté votre demande."
+        },
+        "rejected": {
+          "title": "Réservation refusée",
+          "body": "Le prestataire n’est pas disponible pour cette demande.",
+          "body_reason": "Le prestataire n’est pas disponible pour cette demande. Motif : {{reason}}"
+        },
+        "started": {
+          "title": "Mission démarrée",
+          "body": "Le prestataire a démarré la mission."
+        },
+        "completed": {
+          "title": "Mission terminée",
+          "body": "Confirmez la réalisation ou signalez un problème."
+        },
+        "validated": {
+          "title": "Mission validée",
+          "body": "Le client a confirmé la réalisation de la mission."
+        },
+        "cancelled": {
+          "title": "Réservation annulée",
+          "body": "La réservation a été annulée.",
+          "body_reason": "La réservation a été annulée. Motif : {{reason}}"
+        },
+        "disputed": {
+          "title": "Problème signalé",
+          "body": "Le client a signalé un problème. Notre équipe examine la situation."
+        },
+        "dispute_resolved": {
+          "title": "Litige traité",
+          "body_validate": "Après examen, la mission est considérée comme réalisée.",
+          "body_cancel": "Après examen, la réservation a été annulée."
+        }
+      },
+      "review": {
+        "published": {
+          "title": "Votre avis est publié",
+          "body": "Merci pour votre retour."
+        },
+        "received": {
+          "title": "Nouvel avis publié",
+          "body": "Un client a publié un avis sur votre profil."
+        },
+        "rejected": {
+          "title": "Avis non publié",
+          "body": "Votre avis n’a pas été publié : {{reason}}"
+        }
+      },
+      "report": {
+        "created": {
+          "title_dispute": "Litige sur une réservation",
+          "body_dispute": "Un client a signalé un problème sur une mission.",
+          "title_report": "Nouveau signalement",
+          "body_report": "Un utilisateur a envoyé un signalement à examiner."
+        },
+        "updated": {
+          "title": "Signalement traité",
+          "body_resolved": "Votre signalement a été traité par notre équipe.",
+          "body_resolved_reason": "Votre signalement a été traité par notre équipe. Motif : {{reason}}",
+          "body_dismissed": "Après examen, votre signalement a été classé sans suite.",
+          "body_dismissed_reason": "Après examen, votre signalement a été classé sans suite. Motif : {{reason}}"
+        }
+      },
+      "kyc": {
+        "approved": {
+          "title": "Identité vérifiée",
+          "body": "Votre pièce d’identité a été validée."
+        },
+        "rejected": {
+          "title": "Pièce d’identité refusée",
+          "body": "Votre document n’a pas pu être validé : {{reason}}. Vous pouvez en envoyer un nouveau depuis votre profil."
+        }
+      },
+      "contact_status": {
+        "title": "Mise à jour de votre demande",
+        "body": "Votre demande « {{subject}} » a un nouveau statut : {{status}}.",
+        "body_no_subject": "Votre demande a un nouveau statut : {{status}}."
+      }
+    },
+    "contact_status_values": {
+      "new": "nouvelle",
+      "read": "lue par notre équipe",
+      "answered": "réponse envoyée",
+      "done": "traitée",
+      "closed": "clôturée"
+    }
   },
   "report": {
     "title": "Signaler {{name}}",
@@ -575,5 +817,348 @@
     "none_client": "Vous pourrez noter une prestation une fois la mission terminée.",
     "booking_fallback": "Réservation",
     "reply_label": "Réponse :"
+  },
+  "meta": {
+    "home_title": "{{brand}} : services à domicile partout en Afrique",
+    "title_pattern": "{{page}} | {{brand}}",
+    "default_description": "Trouvez près de chez vous un prestataire vérifié (plomberie, électricité, ménage, beauté…), réservez en ligne et payez en Mobile Money, partout en Afrique.",
+    "page": {
+      "search": "Trouver un prestataire",
+      "about": "À propos",
+      "help": "Aide et questions fréquentes",
+      "contact": "Contact et assistance",
+      "legal_notice": "Mentions légales",
+      "privacy": "Politique de confidentialité",
+      "terms": "Conditions générales d’utilisation",
+      "provider": "Profil du prestataire",
+      "provider_named": "{{name}}, prestataire",
+      "content": "Informations",
+      "login": "Connexion",
+      "register": "Créer un compte",
+      "forgot_password": "Mot de passe oublié",
+      "reset_password": "Nouveau mot de passe",
+      "verify": "Vérification du compte",
+      "dashboard": "Tableau de bord",
+      "bookings": "Mes réservations",
+      "booking_new": "Nouvelle réservation",
+      "booking_detail": "Détail de la réservation",
+      "profile": "Mon profil",
+      "notifications": "Notifications",
+      "not_found": "Page introuvable"
+    },
+    "description": {
+      "search": "Recherchez un prestataire par service et par ville, comparez les avis et les prix, puis réservez en ligne.",
+      "about": "Notre mission : rendre les services du quotidien simples, fiables et sûrs, partout en Afrique.",
+      "help": "Réponses aux questions sur le compte, les réservations, les paiements et la vérification des prestataires.",
+      "contact": "Une question sur votre compte, une réservation ou un paiement ? Écrivez à notre équipe.",
+      "legal_notice": "Éditeur, hébergement et responsabilité de la plateforme {{brand}}.",
+      "privacy": "Comment {{brand}} collecte, utilise et protège vos données personnelles.",
+      "terms": "Règles d’utilisation de {{brand}} pour les clients et les prestataires.",
+      "provider": "Profil, services et avis de {{name}} sur {{brand}}."
+    }
+  },
+  "notFound": {
+    "title": "Page introuvable",
+    "description": "La page que vous recherchez n’existe pas ou a été déplacée.",
+    "backHome": "Retour à l’accueil",
+    "search": "Rechercher un service"
+  },
+  "rating": {
+    "label": "Note : {{rating}} sur 5",
+    "label_count_one": "Note : {{rating}} sur 5, {{count}} avis",
+    "label_count_other": "Note : {{rating}} sur 5, {{count}} avis"
+  },
+  "profile": {
+    "first_name_required": "Indiquez votre prénom.",
+    "last_name_required": "Indiquez votre nom.",
+    "bio_too_long": "La présentation ne doit pas dépasser 500 caractères.",
+    "file_too_large": "Ce fichier est trop volumineux ({{size}} Mo). La taille maximale autorisée est de {{max}} Mo.",
+    "provider_load_error": "Impossible de charger les données prestataire.",
+    "update_error": "Le profil n’a pas pu être mis à jour. Réessayez.",
+    "provider_updated": "Profil prestataire mis à jour.",
+    "provider_update_error": "Le profil prestataire n’a pas pu être mis à jour. Réessayez.",
+    "geo_unavailable": "La géolocalisation n’est pas disponible sur cet appareil.",
+    "geo_denied": "Impossible d’obtenir votre position : autorisez la localisation dans votre navigateur, puis réessayez.",
+    "location_missing": "Définissez d’abord votre position avec le bouton GPS.",
+    "location_saved": "Position enregistrée. Vous êtes désormais visible dans la recherche.",
+    "location_error": "La position n’a pas pu être enregistrée. Réessayez.",
+    "avatar_updated": "Votre photo de profil a été mise à jour.",
+    "avatar_error": "La photo n’a pas pu être envoyée. Réessayez.",
+    "kyc_sent": "Votre document a été transmis. Il est en attente de vérification par notre équipe.",
+    "kyc_error": "Le document n’a pas pu être envoyé. Réessayez.",
+    "payout_sent": "Votre demande de retrait a été envoyée. Elle sera traitée par notre équipe.",
+    "payout_error": "La demande de retrait n’a pas pu être envoyée. Réessayez.",
+    "service_missing_fields": "Choisissez une catégorie et indiquez un titre pour le service.",
+    "service_create_error": "Le service n’a pas pu être créé. Réessayez.",
+    "service_toggle_error": "Le statut du service n’a pas pu être modifié. Réessayez.",
+    "service_update_error": "Le service n’a pas pu être modifié. Réessayez.",
+    "service_delete_error": "Le service n’a pas pu être supprimé. Réessayez.",
+    "role_admin": "Administrateur",
+    "avatar_alt": "Photo de profil",
+    "verified": "Vérifié",
+    "change_photo": "Changer la photo",
+    "personal_info": "Informations personnelles",
+    "updated": "Votre profil a été mis à jour.",
+    "city": "Ville",
+    "city_placeholder": "Votre ville",
+    "bio": "Présentation",
+    "bio_placeholder": "Présentez-vous en quelques mots…",
+    "save_changes": "Enregistrer les modifications",
+    "location_title": "Ma position et vérification",
+    "location_intro": "Sans position, vous n’apparaissez pas dans la recherche. La pièce d’identité permet d’obtenir le badge « Vérifié ».",
+    "gps_label": "Position (GPS)",
+    "use_my_location": "Utiliser ma position",
+    "location_unset": "Non définie",
+    "address": "Adresse",
+    "address_placeholder": "Quartier, ville…",
+    "save_location": "Enregistrer ma position",
+    "kyc_upload": "Envoyer ma pièce d’identité (KYC)",
+    "identity_verified": "Identité vérifiée",
+    "earnings_title": "Mes revenus",
+    "earnings_intro": "Les fonds sont libérés dès que le client valide la prestation, puis retirables.",
+    "balance_available": "Disponible au retrait",
+    "balance_held": "En attente (séquestre)",
+    "balance_pending": "Retrait en cours",
+    "request_payout": "Demander un retrait",
+    "payout_history": "Historique des retraits",
+    "payout_status": {
+      "pending": "En attente",
+      "approved": "Approuvé",
+      "paid": "Payé",
+      "rejected": "Refusé"
+    },
+    "provider_title": "Profil prestataire",
+    "business_name": "Nom commercial",
+    "currency": "Devise",
+    "years_experience": "Expérience (années)",
+    "radius": "Rayon d’intervention (km)",
+    "hourly_rate": "Tarif horaire",
+    "daily_rate": "Tarif journalier",
+    "bio_pro": "Présentation professionnelle",
+    "bio_pro_placeholder": "Décrivez vos spécialités, zones desservies, délais…",
+    "available_for_bookings": "Disponible pour de nouvelles réservations",
+    "save_provider": "Enregistrer le profil prestataire",
+    "services_title": "Mes services",
+    "category": "Catégorie",
+    "choose_category": "Choisir une catégorie",
+    "service_title": "Titre du service",
+    "service_title_placeholder": "Ex. : dépannage de plomberie à domicile",
+    "service_description_placeholder": "Expliquez précisément la prestation proposée…",
+    "price_type": "Type de prix",
+    "price_type_fixed": "Forfait",
+    "price_type_hourly": "Horaire",
+    "price_type_daily": "Journalier",
+    "add_service": "Ajouter le service",
+    "no_services": "Aucun service publié pour le moment.",
+    "no_category": "Sans catégorie",
+    "no_price": "Prix non défini",
+    "service_active": "Actif",
+    "service_inactive": "Inactif",
+    "deactivate": "Désactiver",
+    "activate": "Activer",
+    "delete_service_title": "Supprimer le service",
+    "delete_service_message": "« {{title}} » ne sera plus proposé aux clients.",
+    "current_password": "Mot de passe actuel",
+    "current_password_required": "Pour changer d’adresse e-mail, saisissez votre mot de passe actuel.",
+    "current_password_help": "Demandé pour confirmer que c’est bien vous.",
+    "current_password_google": "Compte créé avec Google ? Créez d’abord un mot de passe avec « Mot de passe oublié », puis revenez ici.",
+    "email": "E-mail",
+    "phone": "Téléphone",
+    "location_saved_pending": "Position enregistrée. Vous serez visible dans la recherche dès que notre équipe aura validé votre pièce d’identité.",
+    "field_errors": {
+      "business_name": "Le nom commercial doit contenir de 2 à 200 caractères.",
+      "currency": "Indiquez le code de la devise (par exemple XOF).",
+      "years_experience": "Indiquez un nombre entier d’années, de 0 à 70.",
+      "radius": "Indiquez un rayon entier, de 1 à 200 km.",
+      "rate": "Le tarif doit être supérieur à 0 (100 000 000 au maximum).",
+      "bio_pro": "La présentation ne doit pas dépasser 3 000 caractères."
+    },
+    "one_service_per_category": "Un seul service par sous-catégorie : pour une sous-catégorie déjà proposée, modifiez le service existant.",
+    "category_taken": "(déjà proposé)",
+    "kyc_state": {
+      "none": "Pièce d’identité : pas encore envoyée. Envoyez-la pour apparaître dans les résultats de recherche.",
+      "pending": "Pièce d’identité envoyée : notre équipe la vérifie.",
+      "rejected": "Pièce d’identité refusée : envoyez-en une nouvelle.",
+      "verified": "Identité vérifiée : votre profil peut apparaître dans les résultats de recherche."
+    },
+    "kyc_reason": "Motif : {{reason}}",
+    "service_deleted": "Service supprimé."
+  },
+  "booking_new": {
+    "no_provider_title": "Choisissez d’abord un prestataire",
+    "no_provider_text": "Une réservation se fait depuis la fiche d’un prestataire : trouvez celui qui vous convient, puis cliquez sur « Réserver ».",
+    "find_provider": "Trouver un prestataire",
+    "sent_notice": "Votre demande de réservation a été envoyée. Le prestataire va l’accepter ou la refuser : vous serez prévenu.",
+    "with": "avec {{name}}",
+    "no_services": "Aucun service actif disponible pour ce prestataire.",
+    "service_required": "Choisissez un service.",
+    "choose_service": "Choisir un service",
+    "date_required": "Choisissez une date et une heure.",
+    "date_future": "La date doit être dans le futur.",
+    "date_help": "Proposez un créneau : le prestataire l’accepte ou le refuse, vous êtes prévenu dans tous les cas.",
+    "address_placeholder": "Quartier, rue, point de repère…",
+    "address_help": "Visible uniquement par le prestataire que vous réservez.",
+    "address_required": "Indiquez le lieu de l’intervention.",
+    "address_too_short": "Adresse trop courte (5 caractères minimum).",
+    "description_label": "Description",
+    "description_placeholder": "Ex. : fuite sous l’évier de la cuisine depuis hier, accès par la cour.",
+    "description_required": "Décrivez votre besoin.",
+    "description_too_short": "Ajoutez quelques détails (10 caractères minimum).",
+    "description_help": "Précisez le problème, l’accès et le matériel éventuel : le prestataire répond plus vite.",
+    "send_error": "La demande n’a pas pu être envoyée. Réessayez.",
+    "see_pending": "Voir ma demande en cours"
+  },
+  "booking_dialogs": {
+    "dispute_reasons": {
+      "no_show": "Le prestataire ne s’est pas présenté",
+      "fraud": "Tentative de fraude",
+      "harassment": "Harcèlement",
+      "inappropriate": "Comportement inapproprié",
+      "other": "Autre problème (travail non conforme, inachevé…)"
+    },
+    "cancel_title": "Annuler la réservation",
+    "cancel_description": "L’autre partie sera prévenue. Cette action est définitive.",
+    "cancel_reason": "Motif (facultatif)",
+    "dispute_required": "Décrivez ce qui s’est passé (10 caractères minimum).",
+    "dispute_remaining_one": "Encore {{count}} caractère : 10 caractères minimum.",
+    "dispute_remaining_other": "Encore {{count}} caractères : 10 caractères minimum.",
+    "dispute_description": "La mission sera mise en litige : l’équipe {{brand}} examine la situation avant toute validation. Les fonds éventuels restent bloqués.",
+    "dispute_reason": "Nature du problème",
+    "dispute_what": "Que s’est-il passé ?",
+    "dispute_help": "Décrivez les faits (10 caractères minimum).",
+    "dispute_submit": "Envoyer le signalement",
+    "rating_required": "Choisissez une note de 1 à 5 étoiles.",
+    "review_description": "Votre avis sera publié après vérification par notre équipe.",
+    "your_rating": "Votre note",
+    "rating_out_of_5": "Note sur 5",
+    "comment": "Commentaire (facultatif)",
+    "review_submit": "Envoyer mon avis",
+    "reject_reason": "Motif (facultatif), transmis au client"
+  },
+  "dashboard": {
+    "find_provider": "Trouver un prestataire",
+    "my_jobs": "Mes missions",
+    "explore_services": "Explorer les services",
+    "greeting_morning": "Bonjour",
+    "greeting_afternoon": "Bon après-midi",
+    "greeting_evening": "Bonsoir",
+    "subtitle_provider": "Gérez vos missions et développez votre activité",
+    "subtitle_client": "Bienvenue sur votre espace {{brand}}",
+    "quick_actions": "Actions rapides",
+    "recent_jobs": "Dernières missions",
+    "recent_bookings": "Dernières réservations",
+    "see_all": "Voir tout →",
+    "no_jobs": "Aucune mission pour le moment",
+    "no_bookings": "Aucune réservation pour le moment",
+    "visibility_title": "Devenez visible dans la recherche",
+    "visibility_intro": "Les clients ne voient pas encore votre profil. Terminez ces étapes :",
+    "step_location": "Indiquer votre position (bouton GPS de votre profil)",
+    "step_service": "Proposer au moins un service",
+    "step_identity": "Envoyer votre pièce d’identité",
+    "step_identity_pending": "Pièce d’identité envoyée : notre équipe la vérifie",
+    "step_identity_rejected": "Pièce d’identité refusée : envoyez-en une nouvelle depuis votre profil",
+    "step_identity_reason": "Motif : {{reason}}",
+    "step_done": "Fait",
+    "step_todo": "À faire",
+    "step_in_progress": "En cours",
+    "visibility_cta": "Compléter mon profil"
+  },
+  "booking_list": {
+    "filter_status": "Filtrer par statut",
+    "all_statuses": "Tous les statuts",
+    "load_error": "Les réservations n’ont pas pu être chargées.",
+    "empty": "Aucune réservation trouvée.",
+    "date_passed": "Date passée"
+  },
+  "booking_detail": {
+    "step_request": "Demande",
+    "accept_title": "Accepter la demande",
+    "accept_message": "Le client sera prévenu que vous acceptez cette mission.",
+    "accept": "Accepter",
+    "reject_title": "Refuser la demande",
+    "reject_message": "Le client sera prévenu que vous n’êtes pas disponible.",
+    "reject": "Refuser",
+    "start_title": "Démarrer la mission",
+    "start_message": "Confirmez que vous commencez l’intervention.",
+    "start": "Démarrer",
+    "complete_title": "Mission terminée",
+    "complete_message": "Le client sera invité à confirmer la réalisation.",
+    "complete": "Confirmer",
+    "validate_title": "Confirmer la réalisation",
+    "validate_message": "Vous confirmez que la prestation a bien été réalisée. Cette action est définitive.",
+    "validate": "Je confirme",
+    "dispute_sent": "Problème signalé : notre équipe vous recontactera.",
+    "updated": "Réservation mise à jour.",
+    "review_thanks": "Merci pour votre avis.",
+    "not_found": "Réservation introuvable.",
+    "mark_completed": "Marquer comme terminée",
+    "counterpart": "{{role}} :",
+    "view_profile": "voir le profil",
+    "progress": "Progression de la mission",
+    "step_done": " (fait)",
+    "dispute_pending": "Litige en cours d’examen par l’équipe {{brand}}. Les deux parties seront informées de la décision.",
+    "reason": "Motif :",
+    "date": "Date",
+    "location": "Lieu de la mission",
+    "description": "Description",
+    "redirecting": "Redirection…",
+    "pay_online": "Payer en ligne",
+    "payment_simulated": "Environnement de test : paiement simulé, aucun encaissement.",
+    "payment_error": "Impossible de lancer le paiement.",
+    "payment_unavailable": "Le paiement en ligne n’est pas encore disponible. Votre réservation suit son cours ; aucun paiement n’est demandé sur la plateforme.",
+    "your_review": "Votre avis :",
+    "rate_service": "Noter la prestation",
+    "report_problem": "Signaler un problème",
+    "report_provider": "Signaler ce prestataire",
+    "report_client": "Signaler ce client",
+    "paid_cancel_before": "Réservation payée : pour l’annuler,",
+    "paid_cancel_link": "contactez le support",
+    "paid_cancel_after": "(remboursement).",
+    "date_passed_notice": "La date souhaitée est passée : cette demande ne peut plus être acceptée. Refusez-la en indiquant un motif au client.",
+    "date_passed_client": "La date souhaitée est passée : le prestataire ne peut plus accepter cette demande. Annulez-la puis faites une nouvelle demande."
+  },
+  "categories_sub": {
+    "maconnerie": "Maçonnerie",
+    "electricite": "Électricité",
+    "plomberie": "Plomberie",
+    "peinture": "Peinture",
+    "menuiserie": "Menuiserie",
+    "climatisation": "Climatisation",
+    "carrelage": "Carrelage",
+    "chauffeur-prive": "Chauffeur privé",
+    "taxi": "Taxi",
+    "livraison": "Livraison",
+    "demenagement": "Déménagement",
+    "location-vehicule": "Location de véhicule",
+    "coiffeur": "Coiffeur",
+    "coiffeur-domicile": "Coiffeur à domicile",
+    "esthetique": "Esthétique",
+    "massage": "Massage",
+    "maquillage": "Maquillage",
+    "cours-domicile": "Cours à domicile",
+    "soutien-scolaire": "Soutien scolaire",
+    "formation-pro": "Formation professionnelle",
+    "coaching": "Coaching",
+    "langues": "Langues étrangères",
+    "menage-domicile": "Ménage à domicile",
+    "nettoyage": "Nettoyage",
+    "nettoyage-bureaux": "Nettoyage de bureaux",
+    "pressing": "Pressing",
+    "jardinage": "Jardinage",
+    "espaces-verts": "Espaces verts",
+    "dev-web": "Développement web",
+    "reparation-pc": "Réparation d’ordinateurs",
+    "installation-reseau": "Installation réseau",
+    "community-manager": "Community manager",
+    "informatique": "Informatique",
+    "mecanicien": "Mécanicien",
+    "reparation-electromenager": "Réparation d’électroménager",
+    "reparation-telephone": "Réparation de téléphones",
+    "maintenance-info": "Maintenance informatique",
+    "securite": "Sécurité et alarmes",
+    "recherche-emploi": "Recherche d’emploi",
+    "publication-offres": "Publication d’offres",
+    "freelance": "Freelance",
+    "assistance-rh": "Assistance RH"
   }
 }

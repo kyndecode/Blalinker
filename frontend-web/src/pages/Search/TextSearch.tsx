@@ -5,6 +5,8 @@ import { useTranslation } from 'react-i18next';
 import api from '../../services/api';
 import { getApiErrorMessage } from '../../utils/apiError';
 import { formatLocale } from '../../utils/locale';
+import { categoryLabel, subcategoryLabel } from '../../utils/categories';
+import { MapPin, MessageCircle, UserPlus } from 'lucide-react';
 
 interface SearchItem {
   id: string; title: string; description: string | null; price: number | null; priceType: string | null;
@@ -14,7 +16,7 @@ interface SearchItem {
 }
 interface SearchResponse { data: SearchItem[]; meta: { total: number; page: number; totalPages: number }; didYouMean: string | null }
 interface Suggestions { categories: Array<{ name: string; slug: string }>; services: Array<{ title: string; providers: number }>; cities: Array<{ city: string; providers: number }> }
-interface Category { id: string; name: string; slug: string }
+interface Category { id: string; name: string; slug: string; children?: Array<{ id?: string; name: string; slug: string }> }
 
 const SORTS = ['relevance', 'rating', 'price_asc', 'price_desc', 'distance'] as const;
 
@@ -106,7 +108,16 @@ export default function TextSearch() {
   };
 
   const s = suggestions.data;
+  // Catégorie de l'adresse absente des catégories publiées (ancien lien, faute de frappe) : signalée.
+  const unknownCategory = Boolean(category) && categories.length > 0
+    && !categories.some((c) => c.slug === category || (c.children ?? []).some((child) => child.slug === category));
   const hasSuggestions = Boolean(s && (s.categories.length || s.services.length || s.cities.length));
+  // C-D6 : catégorie principale de l'adresse (elle-même ou parente de la sous-catégorie choisie) ;
+  // ses sous-catégories sont proposées dans un second choix (le serveur inclut les sous-catégories
+  // d'une catégorie principale).
+  const activeParent = categories.find((c) => c.slug === category || (c.children ?? []).some((child) => child.slug === category));
+  const activeSub = activeParent && activeParent.slug !== category ? category : '';
+  const subcategories = activeParent?.children ?? [];
 
   return (
     <div className="max-w-5xl mx-auto px-4 py-6">
@@ -135,7 +146,7 @@ export default function TextSearch() {
               {s!.categories.map((c) => (
                 <li key={`c-${c.slug}`} role="option" aria-selected="false">
                   <button type="button" onClick={() => { setOpen(false); update({ category: c.slug, q: null }); }} className="w-full px-3 py-2 text-left text-sm hover:bg-green-50 dark:hover:bg-gray-700">
-                    <span className="text-xs text-gray-500 dark:text-gray-400">{t('text_search.suggest_category')} · </span>{c.name}
+                    <span className="text-xs text-gray-500 dark:text-gray-400">{t('text_search.suggest_category')} · </span>{categoryLabel(t, c.slug, c.name)}
                   </button>
                 </li>
               ))}
@@ -168,11 +179,20 @@ export default function TextSearch() {
       <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
         <label className="flex items-center gap-2 whitespace-nowrap text-gray-700 dark:text-gray-300">
           {t('text_search.category_label')}
-          <select value={category} onChange={(e) => update({ category: e.target.value || null })} className="input py-1.5">
+          <select value={activeParent?.slug ?? category} onChange={(e) => update({ category: e.target.value || null })} className="input py-1.5">
             <option value="">{t('text_search.category_all')}</option>
-            {categories.map((c) => <option key={c.id} value={c.slug}>{c.name}</option>)}
+            {categories.map((c) => <option key={c.id} value={c.slug}>{categoryLabel(t, c.slug, c.name)}</option>)}
           </select>
         </label>
+        {activeParent && subcategories.length > 0 && (
+          <label className="flex items-center gap-2 whitespace-nowrap text-gray-700 dark:text-gray-300">
+            {t('text_search.subcategory_label')}
+            <select value={activeSub} onChange={(e) => update({ category: e.target.value || activeParent.slug })} className="input py-1.5">
+              <option value="">{t('text_search.subcategory_all')}</option>
+              {subcategories.map((child) => <option key={child.slug} value={child.slug}>{subcategoryLabel(t, child.slug, child.name)}</option>)}
+            </select>
+          </label>
+        )}
         <label className="flex items-center gap-2 whitespace-nowrap text-gray-700 dark:text-gray-300">
           {t('text_search.sort_label')}
           <select value={sort} onChange={(e) => update({ sort: e.target.value })} className="input py-1.5">
@@ -181,11 +201,17 @@ export default function TextSearch() {
         </label>
         {lat && lng
           ? <button type="button" onClick={() => update({ lat: null, lng: null, sort: sort === 'distance' ? 'relevance' : sort })} className="text-green-700 dark:text-green-400 hover:underline">{t('text_search.around_me_stop')}</button>
-          : <button type="button" onClick={aroundMe} className="text-green-700 dark:text-green-400 hover:underline"><span aria-hidden="true">📍 </span>{t('text_search.around_me')}</button>}
+          : <button type="button" onClick={aroundMe} className="inline-flex items-center gap-1 text-green-700 dark:text-green-400 hover:underline"><MapPin aria-hidden="true" className="h-4 w-4" />{t('text_search.around_me')}</button>}
         {(q || city || category) && <button type="button" onClick={() => setParams(new URLSearchParams())} className="text-gray-600 dark:text-gray-400 hover:underline">{t('text_search.clear')}</button>}
-        <Link to={`/search?mode=map${category ? `&category=${encodeURIComponent(category)}` : ''}`} className="ml-auto text-green-700 dark:text-green-400 hover:underline">{t('text_search.map')}</Link>
+        <Link to={`/search?mode=map${category ? `&category=${encodeURIComponent(category)}` : ''}`} className="tap ml-auto text-green-700 dark:text-green-400 hover:underline">{t('text_search.map')}</Link>
       </div>
       {geoError && <p role="alert" className="mt-2 text-sm text-red-600">{geoError}</p>}
+      {unknownCategory && (
+        <p role="status" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-100">
+          {t('text_search.unknown_category')}{' '}
+          <button type="button" onClick={() => update({ category: null })} className="font-semibold underline">{t('text_search.category_all')}</button>
+        </p>
+      )}
 
       <section aria-live="polite" aria-busy={isLoading} className="mt-6">
         {isLoading && <p className="text-sm text-gray-500 dark:text-gray-400">{t('text_search.loading')}</p>}
@@ -196,11 +222,23 @@ export default function TextSearch() {
           </p>
         )}
         {data && data.data.length === 0 && (
-          <div className="rounded-2xl border border-dashed border-gray-300 dark:border-gray-700 p-6 text-center text-sm text-gray-600 dark:text-gray-300">
+          <div data-testid="search-empty" className="rounded-2xl border border-dashed border-gray-300 dark:border-gray-700 p-6 text-center text-sm text-gray-600 dark:text-gray-300">
             {data.didYouMean
               ? <p>{t('text_search.did_you_mean')} <button type="button" onClick={() => update({ q: data.didYouMean })} className="font-semibold text-green-700 dark:text-green-400 underline">{data.didYouMean}</button>{t('text_search.question_mark')}</p>
               : <p>{t('text_search.no_match')}</p>}
             <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">{t('text_search.no_match_tip')}</p>
+            <p className="mt-3">{t('text_search.empty_help')}</p>
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
+              <Link to="/contact?subject=other" className="btn-primary inline-flex items-center gap-2">
+                <MessageCircle aria-hidden="true" className="h-4 w-4" />{t('text_search.empty_contact')}
+              </Link>
+              <Link to="/register?role=provider" className="btn-secondary inline-flex items-center gap-2">
+                <UserPlus aria-hidden="true" className="h-4 w-4" />{t('text_search.empty_become_provider')}
+              </Link>
+              {(q || city || category) && (
+                <button type="button" onClick={() => setParams(new URLSearchParams())} className="font-medium text-green-700 underline dark:text-green-400">{t('text_search.clear')}</button>
+              )}
+            </div>
           </div>
         )}
         <ul className="grid gap-3 sm:grid-cols-2">
@@ -208,7 +246,7 @@ export default function TextSearch() {
             const name = item.provider.businessName || `${item.provider.firstName ?? ''} ${item.provider.lastName ?? ''}`.trim() || t('text_search.provider_fallback');
             return (
               <li key={item.id} className="rounded-2xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 p-4">
-                <p className="text-xs text-green-700 dark:text-green-400">{item.category.name}</p>
+                <p className="text-xs text-green-700 dark:text-green-400">{categoryLabel(t, item.category.slug, item.category.name)}</p>
                 <h2 className="font-semibold text-gray-900 dark:text-white">{item.title}</h2>
                 <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">
                   {name}{item.provider.city ? ` · ${item.provider.city}` : ''}{item.distanceKm !== null ? ` · ${item.distanceKm.toLocaleString(locale)} km` : ''}

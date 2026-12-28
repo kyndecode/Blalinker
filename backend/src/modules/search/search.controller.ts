@@ -5,6 +5,8 @@ import { prisma } from '../../config/database';
 import { logger } from '../../config/logger';
 import { paginate } from '../../utils/pagination.util';
 import { coarseCoordinate, coarseDistanceKm } from '../../utils/serializers';
+import { englishCategorySlugs } from './englishTerms';
+import { visibleCategorySql, visibleCategoryWhere } from '../../utils/categoryVisibility';
 
 /**
  * Recherche publique tolérante aux fautes de frappe (lot 4).
@@ -78,9 +80,15 @@ export async function runSearch(q: SearchQuery) {
   const titleN = norm(Prisma.sql`s.title`);
   const catN = norm(Prisma.sql`c.name`);
   const bizN = norm(Prisma.sql`coalesce(pp.business_name, '')`);
+  // Saisie en anglais (« plumber », « hair salon ») : catégorie correspondante, ou sous-catégorie
+  // d'une catégorie principale correspondante (C-D13).
+  const englishSlugs = text ? englishCategorySlugs(text) : [];
+  const english = englishSlugs.length
+    ? Prisma.sql`CASE WHEN c.slug = ANY(${englishSlugs}::text[]) OR pc.slug = ANY(${englishSlugs}::text[]) THEN 1 ELSE 0 END`
+    : Prisma.sql`0`;
   const score = text
     ? Prisma.sql`GREATEST(word_similarity(${text}, ${titleN}), word_similarity(${text}, ${catN}), word_similarity(${text}, ${bizN}),
-        CASE WHEN ${titleN} LIKE ${`%${text}%`} OR ${catN} LIKE ${`%${text}%`} THEN 1 ELSE 0 END)`
+        CASE WHEN ${titleN} LIKE ${`%${text}%`} OR ${catN} LIKE ${`%${text}%`} THEN 1 ELSE 0 END, ${english})`
     : Prisma.sql`0`;
   const distance = distanceSql(q.lat, q.lng);
 
@@ -89,6 +97,10 @@ export async function runSearch(q: SearchQuery) {
     Prisma.sql`u.role = 'provider'`,
     Prisma.sql`u.status = 'active'`,
     Prisma.sql`u.deleted_at IS NULL`,
+    // DATA-04 : même règle que la carte et les statistiques publiques (KYC validé uniquement).
+    Prisma.sql`p.id_verified = true`,
+    // E1 : service d'une catégorie retirée (ou d'une sous-catégorie d'une catégorie retirée) exclu.
+    visibleCategorySql('c'),
   ];
   if (q.category) {
     conditions.push(Prisma.sql`(c.slug = ${q.category} OR c.parent_id IN (SELECT id FROM categories WHERE slug = ${q.category}))`);
@@ -121,6 +133,7 @@ export async function runSearch(q: SearchQuery) {
              (${distance})::float AS distance_km
       FROM provider_services s
       JOIN categories c ON c.id = s.category_id
+      LEFT JOIN categories pc ON pc.id = c.parent_id
       JOIN users u ON u.id = s.provider_id
       LEFT JOIN profiles p ON p.user_id = u.id
       LEFT JOIN provider_profiles pp ON pp.user_id = u.id
@@ -166,9 +179,11 @@ export async function runSearch(q: SearchQuery) {
 async function didYouMean(text: string): Promise<string | null> {
   const rows = await prisma.$queryRaw<Array<{ label: string; sim: number }>>`
     SELECT label, sim FROM (
-      SELECT c.name AS label, similarity(${norm(Prisma.sql`c.name`)}, ${text})::float AS sim FROM categories c WHERE c.is_active = true
+      SELECT c.name AS label, similarity(${norm(Prisma.sql`c.name`)}, ${text})::float AS sim FROM categories c WHERE ${visibleCategorySql('c')}
       UNION ALL
-      SELECT DISTINCT s.title AS label, similarity(${norm(Prisma.sql`s.title`)}, ${text})::float AS sim FROM provider_services s WHERE s.is_active = true
+      SELECT DISTINCT s.title AS label, similarity(${norm(Prisma.sql`s.title`)}, ${text})::float AS sim
+      FROM provider_services s JOIN categories c ON c.id = s.category_id
+      WHERE s.is_active = true AND ${visibleCategorySql('c')}
     ) t
     WHERE sim >= 0.2
     ORDER BY sim DESC
@@ -201,14 +216,16 @@ export const searchController = {
         prisma.$queryRaw<Array<{ name: string; slug: string; score: number }>>`
           SELECT c.name, c.slug, GREATEST(word_similarity(${text}, ${norm(Prisma.sql`c.name`)}),
                  CASE WHEN ${norm(Prisma.sql`c.name`)} LIKE ${like} THEN 1 ELSE 0 END)::float AS score
-          FROM categories c WHERE c.is_active = true
+          FROM categories c WHERE ${visibleCategorySql('c')}
           ORDER BY score DESC LIMIT 5`,
         prisma.$queryRaw<Array<{ title: string; providers: number; score: number }>>`
           SELECT min(s.title) AS title, count(DISTINCT s.provider_id)::int AS providers,
                  max(GREATEST(word_similarity(${text}, ${norm(Prisma.sql`s.title`)}),
                      CASE WHEN ${norm(Prisma.sql`s.title`)} LIKE ${like} THEN 1 ELSE 0 END))::float AS score
-          FROM provider_services s JOIN users u ON u.id = s.provider_id
-          WHERE s.is_active = true AND u.status = 'active' AND u.deleted_at IS NULL
+          FROM provider_services s JOIN users u ON u.id = s.provider_id JOIN profiles p ON p.user_id = u.id
+            JOIN categories c ON c.id = s.category_id
+          WHERE s.is_active = true AND u.role = 'provider' AND u.status = 'active' AND u.deleted_at IS NULL
+            AND p.id_verified = true AND ${visibleCategorySql('c')}
           GROUP BY ${norm(Prisma.sql`s.title`)}
           ORDER BY score DESC LIMIT 5`,
         prisma.$queryRaw<Array<{ city: string; providers: number; score: number }>>`
@@ -216,13 +233,25 @@ export const searchController = {
                  max(GREATEST(similarity(${norm(Prisma.sql`p.city`)}, ${text}),
                      CASE WHEN ${norm(Prisma.sql`p.city`)} LIKE ${`${text}%`} THEN 1 ELSE 0 END))::float AS score
           FROM profiles p JOIN users u ON u.id = p.user_id
-          WHERE u.role = 'provider' AND u.status = 'active' AND u.deleted_at IS NULL AND p.city IS NOT NULL AND p.city <> ''
+          WHERE u.role = 'provider' AND u.status = 'active' AND u.deleted_at IS NULL AND p.id_verified = true
+            AND p.city IS NOT NULL AND p.city <> ''
           GROUP BY ${norm(Prisma.sql`p.city`)}
           ORDER BY score DESC LIMIT 5`,
       ]);
+      // Saisie en anglais : catégories correspondantes en tête (le site affiche leur nom traduit
+      // par leur slug).
+      const englishSlugs = englishCategorySlugs(text);
+      const english = englishSlugs.length
+        ? await prisma.category.findMany({
+          where: { slug: { in: englishSlugs }, ...visibleCategoryWhere },
+          select: { name: true, slug: true },
+          orderBy: { sortOrder: 'asc' },
+        })
+        : [];
+      const similar = categories.filter((c) => c.score >= threshold && !englishSlugs.includes(c.slug)).map(({ name, slug }) => ({ name, slug }));
       res.set('Cache-Control', 'public, max-age=60');
       return res.json({
-        categories: categories.filter((c) => c.score >= threshold).map(({ name, slug }) => ({ name, slug })),
+        categories: [...english, ...similar].slice(0, 5),
         services: services.filter((s) => s.score >= threshold).map(({ title, providers }) => ({ title, providers })),
         cities: cities.filter((c) => c.score >= 0.45).map(({ city, providers }) => ({ city, providers })),
       });
@@ -252,9 +281,11 @@ export const searchController = {
                count(DISTINCT s.category_id)::int AS shared
         FROM users u
         JOIN provider_services s ON s.provider_id = u.id AND s.is_active = true
+        JOIN categories sc ON sc.id = s.category_id AND ${visibleCategorySql('sc')}
         LEFT JOIN profiles p ON p.user_id = u.id
         LEFT JOIN provider_profiles pp ON pp.user_id = u.id
         WHERE u.role = 'provider' AND u.status = 'active' AND u.deleted_at IS NULL AND u.id <> ${id}::uuid
+          AND p.id_verified = true
           AND s.category_id IN (SELECT ts.category_id FROM provider_services ts WHERE ts.provider_id = ${id}::uuid AND ts.is_active = true)
         GROUP BY u.id, p.first_name, p.last_name, p.avatar_url, p.city, pp.business_name, pp.rating_average, pp.rating_count, pp.completed_jobs
         ORDER BY same_city DESC, shared DESC, pp.rating_average DESC NULLS LAST, pp.completed_jobs DESC NULLS LAST

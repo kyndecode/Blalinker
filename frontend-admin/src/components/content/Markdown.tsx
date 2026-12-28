@@ -46,9 +46,9 @@ export function renderInline(text: string, keyPrefix = 'i'): ReactNode[] {
       } else if (!link) {
         out.push(label);
       } else if (link.internal) {
-        out.push(<span key={key} title={link.href} className="text-green-400 underline">{label}</span>);
+        out.push(<span key={key} title={link.href} className="text-green-700 dark:text-green-400 underline">{label}</span>);
       } else {
-        out.push(<a key={key} href={link.href} target={link.href.startsWith('https://') ? '_blank' : undefined} rel="noopener noreferrer" className="text-green-400 underline">{label}</a>);
+        out.push(<a key={key} href={link.href} target={link.href.startsWith('https://') ? '_blank' : undefined} rel="noopener noreferrer" className="text-green-700 dark:text-green-400 underline">{label}</a>);
       }
     } else if (m[4]) {
       out.push(<strong key={key}>{renderInline(m[5], key)}</strong>);
@@ -105,11 +105,11 @@ const H_CLASS = { 2: 'text-xl font-semibold mt-6', 3: 'text-lg font-semibold mt-
 export default function Markdown({ source, className = '' }: { source: string; className?: string }) {
   const blocks = parseBlocks(source);
   return (
-    <div className={`space-y-3 text-gray-200 leading-relaxed ${className}`}>
+    <div className={`space-y-3 text-gray-700 dark:text-gray-200 leading-relaxed ${className}`}>
       {blocks.map((b, i) => {
         if (b.kind === 'h') {
           const Tag = `h${b.level}` as 'h2' | 'h3' | 'h4';
-          return <Tag key={i} className={`${H_CLASS[b.level]} text-white`}>{renderInline(b.text, `h${i}`)}</Tag>;
+          return <Tag key={i} className={`${H_CLASS[b.level]} text-gray-900 dark:text-white`}>{renderInline(b.text, `h${i}`)}</Tag>;
         }
         if (b.kind === 'p') {
           return (

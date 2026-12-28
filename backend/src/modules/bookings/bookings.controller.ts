@@ -5,10 +5,12 @@ import { logger } from '../../config/logger';
 import { getPaginationParams, getSkip, paginate } from '../../utils/pagination.util';
 import { escapeHtml } from '../../utils/html.util';
 import { publicPersonSelect, toPublicPerson } from '../../utils/serializers';
+import { bookingServiceTitle, withRecordedServiceTitle } from '../../utils/bookingServiceTitle.util';
 import type { Booking, Prisma } from '@prisma/client';
 import { notifyStaff, notifyUser, type NotificationType } from '../notifications/notifications.service';
-import type { CreateBookingInput, DisputeBookingInput } from './bookings.schemas';
+import type { CreateBookingInput, DisputeBookingInput, RejectBookingInput } from './bookings.schemas';
 import { moderationStatus } from '../reviews/reviews.controller';
+import { SERVICE_CATEGORY_INACTIVE } from '../../utils/categoryVisibility';
 
 type BookingStatus = 'pending' | 'accepted' | 'rejected' | 'in_progress' | 'completed' | 'validated' | 'cancelled' | 'disputed';
 
@@ -18,6 +20,7 @@ type BookingNotificationContext = {
   scheduledAt: Date | null;
   amount: unknown;
   currency: string;
+  serviceTitle: string | null;
   service: { title: string } | null;
   client: {
     email: string | null;
@@ -31,12 +34,12 @@ type BookingNotificationContext = {
 
 const STATUS_LABELS: Record<BookingStatus, string> = {
   pending: 'En attente',
-  accepted: 'Acceptee',
-  rejected: 'Refusee',
+  accepted: 'Acceptée',
+  rejected: 'Refusée',
   in_progress: 'En cours',
-  completed: 'Terminee',
-  validated: 'Validee',
-  cancelled: 'Annulee',
+  completed: 'Terminée',
+  validated: 'Validée',
+  cancelled: 'Annulée',
   disputed: 'En litige',
 };
 
@@ -76,6 +79,7 @@ async function loadBookingNotificationContext(bookingId: string): Promise<Bookin
       scheduledAt: true,
       amount: true,
       currency: true,
+      serviceTitle: true,
       service: { select: { title: true } },
       client: {
         select: {
@@ -117,21 +121,21 @@ async function notifyBookingCreated(bookingId: string): Promise<void> {
   const providerName = escapeHtml(formatFullName(booking.provider.profile, 'Prestataire'));
   const scheduledAt = formatScheduledAt(booking.scheduledAt);
   const amount = formatAmount(booking.amount, booking.currency);
-  const serviceTitle = escapeHtml(booking.service?.title ?? 'Service');
+  const serviceTitle = escapeHtml(bookingServiceTitle(booking) ?? 'Service');
 
   if (booking.client.email) {
     await safeSendEmail({
       to: booking.client.email,
-      subject: `BLA - Reservation envoyee #${ref}`,
+      subject: `Réservation envoyée #${ref} | BLA`,
       html: `
         <p>Bonjour <strong>${clientName}</strong>,</p>
-        <p>Votre demande de reservation a bien ete enregistree.</p>
-        <p><strong>Reference:</strong> ${ref}</p>
-        <p><strong>Prestataire:</strong> ${providerName}</p>
-        <p><strong>Service:</strong> ${serviceTitle}</p>
-        <p><strong>Date souhaitee:</strong> ${scheduledAt}</p>
-        <p><strong>Montant estime:</strong> ${amount}</p>
-        <p>Vous recevrez un email des que le prestataire repondra.</p>
+        <p>Votre demande de réservation a bien été enregistrée.</p>
+        <p><strong>Référence :</strong> ${ref}</p>
+        <p><strong>Prestataire :</strong> ${providerName}</p>
+        <p><strong>Service :</strong> ${serviceTitle}</p>
+        <p><strong>Date souhaitée :</strong> ${scheduledAt}</p>
+        <p><strong>Montant estimé :</strong> ${amount}</p>
+        <p>Vous recevrez un e-mail dès que le prestataire aura répondu.</p>
       `,
     }, 'create-client');
   }
@@ -139,15 +143,15 @@ async function notifyBookingCreated(bookingId: string): Promise<void> {
   if (booking.provider.email) {
     await safeSendEmail({
       to: booking.provider.email,
-      subject: `BLA - Nouvelle reservation #${ref}`,
+      subject: `Nouvelle réservation #${ref} | BLA`,
       html: `
         <p>Bonjour <strong>${providerName}</strong>,</p>
-        <p>Vous avez recu une nouvelle demande de reservation.</p>
-        <p><strong>Reference:</strong> ${ref}</p>
-        <p><strong>Client:</strong> ${clientName}</p>
-        <p><strong>Service:</strong> ${serviceTitle}</p>
-        <p><strong>Date souhaitee:</strong> ${scheduledAt}</p>
-        <p><strong>Montant estime:</strong> ${amount}</p>
+        <p>Vous avez reçu une nouvelle demande de réservation.</p>
+        <p><strong>Référence :</strong> ${ref}</p>
+        <p><strong>Client :</strong> ${clientName}</p>
+        <p><strong>Service :</strong> ${serviceTitle}</p>
+        <p><strong>Date souhaitée :</strong> ${scheduledAt}</p>
+        <p><strong>Montant estimé :</strong> ${amount}</p>
         <p>Connectez-vous pour accepter ou refuser la demande.</p>
       `,
     }, 'create-provider');
@@ -162,7 +166,7 @@ async function notifyBookingStatusChanged(bookingId: string, status: BookingStat
   const clientName = escapeHtml(formatFullName(booking.client.profile, 'Client'));
   const providerName = escapeHtml(formatFullName(booking.provider.profile, 'Prestataire'));
   const statusLabel = STATUS_LABELS[status];
-  const serviceTitle = escapeHtml(booking.service?.title ?? 'Service');
+  const serviceTitle = escapeHtml(bookingServiceTitle(booking) ?? 'Service');
   const amount = formatAmount(booking.amount, booking.currency);
   const scheduledAt = formatScheduledAt(booking.scheduledAt);
 
@@ -172,15 +176,15 @@ async function notifyBookingStatusChanged(bookingId: string, status: BookingStat
   if (booking.client.email && notifyClientStatuses.includes(status)) {
     await safeSendEmail({
       to: booking.client.email,
-      subject: `BLA - Reservation ${statusLabel.toLowerCase()} #${ref}`,
+      subject: `Réservation ${statusLabel.toLowerCase()} #${ref} | BLA`,
       html: `
         <p>Bonjour <strong>${clientName}</strong>,</p>
-        <p>Le statut de votre reservation est passe a: <strong>${statusLabel}</strong>.</p>
-        <p><strong>Reference:</strong> ${ref}</p>
-        <p><strong>Prestataire:</strong> ${providerName}</p>
-        <p><strong>Service:</strong> ${serviceTitle}</p>
-        <p><strong>Date:</strong> ${scheduledAt}</p>
-        <p><strong>Montant:</strong> ${amount}</p>
+        <p>Le statut de votre réservation est passé à : <strong>${statusLabel}</strong>.</p>
+        <p><strong>Référence :</strong> ${ref}</p>
+        <p><strong>Prestataire :</strong> ${providerName}</p>
+        <p><strong>Service :</strong> ${serviceTitle}</p>
+        <p><strong>Date :</strong> ${scheduledAt}</p>
+        <p><strong>Montant :</strong> ${amount}</p>
       `,
     }, `status-client-${status}`);
   }
@@ -188,15 +192,15 @@ async function notifyBookingStatusChanged(bookingId: string, status: BookingStat
   if (booking.provider.email && notifyProviderStatuses.includes(status)) {
     await safeSendEmail({
       to: booking.provider.email,
-      subject: `BLA - Reservation ${statusLabel.toLowerCase()} #${ref}`,
+      subject: `Réservation ${statusLabel.toLowerCase()} #${ref} | BLA`,
       html: `
         <p>Bonjour <strong>${providerName}</strong>,</p>
-        <p>Le statut de la reservation est passe a: <strong>${statusLabel}</strong>.</p>
-        <p><strong>Reference:</strong> ${ref}</p>
-        <p><strong>Client:</strong> ${clientName}</p>
-        <p><strong>Service:</strong> ${serviceTitle}</p>
-        <p><strong>Date:</strong> ${scheduledAt}</p>
-        <p><strong>Montant:</strong> ${amount}</p>
+        <p>Le statut de la réservation est passé à : <strong>${statusLabel}</strong>.</p>
+        <p><strong>Référence :</strong> ${ref}</p>
+        <p><strong>Client :</strong> ${clientName}</p>
+        <p><strong>Service :</strong> ${serviceTitle}</p>
+        <p><strong>Date :</strong> ${scheduledAt}</p>
+        <p><strong>Montant :</strong> ${amount}</p>
       `,
     }, `status-provider-${status}`);
   }
@@ -214,7 +218,7 @@ const IN_APP_STATUS: Partial<Record<BookingStatus, { type: NotificationType; tit
 };
 
 export async function notifyBookingInApp(
-  booking: { id: string; clientId: string; providerId: string },
+  booking: { id: string; clientId: string; providerId: string; cancellationReason?: string | null },
   status: BookingStatus,
   actorId: string,
 ): Promise<void> {
@@ -226,12 +230,17 @@ export async function notifyBookingInApp(
       ? booking.providerId
       : (actorId === booking.clientId ? booking.providerId : booking.clientId);
   if (recipient === actorId) return;
+  // Motif d'un refus ou d'une annulation : transmis à la contrepartie (P-D13), aussi comme
+  // paramètre de traduction (C-D10).
+  const reason = (status === 'rejected' || status === 'cancelled') && booking.cancellationReason
+    ? booking.cancellationReason
+    : null;
   await notifyUser(recipient, {
     type: cfg.type,
     title: cfg.title,
-    body: cfg.body,
+    body: reason ? `${cfg.body} Motif : ${reason}` : cfg.body,
     link: `/bookings/${booking.id}`,
-    data: { bookingId: booking.id, status },
+    data: { bookingId: booking.id, status, ...(reason ? { reason } : {}) },
   });
 }
 
@@ -261,10 +270,14 @@ interface TransitionRule {
   /** Rôle exigé (403 sinon) ; absent = pas de contrôle de rôle supplémentaire. */
   role?: 'client' | 'provider';
   stamp?: 'startedAt' | 'completedAt' | 'validatedAt';
+  /** La date souhaitée ne doit pas être passée (acceptation d'une demande, P-D10). */
+  futureOnly?: boolean;
 }
 
 export const BOOKING_TRANSITIONS = {
-  accept:   { from: ['pending'],     to: 'accepted',    actor: 'provider', role: 'provider' },
+  // Une demande dont la date est passée ne s'accepte plus (P-D10) : le prestataire la refuse.
+  // Le démarrage n'est pas concerné : démarrer après l'heure prévue est le cas normal.
+  accept:   { from: ['pending'],     to: 'accepted',    actor: 'provider', role: 'provider', futureOnly: true },
   reject:   { from: ['pending'],     to: 'rejected',    actor: 'provider', role: 'provider' },
   start:    { from: ['accepted'],    to: 'in_progress', actor: 'provider', role: 'provider', stamp: 'startedAt' },
   complete: { from: ['in_progress'], to: 'completed',   actor: 'provider', role: 'provider', stamp: 'completedAt' },
@@ -325,8 +338,9 @@ export async function runBookingTransition(
   }
 
   const owner = ownership(rule.actor, userId);
-  const guard = rule.to === 'cancelled' ? [owner, NOT_PAID] : [owner];
   const now = new Date();
+  const guard: Prisma.BookingWhereInput[] = rule.to === 'cancelled' ? [owner, NOT_PAID] : [owner];
+  if (rule.futureOnly) guard.push({ OR: [{ scheduledAt: null }, { scheduledAt: { gte: now } }] });
 
   const updated = await prisma.$transaction(async (tx) => {
     const { count } = await tx.booking.updateMany({
@@ -349,9 +363,19 @@ export async function runBookingTransition(
   if (!updated) {
     const current = await prisma.booking.findFirst({
       where: { id, ...owner },
-      select: { status: true, transaction: { select: { status: true } } },
+      select: { status: true, scheduledAt: true, transaction: { select: { status: true } } },
     });
     if (!current) return { ok: false, httpStatus: 404, body: { error: 'Réservation introuvable' } };
+    if (rule.futureOnly && rule.from.includes(current.status as BookingStatus) && current.scheduledAt && current.scheduledAt < now) {
+      return {
+        ok: false,
+        httpStatus: 409,
+        body: {
+          error: 'La date souhaitée pour cette demande est déjà passée : elle ne peut plus être acceptée. Refusez-la en indiquant un motif au client.',
+          code: 'BOOKING_DATE_PASSED',
+        },
+      };
+    }
     const paid = PAID_STATUSES.includes(current.transaction?.status as 'completed' | 'processing');
     if (rule.to === 'cancelled' && rule.from.includes(current.status as BookingStatus) && paid) {
       return {
@@ -392,7 +416,7 @@ async function applyTransition(
   try {
     const outcome = await runBookingTransition(req.user!, id, rule, extraData, inTransaction);
     if (!outcome.ok) return res.status(outcome.httpStatus).json(outcome.body);
-    return res.json(outcome.booking);
+    return res.json(withRecordedServiceTitle(outcome.booking));
   } catch (err) {
     logger.error('Erreur transition réservation', { bookingId: id, to: rule.to, error: err instanceof Error ? err.message : String(err) });
     return res.status(500).json({ error: 'Erreur serveur' });
@@ -439,7 +463,7 @@ export const bookingsController = {
         prisma.booking.count({ where }),
       ]);
 
-      const normalized = bookings.map((booking) => ({
+      const normalized = bookings.map(withRecordedServiceTitle).map((booking) => ({
         ...booking,
         client: toPublicPerson(booking.client),
         provider: toPublicPerson(booking.provider),
@@ -472,9 +496,16 @@ export const bookingsController = {
     try {
       const provider = await prisma.user.findFirst({
         where: { id: data.providerId, role: 'provider', status: 'active', deletedAt: null },
-        select: { id: true, providerProfile: { select: { isAvailable: true } } },
+        select: { id: true, profile: { select: { idVerified: true } }, providerProfile: { select: { isAvailable: true } } },
       });
       if (!provider) return res.status(404).json({ error: 'Prestataire introuvable ou inactif' });
+      // DATA-04 : réservation possible uniquement auprès d'un prestataire dont l'identité est vérifiée.
+      if (!provider.profile?.idVerified) {
+        return res.status(409).json({
+          error: "Ce prestataire n'est pas encore réservable : son identité est en cours de vérification.",
+          code: 'PROVIDER_NOT_VERIFIED',
+        });
+      }
       if (provider.providerProfile && provider.providerProfile.isAvailable === false) {
         return res.status(409).json({ error: "Ce prestataire n'accepte pas de nouvelles demandes pour le moment.", code: 'PROVIDER_UNAVAILABLE' });
       }
@@ -491,11 +522,18 @@ export const bookingsController = {
           providerId: data.providerId,
           isActive: true,
         },
-        select: { id: true, price: true },
+        select: {
+          id: true, price: true, title: true,
+          category: { select: { isActive: true, parent: { select: { isActive: true } } } },
+        },
       });
 
       if (!selectedService) {
         return res.status(404).json({ error: 'Service introuvable pour ce prestataire' });
+      }
+      // E1 : catégorie (ou catégorie principale) retirée du site : service plus réservable.
+      if (!selectedService.category.isActive || selectedService.category.parent?.isActive === false) {
+        return res.status(409).json(SERVICE_CATEGORY_INACTIVE);
       }
 
       // Une seule demande en attente par client et par service (évite les doublons).
@@ -530,6 +568,8 @@ export const bookingsController = {
           clientLng:     data.clientLng,
           clientAddress: data.clientAddress,
           amount,
+          // Titre du moment, conservé si le service est ensuite supprimé puis recréé (P-D4).
+          serviceTitle:  selectedService.title,
           status:        'pending',
         },
       });
@@ -543,7 +583,7 @@ export const bookingsController = {
         link: `/bookings/${booking.id}`,
         data: { bookingId: booking.id, status: 'pending' },
       });
-      return res.status(201).json(booking);
+      return res.status(201).json(withRecordedServiceTitle(booking));
     } catch (err) {
       return res.status(500).json({ error: 'Erreur lors de la création de la réservation' });
     }
@@ -554,7 +594,7 @@ export const bookingsController = {
     try {
       // Chaque partie ne voit de l'autre que son nom et son avatar (jamais e-mail,
       // téléphone, pièce d'identité, date de naissance ou adresse personnelle).
-      const booking = await prisma.booking.findFirst({
+      const found = await prisma.booking.findFirst({
         where: { id, OR: [{ clientId: req.user!.id }, { providerId: req.user!.id }] },
         include: {
           client: { select: publicPersonSelect },
@@ -569,7 +609,8 @@ export const bookingsController = {
           review: { select: { id: true, rating: true, isApproved: true, isFlagged: true } },
         },
       });
-      if (!booking) return res.status(404).json({ error: 'Réservation introuvable' });
+      if (!found) return res.status(404).json({ error: 'Réservation introuvable' });
+      const booking = withRecordedServiceTitle(found);
       return res.json({
         ...booking,
         review: booking.review
@@ -588,8 +629,10 @@ export const bookingsController = {
     return applyTransition(req, res, BOOKING_TRANSITIONS.accept);
   },
 
+  /** PUT /bookings/:id/reject — motif facultatif, transmis au client (P-D13). */
   async reject(req: Request, res: Response) {
-    return applyTransition(req, res, BOOKING_TRANSITIONS.reject);
+    const { reason } = (req.body ?? {}) as RejectBookingInput;
+    return applyTransition(req, res, BOOKING_TRANSITIONS.reject, { cancellationReason: reason ? reason : null });
   },
 
   async start(req: Request, res: Response) {

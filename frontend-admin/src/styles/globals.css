@@ -4,16 +4,28 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * Thème : classe « dark » sur <html> (posée avant le premier affichage par public/theme-init.js).
+ * - Mode sombre (par défaut) : valeurs historiques de l'administration, à l'identique.
+ * - Mode clair : teintes du site public (frontend-web), sans couleur nouvelle.
+ * Les règles sombres utilisent :where(.dark) : même spécificité que la règle claire, donc les
+ * classes posées sur les éléments gardent la priorité comme avant.
+ */
 @layer base {
   * { box-sizing: border-box; margin: 0; padding: 0; }
 
-  html { color-scheme: dark; font-size: 14px; }
+  html { color-scheme: light; font-size: 14px; }
+  html.dark { color-scheme: dark; }
 
   body {
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background-color: #f9fafb; /* gray-50, fond des pages du site public */
+    color: #111827;            /* gray-900, texte du site public */
+    -webkit-font-smoothing: antialiased;
+  }
+  :where(.dark) body {
     background-color: #030712;
     color: #f9fafb;
-    -webkit-font-smoothing: antialiased;
   }
 
   :focus-visible {
@@ -36,7 +48,10 @@
   }
 
   .btn-secondary {
-    @apply btn bg-gray-800 text-gray-200 border border-gray-700 hover:bg-gray-700 hover:text-white;
+    @apply btn bg-white text-gray-700 border border-gray-200 hover:bg-gray-50;
+  }
+  :where(.dark) .btn-secondary {
+    @apply bg-gray-800 text-gray-200 border-gray-700 hover:bg-gray-700 hover:text-white;
   }
 
   .btn-danger {
@@ -44,63 +59,90 @@
   }
 
   .btn-ghost {
-    @apply btn text-gray-400 hover:bg-gray-800 hover:text-white;
+    @apply btn text-gray-500 hover:bg-gray-100 hover:text-gray-900;
+  }
+  :where(.dark) .btn-ghost {
+    @apply text-gray-400 hover:bg-gray-800 hover:text-white;
   }
 
   /* ── Input ───────────────────────────────────────────── */
   .input {
     @apply w-full px-3.5 py-2.5 rounded-xl
-           bg-gray-800 border border-gray-700
-           text-gray-100 placeholder-gray-500 text-sm
+           bg-white border border-gray-200
+           text-gray-900 placeholder-gray-400 text-sm
            focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent
            disabled:opacity-50 disabled:cursor-not-allowed
            transition-colors duration-150;
   }
+  :where(.dark) .input {
+    @apply bg-gray-800 border-gray-700 text-gray-100 placeholder-gray-500;
+  }
 
   .input-error {
+    @apply border-red-400 focus:ring-red-400;
+  }
+  :where(.dark) .input-error {
     @apply border-red-500 focus:ring-red-500;
   }
 
   /* ── Card ────────────────────────────────────────────── */
   .card {
-    @apply bg-gray-900 rounded-2xl border border-gray-800 p-5;
+    @apply bg-white rounded-2xl border border-gray-100 shadow-sm p-5;
+  }
+  :where(.dark) .card {
+    @apply bg-gray-900 border-gray-800 shadow-none;
   }
 
   /* ── Badge ───────────────────────────────────────────── */
   .badge {
     @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold;
   }
-  .badge-green  { @apply bg-green-500/15  text-green-400;  }
-  .badge-orange { @apply bg-orange-700/15 text-orange-400; }
-  .badge-red    { @apply bg-red-500/15    text-red-400;    }
-  .badge-gray   { @apply bg-gray-700      text-gray-300;   }
-  .badge-blue   { @apply bg-blue-500/15   text-blue-400;   }
+  .badge-green  { @apply bg-green-100  text-green-800;  }
+  .badge-orange { @apply bg-orange-100 text-orange-800; }
+  .badge-red    { @apply bg-red-100    text-red-800;    }
+  .badge-gray   { @apply bg-gray-100   text-gray-700;   }
+  .badge-blue   { @apply bg-blue-100   text-blue-800;   }
+  :where(.dark) .badge-green  { @apply bg-green-500/15  text-green-400;  }
+  :where(.dark) .badge-orange { @apply bg-orange-700/15 text-orange-400; }
+  :where(.dark) .badge-red    { @apply bg-red-500/15    text-red-400;    }
+  :where(.dark) .badge-gray   { @apply bg-gray-700      text-gray-300;   }
+  :where(.dark) .badge-blue   { @apply bg-blue-500/15   text-blue-400;   }
 
   /* ── Table ───────────────────────────────────────────── */
   .table-wrapper {
-    @apply overflow-x-auto rounded-2xl border border-gray-800;
+    @apply overflow-x-auto rounded-2xl border border-gray-100;
   }
+  :where(.dark) .table-wrapper { @apply border-gray-800; }
 
   table { @apply w-full text-sm; }
-  thead { @apply bg-gray-800/60; }
-  th    { @apply px-4 py-3 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider; }
-  td    { @apply px-4 py-3 text-gray-300 border-t border-gray-800; }
-  tbody tr { @apply hover:bg-gray-800/40 transition-colors; }
+  thead { @apply bg-gray-50; }
+  th    { @apply px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider; }
+  td    { @apply px-4 py-3 text-gray-700 border-t border-gray-100; }
+  tbody tr { @apply hover:bg-gray-50 transition-colors; }
+  :where(.dark) thead { @apply bg-gray-800/60; }
+  :where(.dark) th    { @apply text-gray-400; }
+  :where(.dark) td    { @apply text-gray-300 border-gray-800; }
+  :where(.dark) tbody tr { @apply hover:bg-gray-800/40; }
 
   /* ── Stat card ───────────────────────────────────────── */
   .stat-card {
     @apply card flex flex-col gap-1;
   }
+  :where(.dark) .stat-card { @apply bg-gray-900 border-gray-800 shadow-none; }
   .stat-value {
-    @apply text-2xl font-extrabold text-white;
+    @apply text-2xl font-extrabold text-gray-900;
   }
+  :where(.dark) .stat-value { @apply text-white; }
   .stat-label {
     @apply text-xs text-gray-500 uppercase tracking-wide;
   }
 }
 
-/* Scrollbar dark */
+/* Barres de défilement : clair = site public ; sombre = valeurs historiques. */
 ::-webkit-scrollbar { width: 5px; height: 5px; }
-::-webkit-scrollbar-track { background: #111827; }
-::-webkit-scrollbar-thumb { background: #374151; border-radius: 4px; }
-::-webkit-scrollbar-thumb:hover { background: #4b5563; }
+::-webkit-scrollbar-track { background: #f1f5f9; }
+::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+.dark::-webkit-scrollbar-track, .dark ::-webkit-scrollbar-track { background: #111827; }
+.dark::-webkit-scrollbar-thumb, .dark ::-webkit-scrollbar-thumb { background: #374151; }
+.dark::-webkit-scrollbar-thumb:hover, .dark ::-webkit-scrollbar-thumb:hover { background: #4b5563; }

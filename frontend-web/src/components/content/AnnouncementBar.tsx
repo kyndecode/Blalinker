@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import api from '../../services/api';
 import { useContentLocale } from '../../hooks/useSiteContent';
 import { safeHref } from './Markdown';
+import { X } from 'lucide-react';
 
 interface Announcement { id: string; message: string; linkUrl: string | null; linkLabel: string | null; level: 'info' | 'warning' | 'success'; updatedAt: string }
 
@@ -59,7 +60,7 @@ export default function AnnouncementBar() {
               : <> <a href={link.href} target="_blank" rel="noopener noreferrer" className="font-semibold underline">{current.linkLabel || t('announcement.learn_more')}</a></>
           )}
         </p>
-        <button onClick={dismiss} aria-label={t('announcement.dismiss')} className="shrink-0 rounded px-1 opacity-80 hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">✕</button>
+        <button onClick={dismiss} aria-label={t('announcement.dismiss')} className="shrink-0 rounded px-1 opacity-80 hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"><X aria-hidden="true" className="h-4 w-4" /></button>
       </div>
     </div>
   );

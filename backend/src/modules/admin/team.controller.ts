@@ -12,21 +12,52 @@ import {
   ROLE_LABELS,
   presetPermissions,
   sanitizePermissions,
-  PERMISSIONS,
 } from '../../config/permissions';
 import type { CreateAdminInput, UpdateAdminInput, ResetAdminPasswordInput } from './team.schemas';
+import { disconnectUser } from '../../realtime/socketRegistry';
+import { guardGrant, guardTeamAction, type TeamAction, type TeamActor, type TeamDenial } from './team.guard';
 
 const ADMIN_ROLES = ['admin', 'super_admin'] as const;
 
-function isSuperAdmin(req: Request): boolean {
-  return req.user?.role === 'super_admin';
+export function actorOf(req: Request): TeamActor {
+  return { id: req.user!.id, role: req.user!.role, permissions: req.user!.permissions ?? [], isOwner: Boolean(req.user!.isOwner) };
 }
 
-/** Résout l'ensemble de permissions à partir d'un preset et/ou d'une liste explicite. */
+/** Un propriétaire est-il désigné (compte actif non supprimé) ? */
+async function ownerDesignated(): Promise<boolean> {
+  return (await prisma.user.count({ where: { isOwner: true, deletedAt: null } })) > 0;
+}
+
+/**
+ * Permissions à enregistrer. La liste cochée fait foi quand elle est envoyée : le rôle
+ * prédéfini ne sert qu'à pré-remplir (une permission décochée n'est jamais accordée).
+ */
 function resolvePermissions(preset?: string, explicit?: unknown): string[] {
-  const base = preset ? presetPermissions(preset) : [];
-  const extra = explicit !== undefined ? sanitizePermissions(explicit) : [];
-  return Array.from(new Set([...base, ...extra]));
+  if (explicit !== undefined) return sanitizePermissions(explicit);
+  return preset ? [...presetPermissions(preset)] : [];
+}
+
+function deny(res: Response, denial: TeamDenial) {
+  return res.status(denial.status).json(denial.body);
+}
+
+/** Membre de l'équipe visé par une action, avec le contrôle des règles de protection. */
+async function loadTarget(req: Request, res: Response, action: TeamAction) {
+  const target = await prisma.user.findFirst({
+    where: { id: req.params.id, role: { in: [...ADMIN_ROLES] }, deletedAt: null },
+    select: { id: true, role: true, status: true, permissions: true, isOwner: true },
+  });
+  if (!target) {
+    res.status(404).json({ error: 'Membre admin introuvable' });
+    return null;
+  }
+  const denial = guardTeamAction(actorOf(req), target, action);
+  if (denial) {
+    await auditFromReq(req, 'admin.team.denied', { entity: 'user', entityId: target.id, newData: { action, code: denial.body.code } });
+    deny(res, denial);
+    return null;
+  }
+  return target;
 }
 
 export const teamController = {
@@ -72,14 +103,14 @@ export const teamController = {
   async create(req: Request, res: Response) {
     const data = req.body as CreateAdminInput;
 
-    // Seul un super_admin peut créer un super_admin ou accorder la gestion des admins
+    // Seul un super_admin crée un super_admin ou accorde la gestion des admins ;
+    // les autres n'accordent que des permissions qu'ils détiennent (plafond de délégation).
     const wantsSuper = data.role === 'super_admin';
     const permissions = resolvePermissions(data.preset, data.permissions);
-    if ((wantsSuper || permissions.includes(PERMISSIONS.ADMINS_MANAGE)) && !isSuperAdmin(req)) {
-      return res.status(403).json({ error: 'Seul le super administrateur peut accorder ce niveau de droits.' });
-    }
-
     try {
+      const denial = guardGrant(actorOf(req), permissions, wantsSuper, wantsSuper && await ownerDesignated());
+      if (denial) return deny(res, denial);
+
       const exists = await prisma.user.findFirst({ where: { email: data.email }, select: { id: true } });
       if (exists) return res.status(409).json({ error: 'Cet email est déjà utilisé' });
 
@@ -93,7 +124,7 @@ export const teamController = {
           // MFA actif dès la création : OTP e-mail jusqu'à la configuration de l'application.
           mfaEnabled: true,
           permissions,
-          adminTitle: data.adminTitle ?? (data.preset ? ROLE_LABELS[data.preset] : 'Administrateur'),
+          adminTitle: data.adminTitle || (data.preset ? ROLE_LABELS[data.preset] : undefined) || 'Administrateur',
           profile: { create: { firstName: data.firstName, lastName: data.lastName, country: 'CI', idVerified: true } },
         },
         select: { id: true, email: true, role: true, adminTitle: true, permissions: true },
@@ -118,26 +149,27 @@ export const teamController = {
     }
 
     try {
-      const target = await prisma.user.findFirst({
-        where: { id, role: { in: [...ADMIN_ROLES] }, deletedAt: null },
-        select: { id: true, role: true, permissions: true },
-      });
-      if (!target) return res.status(404).json({ error: 'Membre admin introuvable' });
-
-      // Protéger les super_admin : modifiables uniquement par un super_admin
-      if (target.role === 'super_admin' && !isSuperAdmin(req)) {
-        return res.status(403).json({ error: 'Action réservée au super administrateur' });
-      }
+      const target = await loadTarget(req, res, 'update');
+      if (!target) return res;
 
       const update: Record<string, unknown> = {};
       if (data.adminTitle !== undefined) update.adminTitle = data.adminTitle;
       if (data.status !== undefined) update.status = data.status;
       if (data.preset !== undefined || data.permissions !== undefined) {
         const permissions = resolvePermissions(data.preset, data.permissions);
-        if (permissions.includes(PERMISSIONS.ADMINS_MANAGE) && !isSuperAdmin(req)) {
-          return res.status(403).json({ error: 'Seul le super administrateur peut accorder la gestion des admins.' });
-        }
+        const denial = guardGrant(actorOf(req), permissions);
+        if (denial) return deny(res, denial);
         update.permissions = permissions;
+      }
+
+      // Au moins un super-administrateur ACTIF doit rester.
+      if (target.role === 'super_admin' && data.status === 'suspended') {
+        const otherActive = await prisma.user.count({
+          where: { role: 'super_admin', status: 'active', deletedAt: null, id: { not: target.id } },
+        });
+        if (otherActive < 1) {
+          return res.status(400).json({ error: 'Impossible de suspendre le dernier super administrateur actif.' });
+        }
       }
 
       const updated = await prisma.user.update({
@@ -149,9 +181,14 @@ export const teamController = {
       // Membre suspendu : ses sessions sont fermées immédiatement.
       if (data.status === 'suspended') {
         await prisma.userSession.deleteMany({ where: { userId: id } });
+        disconnectUser(id);
       }
 
-      await auditFromReq(req, 'admin.team.update', { entity: 'user', entityId: id, oldData: target, newData: update });
+      await auditFromReq(req, 'admin.team.update', {
+        entity: 'user', entityId: id,
+        oldData: { role: target.role, status: target.status, permissions: target.permissions },
+        newData: update,
+      });
       return res.json({ message: 'Membre mis à jour', member: updated });
     } catch (err) {
       logger.error('Erreur mise à jour membre admin', err);
@@ -166,19 +203,16 @@ export const teamController = {
       return res.status(400).json({ error: 'Vous ne pouvez pas supprimer votre propre compte.' });
     }
     try {
-      const target = await prisma.user.findFirst({
-        where: { id, role: { in: [...ADMIN_ROLES] }, deletedAt: null },
-        select: { id: true, role: true },
-      });
-      if (!target) return res.status(404).json({ error: 'Membre admin introuvable' });
+      const target = await loadTarget(req, res, 'remove');
+      if (!target) return res;
 
       if (target.role === 'super_admin') {
-        if (!isSuperAdmin(req)) {
-          return res.status(403).json({ error: 'Action réservée au super administrateur' });
-        }
-        const superCount = await prisma.user.count({ where: { role: 'super_admin', deletedAt: null } });
-        if (superCount <= 1) {
-          return res.status(400).json({ error: 'Impossible de supprimer le dernier super administrateur.' });
+        // Défense en profondeur : seuls les super-administrateurs ACTIFS comptent.
+        const otherActive = await prisma.user.count({
+          where: { role: 'super_admin', status: 'active', deletedAt: null, id: { not: target.id } },
+        });
+        if (otherActive < 1) {
+          return res.status(400).json({ error: 'Impossible de supprimer le dernier super administrateur actif.' });
         }
       }
 
@@ -186,6 +220,7 @@ export const teamController = {
         prisma.user.update({ where: { id }, data: { deletedAt: new Date(), status: 'suspended' } }),
         prisma.userSession.deleteMany({ where: { userId: id } }),
       ]);
+      disconnectUser(id);
 
       await auditFromReq(req, 'admin.team.delete', { entity: 'user', entityId: id });
       return res.json({ message: 'Membre supprimé' });
@@ -200,16 +235,11 @@ export const teamController = {
     const { id } = req.params;
     try {
       // Uniquement un membre de l'équipe ; un super_admin ne peut être déconnecté que par un super_admin.
-      const target = await prisma.user.findFirst({
-        where: { id, role: { in: [...ADMIN_ROLES] }, deletedAt: null },
-        select: { id: true, role: true },
-      });
-      if (!target) return res.status(404).json({ error: 'Membre admin introuvable' });
-      if (target.role === 'super_admin' && !isSuperAdmin(req)) {
-        return res.status(403).json({ error: 'Action réservée au super administrateur' });
-      }
+      const target = await loadTarget(req, res, 'force_logout');
+      if (!target) return res;
 
       const { count } = await prisma.userSession.deleteMany({ where: { userId: id } });
+      disconnectUser(id);
       await auditFromReq(req, 'admin.team.force_logout', { entity: 'user', entityId: id, newData: { sessionsRevoked: count, result: 'success' } });
       return res.json({ message: 'Sessions révoquées' });
     } catch (err) {
@@ -223,14 +253,8 @@ export const teamController = {
     const { id } = req.params;
     const data = req.body as ResetAdminPasswordInput;
     try {
-      const target = await prisma.user.findFirst({
-        where: { id, role: { in: [...ADMIN_ROLES] }, deletedAt: null },
-        select: { id: true, role: true },
-      });
-      if (!target) return res.status(404).json({ error: 'Membre admin introuvable' });
-      if (target.role === 'super_admin' && !isSuperAdmin(req)) {
-        return res.status(403).json({ error: 'Action réservée au super administrateur' });
-      }
+      const target = await loadTarget(req, res, 'reset_password');
+      if (!target) return res;
 
       const passwordHash = await bcrypt.hash(data.password, 12);
       const ops: Promise<unknown>[] = [
@@ -238,6 +262,7 @@ export const teamController = {
       ];
       if (data.forceLogout) ops.push(prisma.userSession.deleteMany({ where: { userId: id } }));
       await Promise.all(ops);
+      if (data.forceLogout) disconnectUser(id);
 
       await auditFromReq(req, 'admin.team.reset_password', { entity: 'user', entityId: id });
       return res.json({ message: 'Mot de passe réinitialisé' });
@@ -258,14 +283,8 @@ export const teamController = {
       return res.status(400).json({ error: 'Utilisez un code de récupération ou le code par e-mail pour votre propre compte.' });
     }
     try {
-      const target = await prisma.user.findFirst({
-        where: { id, role: { in: [...ADMIN_ROLES] }, deletedAt: null },
-        select: { id: true, role: true },
-      });
-      if (!target) return res.status(404).json({ error: 'Membre admin introuvable' });
-      if (target.role === 'super_admin' && !isSuperAdmin(req)) {
-        return res.status(403).json({ error: 'Action réservée au super administrateur' });
-      }
+      const target = await loadTarget(req, res, 'reset_mfa');
+      if (!target) return res;
 
       await mfaService.resetTotp(id, { actorId: req.user!.id, ip: req.ip, via: 'admin.team' });
       return res.json({ message: 'Application d\'authentification réinitialisée. Sessions du membre fermées.' });

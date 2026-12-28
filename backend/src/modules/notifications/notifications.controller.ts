@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import { prisma } from '../../config/database';
 import { logger } from '../../config/logger';
 import { getPaginationParams, getSkip, paginate } from '../../utils/pagination.util';
+import { notificationI18n } from './notifications.service';
 
 export const notificationsController = {
   /** GET /notifications — liste paginée + nombre de non-lues */
@@ -22,7 +23,10 @@ export const notificationsController = {
         prisma.notification.count({ where }),
         prisma.notification.count({ where: { userId, isRead: false } }),
       ]);
-      return res.json({ ...paginate(items, total, { page, limit }), unreadCount });
+      // `i18n` : clé et paramètres pour afficher le texte dans la langue du site (null : repli
+      // sur `title` / `body`, écrits en français).
+      const rows = items.map((item) => ({ ...item, i18n: notificationI18n(item) }));
+      return res.json({ ...paginate(rows, total, { page, limit }), unreadCount });
     } catch (err) {
       logger.error('Erreur liste notifications', err);
       return res.status(500).json({ error: 'Erreur serveur' });

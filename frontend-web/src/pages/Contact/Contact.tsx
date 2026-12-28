@@ -1,11 +1,14 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
+import { useQuery } from '@tanstack/react-query';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Input } from '../../components/common/Input';
 import { Button } from '../../components/common/Button';
+import { HoneypotField } from '../../components/common/HoneypotField';
 import PhoneCountrySelect from '../../components/common/PhoneCountrySelect';
 import api from '../../services/api';
 import { useContactInfo } from '../../hooks/useContactInfo';
@@ -19,6 +22,9 @@ import {
   isValidLocalPhoneForCountry,
 } from '../../utils/phoneCountries';
 import { useActiveCountries, useSiteSettings } from '../../hooks/useSiteContent';
+import { FormMessage } from '../../components/common/FormMessage';
+import { getApiErrorMessage } from '../../utils/apiError';
+import { applyServerFieldErrors } from '../../utils/formErrors';
 
 const CONTACT_SUBJECTS = [
   'support_account',
@@ -29,27 +35,29 @@ const CONTACT_SUBJECTS = [
   'other',
 ] as const;
 
-const formSchema = z.object({
-  firstName: z.string().trim().min(2, 'Prénom requis').max(100),
-  lastName: z.string().trim().min(2, 'Nom requis').max(100),
-  email: z.string().trim().email('Email invalide').max(255),
-  countryCode: z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/, 'Choisissez votre pays'),
-  phoneLocal: z.string().trim().min(6, 'Téléphone requis').max(20),
-  subject: z.enum(CONTACT_SUBJECTS),
-  message: z.string().trim().min(10, 'Message trop court').max(1500, 'Message trop long (1500 max)'),
-}).superRefine((data, ctx) => {
-  if (!isValidLocalPhoneForCountry(data.phoneLocal, data.countryCode)) {
-    const rule = getPhoneLengthRule(data.countryCode);
-    const lengthMessage = rule.min === rule.max ? `${rule.min}` : `${rule.min}-${rule.max}`;
-    ctx.addIssue({
-      code: 'custom',
-      path: ['phoneLocal'],
-      message: `Numéro invalide (${lengthMessage} chiffres)`,
-    });
-  }
-});
+/** Schéma construit avec les traductions : les messages suivent la langue affichée. */
+function buildFormSchema(t: TFunction) {
+  return z.object({
+    firstName: z.string().trim().min(1, t('auth.first_name_required')).min(2, t('auth.first_name_required')).max(100, t('auth.first_name_too_long')),
+    lastName: z.string().trim().min(1, t('auth.last_name_required')).min(2, t('auth.last_name_required')).max(100, t('auth.last_name_too_long')),
+    email: z.string().trim().min(1, t('auth.email_required')).email(t('errors.invalid_email')).max(255),
+    countryCode: z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/, t('auth.phone_country_placeholder')),
+    phoneLocal: z.string().trim().min(1, t('auth.phone_required')).max(20, t('auth.phone_too_long')),
+    subject: z.enum(CONTACT_SUBJECTS),
+    message: z.string().trim().min(10, t('contact.message_too_short')).max(1500, t('contact.message_too_long')),
+  }).superRefine((data, ctx) => {
+    if (data.phoneLocal && !isValidLocalPhoneForCountry(data.phoneLocal, data.countryCode)) {
+      const rule = getPhoneLengthRule(data.countryCode);
+      const length = rule.min === rule.max ? `${rule.min}` : `${rule.min}-${rule.max}`;
+      ctx.addIssue({ code: 'custom', path: ['phoneLocal'], message: t('contact.phone_invalid_length', { length }) });
+    }
+  });
+}
 
-type ContactFormValues = z.infer<typeof formSchema>;
+type ContactFormValues = z.infer<ReturnType<typeof buildFormSchema>>;
+
+/** Champs renvoyés par le serveur → champs du formulaire. */
+const CONTACT_SERVER_FIELDS = { firstName: 'firstName', lastName: 'lastName', email: 'email', phone: 'phoneLocal', countryCode: 'countryCode', subject: 'subject', message: 'message' } as const;
 
 interface ContactResponsePayload {
   message: string;
@@ -86,17 +94,43 @@ export default function Contact() {
     [countries, configuredDefault, activeCountries],
   );
   const subjectFromQuery = searchParams.get('subject');
-  const providerIdFromQuery = searchParams.get('providerId');
+  // Identifiant du prestataire (bouton « Message » de sa fiche) : accepté seulement au format
+  // d'un identifiant, il sert à retrouver son NOM ; il n'apparaît jamais dans le message.
+  const rawProviderId = searchParams.get('providerId');
+  const providerIdFromQuery = rawProviderId && /^[0-9a-f-]{36}$/i.test(rawProviderId) ? rawProviderId : null;
+  const providerQuery = useQuery({
+    queryKey: ['provider', providerIdFromQuery],
+    queryFn: () => api.get(`/providers/${providerIdFromQuery}`).then((r) => r.data),
+    enabled: Boolean(providerIdFromQuery),
+    retry: false,
+  });
+  const providerName = useMemo(() => {
+    const raw = providerQuery.data as { data?: unknown } | undefined;
+    const provider = (raw && typeof raw === 'object' && 'data' in raw ? raw.data : raw) as {
+      profile?: { firstName?: string; lastName?: string } | null;
+      providerProfile?: { businessName?: string | null } | null;
+      firstName?: string;
+      lastName?: string;
+    } | undefined;
+    const business = provider?.providerProfile?.businessName?.trim();
+    const person = [provider?.profile?.firstName ?? provider?.firstName, provider?.profile?.lastName ?? provider?.lastName].filter(Boolean).join(' ').trim();
+    return business || person;
+  }, [providerQuery.data]);
+  const providerSettled = !providerIdFromQuery || providerQuery.isSuccess || providerQuery.isError;
   const defaultSubject = CONTACT_SUBJECTS.includes(subjectFromQuery as typeof CONTACT_SUBJECTS[number])
     ? (subjectFromQuery as typeof CONTACT_SUBJECTS[number])
     : 'support_account';
 
+  const formSchema = useMemo(() => buildFormSchema(t), [t]);
+  const trapRef = useRef<HTMLInputElement>(null);
   const {
     register,
     handleSubmit,
     setValue,
     getValues,
     watch,
+    setError,
+    resetField,
     formState: { errors, isSubmitting },
   } = useForm<ContactFormValues>({
     resolver: zodResolver(formSchema),
@@ -115,17 +149,17 @@ export default function Contact() {
 
   useEffect(() => {
     setValue('subject', defaultSubject, { shouldValidate: true });
-    if (providerIdFromQuery) {
+    if (providerIdFromQuery && providerSettled) {
       const currentMessage = getValues('message');
       if (!currentMessage) {
         setValue(
           'message',
-          `Bonjour, je souhaite contacter le prestataire ${providerIdFromQuery} avant de confirmer ma réservation.`,
+          providerName ? t('contact.prefill_provider', { name: providerName }) : t('contact.prefill_provider_unknown'),
           { shouldValidate: true }
         );
       }
     }
-  }, [defaultSubject, providerIdFromQuery, setValue, getValues]);
+  }, [defaultSubject, providerIdFromQuery, providerSettled, providerName, setValue, getValues, t]);
 
   useEffect(() => {
     if (!isAuthenticated) return;
@@ -174,15 +208,16 @@ export default function Contact() {
         countryCode: values.countryCode.toUpperCase(),
         subject: values.subject,
         message: values.message.trim(),
+        website: trapRef.current?.value ?? '',
       });
 
       setSuccessPayload(response.data as ContactResponsePayload);
+      // Message envoyé : le texte est vidé (les coordonnées restent pour un prochain message).
+      resetField('message');
     } catch (error: unknown) {
-      const err = error as { response?: { data?: { error?: string; errors?: Record<string, string[]> } } };
-      const firstFieldError = err.response?.data?.errors
-        ? Object.values(err.response.data.errors).flat()[0]
-        : undefined;
-      setSubmitError(firstFieldError || err.response?.data?.error || t('errors.server'));
+      // Erreurs de validation du serveur : sous le champ concerné ; sinon message général précis.
+      if (applyServerFieldErrors(error, setError, CONTACT_SERVER_FIELDS) > 0) return;
+      setSubmitError(getApiErrorMessage(error));
     }
   };
 
@@ -199,21 +234,14 @@ export default function Contact() {
             <p className="text-xs text-gray-500 dark:text-gray-400 mt-3">{t('contact.prefill_loading')}</p>
           )}
 
-          {submitError && (
-            <div className="mt-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-xl p-3" role="alert">
-              <p className="text-sm text-red-700 dark:text-red-400">{submitError}</p>
-            </div>
-          )}
-
-          {successPayload && (
-            <div className="mt-4 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-xl p-3" role="status">
-              <p className="text-sm text-green-700 dark:text-green-400">
-                {t('contact.success', { requestId: successPayload.requestId })}
-              </p>
-            </div>
-          )}
+          <FormMessage tone="error" className="mt-4">{submitError}</FormMessage>
+          <FormMessage tone="success" className="mt-4">
+            {/* Référence courte, la même que dans l'administration (« Demande #a046bed8 »). */}
+            {successPayload ? t('contact.success', { requestId: String(successPayload.requestId ?? '').slice(0, 8) }) : null}
+          </FormMessage>
 
           <form onSubmit={handleSubmit(onSubmit)} className="mt-5 space-y-4" noValidate>
+            <HoneypotField ref={trapRef} />
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <Input
                 label={t('auth.first_name')}
@@ -331,7 +359,7 @@ export default function Contact() {
           <div className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-2xl p-5">
             <p className="text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">{t('contact.direct_title')}</p>
             <p className="mt-2 text-sm text-gray-700 dark:text-gray-200">{t('contact.direct_phone_label')}</p>
-            <a href={`tel:${contact.phoneTel}`} className="text-lg font-bold text-green-700 dark:text-green-400">
+            <a href={`tel:${contact.phoneTel}`} className="tap text-lg font-bold text-green-700 dark:text-green-400">
               {contact.phoneDisplay}
             </a>
             <p className="mt-3 text-xs text-gray-500 dark:text-gray-400">{t('contact.available_markets')}</p>

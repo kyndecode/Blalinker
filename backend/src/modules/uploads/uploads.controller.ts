@@ -15,7 +15,7 @@ export const uploadsController = {
   /** POST /uploads/avatar — photo de profil */
   async avatar(req: Request, res: Response) {
     if (!isCloudinaryConfigured()) {
-      return res.status(503).json({ error: 'Stockage de fichiers non configuré.' });
+      return res.status(503).json({ error: 'L’envoi de fichiers est momentanément indisponible. Réessayez plus tard ou contactez le support.', code: 'STORAGE_UNAVAILABLE' });
     }
     if (!req.file) return res.status(400).json({ error: 'Aucun fichier fourni' });
     if (!isAllowedFile(req.file.buffer, AVATAR_KINDS)) {
@@ -36,7 +36,7 @@ export const uploadsController = {
   /** POST /uploads/id-card — pièce d'identité (KYC) */
   async idCard(req: Request, res: Response) {
     if (!isCloudinaryConfigured()) {
-      return res.status(503).json({ error: 'Stockage de fichiers non configuré.' });
+      return res.status(503).json({ error: 'L’envoi de fichiers est momentanément indisponible. Réessayez plus tard ou contactez le support.', code: 'STORAGE_UNAVAILABLE' });
     }
     if (!req.file) return res.status(400).json({ error: 'Aucun fichier fourni' });
     if (!isAllowedFile(req.file.buffer, ID_DOCUMENT_KINDS)) {
@@ -51,7 +51,11 @@ export const uploadsController = {
       // Nouveau document → repasse en non vérifié (l'admin devra re-valider)
       await prisma.profile.update({
         where: { userId: req.user!.id },
-        data: { idCardUrl: result.secure_url, idVerified: false, idVerifiedAt: null, idVerifiedBy: null },
+        data: {
+          idCardUrl: result.secure_url, idVerified: false, idVerifiedAt: null, idVerifiedBy: null,
+          // Nouvelle pièce après un refus : de nouveau « à traiter » (A-D2).
+          idRejectedAt: null, idRejectionReason: null,
+        },
       });
       return res.json({ uploaded: true, message: 'Document envoyé. Il sera vérifié par notre équipe.' });
     } catch (err) {

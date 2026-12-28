@@ -107,6 +107,7 @@ model User {
   createdAt        DateTime   @default(now()) @map("created_at")
   updatedAt        DateTime   @updatedAt @map("updated_at")
   deletedAt        DateTime?  @map("deleted_at")
+  isOwner          Boolean    @default(false) @map("is_owner") // propriétaire : intouchable par les autres (déclencheur users_protect_owner)
 
   // Relations
   profile              Profile?
@@ -129,6 +130,9 @@ model User {
   paidTransactions     Transaction[]     @relation("PayerTransactions")
   receivedTransactions Transaction[]     @relation("PayeeTransactions")
   providerPayouts      Payout[]          @relation("ProviderPayouts")
+  invitationsSent      AdminInvitation[] @relation("InvitationsSent")
+  invitationsRevoked   AdminInvitation[] @relation("InvitationsRevoked")
+  invitationAccepted   AdminInvitation?  @relation("InvitationAccepted")
 
   @@index([phone])
   @@index([email])
@@ -149,6 +153,9 @@ model Profile {
   idVerified   Boolean   @default(false) @map("id_verified")
   idVerifiedAt DateTime? @map("id_verified_at")
   idVerifiedBy String?   @map("id_verified_by") @db.Uuid
+  // Pièce refusée (A-D2) : date et motif ; remis à vide au dépôt d'une nouvelle pièce.
+  idRejectedAt      DateTime? @map("id_rejected_at")
+  idRejectionReason String?   @map("id_rejection_reason") @db.Text
   dateOfBirth  DateTime? @map("date_of_birth") @db.Date
   city         String?   @db.VarChar(100)
   country      String    @default("SN") @db.VarChar(10)
@@ -220,6 +227,9 @@ model ProviderService {
   priceType   String?  @map("price_type") @db.VarChar(20)
   price       Decimal? @db.Decimal(10, 2)
   isActive    Boolean  @default(true) @map("is_active")
+  // Service « supprimé » mais référencé par des réservations (P-D4) : masqué partout, et sa
+  // ligne est réutilisée si le prestataire recrée un service dans la même catégorie.
+  archivedAt  DateTime? @map("archived_at")
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
 
@@ -238,6 +248,8 @@ model Booking {
   clientId           String        @map("client_id") @db.Uuid
   providerId         String        @map("provider_id") @db.Uuid
   serviceId          String?       @map("service_id") @db.Uuid
+  /// Titre du service au moment de la demande (P-D4) : prime sur le titre actuel du service.
+  serviceTitle       String?       @map("service_title") @db.Text
   status             BookingStatus @default(pending)
   description        String?       @db.Text
   scheduledAt        DateTime?     @map("scheduled_at")
@@ -434,6 +446,7 @@ model Report {
   status      ReportStatus @default(pending)
   resolvedBy  String?      @map("resolved_by") @db.Uuid
   resolvedAt  DateTime?    @map("resolved_at")
+  resolutionNote String?   @map("resolution_note") @db.Text // motif communiqué à l'auteur (A-D8)
   createdAt   DateTime     @default(now()) @map("created_at")
   updatedAt   DateTime     @updatedAt @map("updated_at")
 
@@ -478,6 +491,7 @@ model AuditLog {
   newData   Json?    @map("new_data")
   ipAddress String?  @map("ip_address") @db.VarChar(45)
   userAgent String?  @map("user_agent") @db.Text
+  ipHash    String?  @map("ip_hash") @db.Char(64) // HMAC-SHA256(IP) avec ENCRYPTION_KEY
   createdAt DateTime @default(now()) @map("created_at")
 
   user User? @relation(fields: [userId], references: [id])
@@ -489,6 +503,33 @@ model AuditLog {
 }
 
 // ─── USER SESSIONS ────────────────────────────────────────────
+// Invitation d'un membre de l'équipe : jeton à usage unique (seul son SHA-256 est stocké),
+// 48 h maximum (contrainte CHECK en base), révocable.
+model AdminInvitation {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email          String    @db.VarChar(255)
+  tokenHash      String    @unique @map("token_hash") @db.Char(64)
+  preset         String?   @db.VarChar(40)
+  permissions    Json      @default("[]")
+  adminTitle     String?   @map("admin_title") @db.VarChar(100)
+  invitedById    String    @map("invited_by_id") @db.Uuid
+  expiresAt      DateTime  @map("expires_at")
+  emailSentAt    DateTime? @map("email_sent_at")
+  acceptedAt     DateTime? @map("accepted_at")
+  acceptedUserId String?   @unique @map("accepted_user_id") @db.Uuid
+  revokedAt      DateTime? @map("revoked_at")
+  revokedById    String?   @map("revoked_by_id") @db.Uuid
+  createdAt      DateTime  @default(now()) @map("created_at")
+
+  invitedBy    User  @relation("InvitationsSent", fields: [invitedById], references: [id])
+  revokedBy    User? @relation("InvitationsRevoked", fields: [revokedById], references: [id])
+  acceptedUser User? @relation("InvitationAccepted", fields: [acceptedUserId], references: [id])
+
+  @@index([email])
+  @@index([expiresAt])
+  @@map("admin_invitations")
+}
+
 model UserSession {
   id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   userId      String   @map("user_id") @db.Uuid

@@ -65,6 +65,9 @@ app.use(cors({
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization', 'x-admin-request', 'X-Admin-Request', 'X-Auth-Mode'],
+  // Pré-vérification mise en cache 2 h par le navigateur (un OPTIONS de moins par appel API).
+  // Chrome plafonne à 2 h ; origines et en-têtes autorisés inchangés.
+  maxAge: 7200,
 }));
 
 // Corps limités à 1 Mo : aucune route n'en attend davantage (les fichiers passent par multer).
@@ -167,7 +170,7 @@ if (env.SENTRY_DSN) {
 export function clientErrorResponse(err: unknown): { status: number; error: string; code: string } | null {
   if (err instanceof multer.MulterError) {
     return err.code === 'LIMIT_FILE_SIZE'
-      ? { status: 413, error: 'Fichier trop volumineux.', code: 'FILE_TOO_LARGE' }
+      ? { status: 413, error: 'Fichier trop volumineux : la taille maximale autorisée est de 6 Mo.', code: 'FILE_TOO_LARGE' }
       : { status: 400, error: 'Envoi de fichier invalide.', code: 'INVALID_UPLOAD' };
   }
   const type = (err as { type?: string } | null)?.type;

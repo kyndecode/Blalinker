@@ -2,6 +2,7 @@
 import { initReactI18next } from 'react-i18next';
 import fr from './fr.json';
 import en from './en.json';
+import { BRAND_NAME } from '../config/site';
 
 const SUPPORTED_LANGUAGES = ['fr', 'en'] as const;
 
@@ -27,7 +28,8 @@ i18n.use(initReactI18next).init({
   nonExplicitSupportedLngs: true,
   load: 'languageOnly',
   cleanCode: true,
-  interpolation: { escapeValue: false },
+  // {{brand}} : nom de marque unique (config/site.ts).
+  interpolation: { escapeValue: false, defaultVariables: { brand: BRAND_NAME } },
   returnNull: false,
 });
 

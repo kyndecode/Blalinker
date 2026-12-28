@@ -1,16 +1,17 @@
-﻿import { useEffect, useMemo, useState } from 'react';
+﻿import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { Input } from '../../components/common/Input';
 import { Button } from '../../components/common/Button';
 import Logo from '../../components/common/Logo';
 import PhoneCountrySelect from '../../components/common/PhoneCountrySelect';
 import api from '../../services/api';
 import { useAuthStore } from '../../store/authStore';
-import { requestGoogleIdToken } from '../../services/googleAuth';
+import { googleErrorKey, requestGoogleIdToken } from '../../services/googleAuth';
 import {
   detectDefaultCountryCode,
   formatInternationalPhone,
@@ -20,73 +21,69 @@ import {
 } from '../../utils/phoneCountries';
 import type { CountryOption } from '../../utils/phoneCountries';
 import { useActiveCountries, useSiteSettings } from '../../hooks/useSiteContent';
+import { FormMessage } from '../../components/common/FormMessage';
+import { classifyApiError, getApiErrorMessage } from '../../utils/apiError';
+import { applyServerFieldErrors } from '../../utils/formErrors';
+import { User, Wrench } from 'lucide-react';
+import { HoneypotField } from '../../components/common/HoneypotField';
 
 const E164_PHONE_REGEX = /^\+[1-9]\d{7,14}$/;
 
-const schema = z.object({
-  firstName: z
-    .string()
-    .trim()
-    .min(2, 'Le prénom est requis')
-    .max(100, 'Prénom trop long'),
-  lastName: z
-    .string()
-    .trim()
-    .min(2, 'Le nom est requis')
-    .max(100, 'Nom trop long'),
-  countryCode: z
-    .string()
-    .regex(/^[A-Z]{2}$/, 'Choisissez votre pays'),
-  phoneLocal: z
-    .string()
-    .trim()
-    .min(6, 'Numéro de téléphone requis')
-    .max(20, 'Numéro trop long'),
-  email: z
-    .string()
-    .trim()
-    .email('Email invalide')
-    .max(255)
-    .transform((value) => value.toLowerCase()),
-  password: z.string()
-    .min(8, 'Minimum 8 caractères')
-    .regex(/[A-Z]/, 'Au moins une majuscule')
-    .regex(/[a-z]/, 'Au moins une minuscule')
-    .regex(/[0-9]/, 'Au moins un chiffre'),
-  role: z.enum(['client', 'provider']),
-}).superRefine((data, ctx) => {
-  if (!isValidLocalPhoneForCountry(data.phoneLocal, data.countryCode)) {
-    const rule = getPhoneLengthRule(data.countryCode);
-    const lengthMessage = rule.min === rule.max ? `${rule.min}` : `${rule.min}-${rule.max}`;
-    ctx.addIssue({
-      code: 'custom',
-      message: `Numero invalide pour ce pays (${lengthMessage} chiffres)`,
-      path: ['phoneLocal'],
-    });
-    return;
-  }
+/** Champs renvoyés par le serveur → champs du formulaire. */
+const REGISTER_SERVER_FIELDS = { firstName: 'firstName', lastName: 'lastName', phone: 'phoneLocal', countryCode: 'countryCode', email: 'email', password: 'password', role: 'role' } as const;
 
-  const phone = formatInternationalPhone(data.phoneLocal, data.countryCode);
-  if (!E164_PHONE_REGEX.test(phone)) {
-    ctx.addIssue({
-      code: 'custom',
-      message: 'Format téléphone invalide',
-      path: ['phoneLocal'],
-    });
-  }
-});
+/** Longueur attendue pour le pays : « 9 » ou « 8-10 ». */
+function phoneLength(countryCode: string): string {
+  const rule = getPhoneLengthRule(countryCode);
+  return rule.min === rule.max ? `${rule.min}` : `${rule.min}-${rule.max}`;
+}
 
-type FormData = z.infer<typeof schema>;
+/**
+ * Schéma construit avec les traductions : les messages suivent la langue affichée. Champ vide :
+ * message « requis » ; numéro saisi mais de mauvaise longueur : longueur attendue pour le pays.
+ */
+function buildSchema(t: TFunction) {
+  return z.object({
+    firstName: z.string().trim().min(1, t('auth.first_name_required')).min(2, t('auth.first_name_required')).max(100, t('auth.first_name_too_long')),
+    lastName: z.string().trim().min(1, t('auth.last_name_required')).min(2, t('auth.last_name_required')).max(100, t('auth.last_name_too_long')),
+    countryCode: z.string().regex(/^[A-Z]{2}$/, t('auth.phone_country_placeholder')),
+    phoneLocal: z.string().trim().min(1, t('auth.phone_required')).max(20, t('auth.phone_too_long')),
+    email: z.string().trim().min(1, t('auth.email_required')).email(t('errors.invalid_email')).max(255)
+      .transform((value) => value.toLowerCase()),
+    password: z.string()
+      .min(1, t('errors.password_required'))
+      .min(8, t('auth.password_min'))
+      .regex(/[A-Z]/, t('auth.password_uppercase'))
+      .regex(/[a-z]/, t('auth.password_lowercase'))
+      .regex(/[0-9]/, t('auth.password_digit')),
+    role: z.enum(['client', 'provider']),
+  }).superRefine((data, ctx) => {
+    if (!data.phoneLocal) return;
+    if (!isValidLocalPhoneForCountry(data.phoneLocal, data.countryCode)) {
+      ctx.addIssue({ code: 'custom', message: t('auth.phone_invalid_length', { length: phoneLength(data.countryCode) }), path: ['phoneLocal'] });
+      return;
+    }
+    if (!E164_PHONE_REGEX.test(formatInternationalPhone(data.phoneLocal, data.countryCode))) {
+      ctx.addIssue({ code: 'custom', message: t('auth.phone_invalid'), path: ['phoneLocal'] });
+    }
+  });
+}
 
-const PAGE = 'min-h-screen bg-gray-50 dark:bg-gray-950 flex items-center justify-center p-4';
+type FormData = z.infer<ReturnType<typeof buildSchema>>;
+
+// Pas de hauteur d'écran entière sous l'en-tête : sur mobile, la carte commence en haut (UX-15).
+const PAGE = 'bg-gray-50 dark:bg-gray-950 flex items-start sm:items-center justify-center px-4 py-6 sm:py-12 sm:min-h-[calc(100vh-4rem)]';
 const CARD = 'w-full max-w-sm bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 shadow-sm p-8';
 
 export default function Register() {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
+  const trapRef = useRef<HTMLInputElement>(null);
   const { setTokens, setUser } = useAuthStore();
   const [params] = useSearchParams();
   const [apiError, setApiError] = useState('');
+  // Adresse déjà utilisée : message sous le champ + accès direct à la connexion et à la récupération.
+  const [emailTaken, setEmailTaken] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const defaultRole = (params.get('role') === 'provider' ? 'provider' : 'client') as 'client' | 'provider';
   const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID?.toString().trim();
@@ -107,6 +104,7 @@ export default function Register() {
     [countries, configuredDefault, activeCodes],
   );
 
+  const schema = useMemo(() => buildSchema(t), [t]);
   const {
     register,
     handleSubmit,
@@ -142,25 +140,24 @@ export default function Register() {
 
   const onSubmit = async (data: FormData) => {
     setApiError('');
+    setEmailTaken(false);
 
     const internationalPhone = formatInternationalPhone(data.phoneLocal, data.countryCode);
     if (!isValidLocalPhoneForCountry(data.phoneLocal, data.countryCode)) {
-      const rule = getPhoneLengthRule(data.countryCode);
-      const lengthMessage = rule.min === rule.max ? `${rule.min}` : `${rule.min}-${rule.max}`;
       setError('phoneLocal', {
         type: 'manual',
-        message: `Numero invalide (${lengthMessage} chiffres)`,
-      });
+        message: t('auth.phone_invalid_length', { length: phoneLength(data.countryCode) }),
+      }, { shouldFocus: true });
       return;
     }
 
     if (!E164_PHONE_REGEX.test(internationalPhone)) {
-      setError('phoneLocal', { type: 'manual', message: 'Format téléphone invalide' });
+      setError('phoneLocal', { type: 'manual', message: t('auth.phone_invalid') }, { shouldFocus: true });
       return;
     }
 
     try {
-      await api.post('/auth/register', {
+      const res = await api.post('/auth/register', {
         firstName: data.firstName,
         lastName: data.lastName,
         phone: internationalPhone,
@@ -168,29 +165,21 @@ export default function Register() {
         email: data.email,
         password: data.password,
         role: data.role,
+        website: trapRef.current?.value ?? '',
       });
 
+      // Canal réellement utilisé pour le code (e-mail, SMS), affiché par la page suivante.
       navigate(
-        `/verify?phone=${encodeURIComponent(internationalPhone)}&email=${encodeURIComponent(data.email)}`
+        `/verify?phone=${encodeURIComponent(internationalPhone)}&email=${encodeURIComponent(data.email)}`,
+        { state: { delivery: res?.data?.delivery } },
       );
     } catch (err: unknown) {
-      const e = err as { response?: { data?: { error?: string; errors?: Record<string, string[]> } } };
-      const validationErrors = e?.response?.data?.errors;
-
-      if (validationErrors && Object.keys(validationErrors).length > 0) {
-        const firstFieldErrors = Object.values(validationErrors)[0];
-        if (firstFieldErrors?.length) {
-          setApiError(firstFieldErrors[0]);
-          return;
-        }
-      }
-
-      if (!e?.response) {
-        setApiError(t('errors.network'));
-        return;
-      }
-
-      setApiError(e.response.data?.error || t('auth.register_error'));
+      // Erreurs du serveur rattachées à un champ (validation, adresse ou numéro déjà utilisés) :
+      // sous le champ concerné ; sinon message général précis.
+      const classified = classifyApiError(err);
+      setEmailTaken(classified.kind === 'conflict' && Boolean(classified.fieldErrors.email));
+      if (applyServerFieldErrors(err, setError, REGISTER_SERVER_FIELDS) > 0) return;
+      setApiError(getApiErrorMessage(err, t('auth.register_error')));
     }
   };
 
@@ -218,8 +207,8 @@ export default function Register() {
       setUser(response.data.user);
       navigate('/dashboard');
     } catch (err: unknown) {
-      const e = err as { response?: { data?: { error?: string } }; message?: string };
-      setApiError(e?.response?.data?.error || e?.message || t('errors.server'));
+      const e = err as { response?: unknown; message?: string };
+      setApiError(e?.response ? getApiErrorMessage(err) : t(googleErrorKey(err)));
     } finally {
       setGoogleLoading(false);
     }
@@ -239,8 +228,8 @@ export default function Register() {
 
         <div className="flex gap-2 p-1 bg-gray-100 dark:bg-gray-800 rounded-xl mb-5">
           {([
-            { value: 'client', label: t('auth.role_client'), emoji: '👤' },
-            { value: 'provider', label: t('auth.role_provider'), emoji: '🔧' },
+            { value: 'client', label: t('auth.role_client'), Icon: User },
+            { value: 'provider', label: t('auth.role_provider'), Icon: Wrench },
           ] as const).map((roleOption) => (
             <button
               key={roleOption.value}
@@ -249,23 +238,20 @@ export default function Register() {
               className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg text-sm font-semibold transition-all duration-150 ${
                 currentRole === roleOption.value
                   ? 'bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm'
-                  : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'
+                  : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white'
               }`}
               aria-pressed={currentRole === roleOption.value}
             >
-              <span>{roleOption.emoji}</span>
+              <roleOption.Icon aria-hidden="true" className="h-4 w-4" />
               {roleOption.label}
             </button>
           ))}
         </div>
 
-        {apiError && (
-          <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-xl p-3 mb-4" role="alert">
-            <p className="text-red-700 dark:text-red-400 text-sm">{apiError}</p>
-          </div>
-        )}
+        <FormMessage tone="error" className="mb-4">{apiError}</FormMessage>
 
         <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4" noValidate>
+          <HoneypotField ref={trapRef} />
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Input
               label={t('auth.first_name')}
@@ -338,6 +324,12 @@ export default function Register() {
             error={errors.email?.message}
             {...register('email')}
           />
+          {emailTaken && (
+            <p className="-mt-2 flex flex-wrap gap-x-3 text-sm" data-testid="email-taken-actions">
+              <Link to="/login" className="font-medium text-green-700 hover:underline dark:text-green-400">{t('auth.login')}</Link>
+              <Link to="/forgot-password" className="font-medium text-green-700 hover:underline dark:text-green-400">{t('auth.forgot_password')}</Link>
+            </p>
+          )}
 
           <Input
             label={t('auth.password')}

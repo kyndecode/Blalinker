@@ -86,7 +86,10 @@ export const contentPublicController = {
     }
   },
 
-  /** GET /site/pages/:slug?locale=fr — 404 si aucune page publiée (le site affiche alors son texte intégré) */
+  /**
+   * GET /site/pages/:slug?locale=fr — 204 si aucune page publiée (le site affiche alors son texte
+   * intégré, sans erreur dans la console du navigateur) ; 404 pour une adresse de page invalide.
+   */
   async page(req: Request, res: Response) {
     const slug = String(req.params.slug ?? '');
     if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) return res.status(404).json({ error: 'Page introuvable' });
@@ -96,8 +99,8 @@ export const contentPublicController = {
         where: { slug, locale, status: 'published' },
         select: { slug: true, locale: true, title: true, summary: true, body: true, publishedAt: true, updatedAt: true },
       }));
-      if (!page) return res.status(404).json({ error: 'Page introuvable' });
       res.set('Cache-Control', 'public, max-age=60');
+      if (!page) return res.status(204).end();
       return res.json(page);
     } catch (err) {
       return fail(res, 'Page indisponible', err);

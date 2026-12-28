@@ -40,7 +40,9 @@ describe('aucun envoi réel pendant les tests', () => {
   });
 
   it("sendEmail avec une clé : bloqué avant le réseau, aucun e-mail parti", async () => {
-    await expect(sendEmail({ to: 'test@example.com', subject: 'Test', html: '<p>Test</p>' })).resolves.toBe(false);
+    // Adresse d'un domaine NON réservé (example.com est désormais filtré avant le réseau) ;
+    // clé factice : même sans le filet de sécurité, Brevo refuserait l'envoi.
+    await expect(sendEmail({ to: 'destinataire-test@blalinker.com', subject: 'Test', html: '<p>Test</p>' })).resolves.toBe(false);
     expect(logger.info).not.toHaveBeenCalledWith('Email envoyé', expect.anything());
     expect(JSON.stringify((logger.error as jest.Mock).mock.calls)).toContain('interdit pendant les tests');
   });

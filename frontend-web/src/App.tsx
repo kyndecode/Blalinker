@@ -1,20 +1,30 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { Routes, Route } from 'react-router-dom';
+import { Navigate, Routes, Route, useLocation } from 'react-router-dom';
 import { useAuthStore } from './store/authStore';
 import { useNetworkStatus } from './hooks/useNetworkStatus';
 import { useTranslation } from 'react-i18next';
-import api, { shouldLogoutAfterRefreshError, useServerStatus } from './services/api';
+import api, { refreshAccessToken, shouldLogoutAfterRefreshError } from './services/api';
+import ServerWakeNotice from './components/common/ServerWakeNotice';
 import { clearLocalSession, endLocalSession, subscribeAuthSync } from './services/session';
 import { flushPendingLogout } from './services/logout';
 import RequireAuth from './components/auth/RequireAuth';
+import GuestOnly from './components/auth/GuestOnly';
+import { SessionReadyContext } from './components/auth/SessionReady';
 
 // Layout (chargé immédiatement : présent sur toutes les pages)
 import Header from './components/layout/Header';
 import Footer from './components/layout/Footer';
 import AnnouncementBar from './components/content/AnnouncementBar';
+import ScrollManager from './components/layout/ScrollManager';
+import MetaManager from './components/layout/MetaManager';
+import PageErrorBoundary from './components/common/PageErrorBoundary';
+import { WifiOff } from 'lucide-react';
 
-// Pages : chargées à la demande (code-splitting) pour alléger le bundle initial.
-const Home            = lazy(() => import('./pages/Home/Home'));
+// Accueil (page d'atterrissage) : importé directement. Chargé à la demande, il laissait le pied
+// de page sous un repli de 50 vh puis le repoussait à son arrivée (CLS 0,46).
+import Home from './pages/Home/Home';
+
+// Autres pages : chargées à la demande (code-splitting) pour alléger le bundle initial.
 const Contact         = lazy(() => import('./pages/Contact/Contact'));
 const AboutPage       = lazy(() => import('./pages/About/AboutPage'));
 const FaqPage         = lazy(() => import('./pages/Help/FaqPage'));
@@ -37,10 +47,18 @@ const NotificationsPage = lazy(() => import('./pages/Notifications/Notifications
 const NotFound        = lazy(() => import('./pages/NotFound/NotFound'));
 const ContentPage     = lazy(() => import('./pages/Content/ContentPage'));
 
+/** /signup -> /register, paramètres conservés (ex. ?role=provider). */
+function SignupRedirect() {
+  const { search } = useLocation();
+  return <Navigate to={`/register${search}`} replace />;
+}
+
+/** Repli pendant le chargement d'une page : pleine hauteur, le pied de page ne remonte pas. */
 function PageFallback() {
+  const { t } = useTranslation();
   return (
-    <div className="min-h-[50vh] flex items-center justify-center">
-      <div className="h-8 w-8 animate-spin rounded-full border-2 border-green-600 border-t-transparent" aria-label="Chargement" />
+    <div className="min-h-screen flex items-start justify-center pt-24">
+      <div role="status" aria-label={t('common.loading')} className="h-8 w-8 animate-spin rounded-full border-2 border-green-700 border-t-transparent" />
     </div>
   );
 }
@@ -59,7 +77,6 @@ export default function App() {
 
   // Déconnexion restée en attente (serveur injoignable au moment du clic) : terminée ici.
   useEffect(() => { void flushPendingLogout(); }, []);
-  const serverSlow = useServerStatus((s) => s.slowRequests > 0);
 
   useEffect(() => {
     let cancelled = false;
@@ -74,8 +91,10 @@ export default function App() {
       // Une session a existé (user persisté) : on tente de la restaurer via le
       // cookie HttpOnly du refresh token (envoyé automatiquement par withCredentials).
       try {
-        const refreshed = await api.post('/auth/refresh-token', {});
-        setTokens(refreshed.data.accessToken);
+        // Renouvellement partagé (une seule requête même si le démarrage est exécuté deux fois
+        // ou si une autre requête renouvelle en même temps) : voir refreshAccessToken().
+        await refreshAccessToken();
+        if (cancelled) return;
 
         const me = await api.get('/users/me');
         setUser({
@@ -99,38 +118,34 @@ export default function App() {
     };
   }, [accessToken, user, setTokens, setUser]);
 
-  if (!authReady) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-white dark:bg-gray-950">
-        <p className="text-sm text-gray-500 dark:text-gray-400">Chargement de votre session...</p>
-      </div>
-    );
-  }
-
+  // Plus d'écran bloquant pendant la restauration de la session : en-tête et pages publiques
+  // affichés tout de suite ; seules les routes protégées attendent (RequireAuth).
   return (
+    <SessionReadyContext.Provider value={authReady}>
     <div className="min-h-screen flex flex-col bg-white dark:bg-gray-950 transition-colors duration-200">
       {/* Bannière hors-ligne */}
       {!isOnline && (
         <div className="offline-banner" role="alert" aria-live="assertive">
-          📡 {t('offline')}
+          <WifiOff aria-hidden="true" className="mr-2 inline h-4 w-4 align-[-2px]" />{t('offline')}
         </div>
       )}
 
+      <ScrollManager />
+      <MetaManager />
       <AnnouncementBar />
       <Header />
-      {serverSlow && (
-        <div role="status" aria-live="polite" className="bg-amber-100 px-4 py-2 text-center text-sm text-amber-900 dark:bg-amber-900/40 dark:text-amber-100">
-          Le serveur démarre, la réponse peut prendre jusqu’à une minute. Merci de ne pas recliquer.
-        </div>
-      )}
+      <ServerWakeNotice />
 
       <main className={`flex-1 ${!isOnline ? 'mt-10' : ''}`}>
+        <PageErrorBoundary>
         <Suspense fallback={<PageFallback />}>
         <Routes>
           {/* Publiques */}
           <Route path="/"             element={<Home />} />
-          <Route path="/login"        element={<Login />} />
-          <Route path="/register"     element={<Register />} />
+          <Route path="/login"        element={<GuestOnly><Login /></GuestOnly>} />
+          <Route path="/register"     element={<GuestOnly><Register /></GuestOnly>} />
+          {/* Adresse courante (liens externes, habitudes) : même page que /register. */}
+          <Route path="/signup"       element={<SignupRedirect />} />
           <Route path="/verify"       element={<VerifyOTP />} />
           <Route path="/forgot-password" element={<ForgotPassword />} />
           <Route path="/reset-password"  element={<ForgotPassword />} />
@@ -156,9 +171,11 @@ export default function App() {
           <Route path="*" element={<NotFound />} />
         </Routes>
         </Suspense>
+        </PageErrorBoundary>
       </main>
 
       <Footer />
     </div>
+    </SessionReadyContext.Provider>
   );
 }

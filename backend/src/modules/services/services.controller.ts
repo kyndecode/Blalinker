@@ -9,6 +9,7 @@ import {
   publicProviderProfileSelect,
 } from '../../utils/serializers';
 import type { ListServicesQueryInput } from './services.schemas';
+import { visibleCategoryWhere } from '../../utils/categoryVisibility';
 
 function haversineKm(lat1: number, lng1: number, lat2: number, lng2: number): number {
   const R = 6371;
@@ -27,6 +28,8 @@ export const servicesController = {
     try {
       const where: Prisma.ProviderServiceWhereInput = {
         isActive: true,
+        // E1 : jamais un service d'une catégorie retirée (ou d'une sous-catégorie de celle-ci).
+        category: visibleCategoryWhere,
         ...(q.categoryId ? { categoryId: q.categoryId } : {}),
         ...(q.providerId ? { providerId: q.providerId } : {}),
         ...(q.minPrice !== undefined || q.maxPrice !== undefined
@@ -50,6 +53,8 @@ export const servicesController = {
           role: 'provider',
           status: 'active',
           deletedAt: null,
+          // DATA-04 : seuls les prestataires dont la pièce d'identité est validée sont publics.
+          profile: { is: { idVerified: true } },
           ...(q.availableOnly ? { providerProfile: { is: { isAvailable: true } } } : {}),
         },
       };
@@ -157,10 +162,12 @@ export const servicesController = {
         where: {
           id,
           isActive: true,
+          category: visibleCategoryWhere,
           provider: {
             role: 'provider',
             status: 'active',
             deletedAt: null,
+            profile: { is: { idVerified: true } },
           },
         },
         include: {

@@ -18,13 +18,13 @@ function AboutPageBuiltin() {
           <div className="rounded-xl border border-gray-100 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-800/40 p-4">
             <p className="text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">{t('about.founder')}</p>
             <p className="text-lg font-semibold text-gray-900 dark:text-white mt-1">Jean Yves Kpangban</p>
-            <p className="text-sm text-gray-600 dark:text-gray-300 mt-1">Data Engineer / Analytics</p>
+            <p className="text-sm text-gray-600 dark:text-gray-300 mt-1">{t('about.founder_role')}</p>
           </div>
           <div className="rounded-xl border border-gray-100 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-800/40 p-4">
             <p className="text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">{t('about.education')}</p>
             <p className="text-sm text-gray-700 dark:text-gray-300 mt-1">
-              Université de Tours (France)<br />
-              École informatique Sup de Vinci Nantes
+              {t('about.education_1')}<br />
+              {t('about.education_2')}
             </p>
           </div>
         </div>

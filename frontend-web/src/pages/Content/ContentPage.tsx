@@ -10,6 +10,7 @@ export default function ContentPage() {
     <ManagedPage
       key={slug}
       slug={slug}
+      pageMeta
       fallback={(
         <div className="max-w-lg mx-auto px-4 py-16 text-center">
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{t('content_page.not_found_title')}</h1>

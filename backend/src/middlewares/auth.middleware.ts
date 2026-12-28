@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import rateLimit from 'express-rate-limit';
 import { verifyAccessToken, isTokenRevoked } from '../utils/jwt.util';
+import { isAccessSessionActive } from '../utils/accessSession.util';
 import { prisma } from '../config/database';
 import { logger } from '../config/logger';
 import { env } from '../config/env';
@@ -27,6 +28,8 @@ declare global {
         permissions: string[];
         /** Application d'authentification (TOTP) configurée ? */
         totpEnabled?: boolean;
+        /** Propriétaire de la plateforme (users.is_owner) */
+        isOwner?: boolean;
       };
     }
   }
@@ -54,10 +57,18 @@ export async function authenticate(req: Request, res: Response, next: NextFuncti
   try {
     const payload = verifyAccessToken(token);
 
-    const user = await prisma.user.findFirst({
-      where: { id: payload.userId, deletedAt: null },
-      select: { id: true, role: true, status: true, permissions: true, mfaTotpEnabledAt: true },
-    });
+    // Compte et session lus en parallèle. Session fermée (déconnexion forcée, suspension,
+    // bannissement, membre retiré, mot de passe réinitialisé, vol de jeton) : le jeton d'accès
+    // est refusé immédiatement, sans attendre son expiration (A-D13).
+    const [user, sessionActive] = await Promise.all([
+      prisma.user.findFirst({
+        where: { id: payload.userId, deletedAt: null },
+        select: { id: true, role: true, status: true, permissions: true, mfaTotpEnabledAt: true, isOwner: true },
+      }),
+      // `sessionId` est toujours présent : verifyAccessToken refuse un jeton sans session (seuls
+      // les tests qui simulent verifyAccessToken l'omettent).
+      payload.sessionId ? isAccessSessionActive(payload.userId, payload.sessionId) : Promise.resolve(true),
+    ]);
 
     if (!user) {
       return res.status(401).json({ error: 'Utilisateur introuvable' });
@@ -71,12 +82,17 @@ export async function authenticate(req: Request, res: Response, next: NextFuncti
       return res.status(403).json({ error: 'Votre compte est temporairement suspendu. Contactez le support.', code: 'ACCOUNT_SUSPENDED' });
     }
 
+    if (!sessionActive) {
+      return res.status(401).json({ error: 'Session terminée. Veuillez vous reconnecter.', code: 'SESSION_REVOKED' });
+    }
+
     req.user = {
       id: user.id,
       role: user.role,
       status: user.status,
       permissions: Array.isArray(user.permissions) ? (user.permissions as string[]) : [],
       totpEnabled: Boolean(user.mfaTotpEnabledAt),
+      isOwner: user.isOwner,
     };
     next();
   } catch (err) {

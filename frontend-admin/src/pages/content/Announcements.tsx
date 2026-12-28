@@ -5,7 +5,7 @@ import AccessDenied, { isForbidden } from '../../components/AccessDenied';
 import ConfirmDialog from '../../components/ui/ConfirmDialog';
 import Modal from '../../components/ui/Modal';
 import { useToast } from '../../components/ui/Toast';
-import { LOCALES, STATUS_BADGE, STATUS_OPTIONS, SelectField, TextField, fieldErrors } from '../../components/ui/Field';
+import { LOCALES, STATUS_BADGE, STATUS_OPTIONS, SelectField, TextField, fieldErrors, useFocusFirstError } from '../../components/ui/Field';
 import api from '../../services/api';
 import { getApiErrorMessage } from '../../utils/apiError';
 
@@ -48,10 +48,11 @@ function Editor({ item, onClose }: { item: Announcement | 'new' | null; onClose:
     onSuccess: () => { toast.success('Annonce enregistrée'); qc.invalidateQueries({ queryKey: ['admin-announcements'] }); onClose(); },
   });
   const errors = fieldErrors(save.error);
+  useFocusFirstError(save.error);
   const set = (k: keyof Draft) => (e: { target: { value: string } }) => setD((x) => ({ ...x, [k]: e.target.value }));
   return (
     <Modal open={Boolean(item)} onClose={onClose} title={isNew ? 'Nouvelle annonce' : 'Modifier l’annonce'} size="lg">
-      <form onSubmit={(e) => { e.preventDefault(); save.mutate(); }} className="space-y-3">
+      <form onSubmit={(e) => { e.preventDefault(); if (!save.isPending) save.mutate(); }} className="space-y-3" noValidate>
         <TextField label="Message" required value={d.message} onChange={set('message')} error={errors.message} maxLength={300} />
         <div className="grid gap-3 sm:grid-cols-2">
           <TextField label="Lien" value={d.linkUrl} onChange={set('linkUrl')} error={errors.linkUrl} hint="https://… ou chemin du site (/help)" />
@@ -67,9 +68,9 @@ function Editor({ item, onClose }: { item: Announcement | 'new' | null; onClose:
           <TextField label="Début de diffusion" type="datetime-local" value={d.startsAt} onChange={set('startsAt')} error={errors.startsAt} />
           <TextField label="Fin de diffusion" type="datetime-local" value={d.endsAt} onChange={set('endsAt')} error={errors.endsAt} />
         </div>
-        {save.isError && !Object.keys(errors).length && <p role="alert" className="text-sm text-red-400">{getApiErrorMessage(save.error)}</p>}
+        {save.isError && !Object.keys(errors).length && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{getApiErrorMessage(save.error)}</p>}
         <div className="flex justify-end gap-3">
-          <button type="button" onClick={onClose} className="rounded-lg border border-white/15 px-4 py-2 text-sm">Annuler</button>
+          <button type="button" onClick={onClose} className="rounded-lg border border-gray-200 dark:border-white/15 px-4 py-2 text-sm">Annuler</button>
           <button type="submit" disabled={save.isPending} className="rounded-lg bg-green-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{save.isPending ? 'Enregistrement…' : 'Enregistrer'}</button>
         </div>
       </form>
@@ -96,31 +97,31 @@ export default function Announcements() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-white">Annonces et bannières</h1>
-          <p className="text-sm text-gray-400">Affichées en haut du site pendant leur fenêtre de diffusion.</p>
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Annonces et bannières</h1>
+          <p className="text-sm text-gray-500 dark:text-gray-400">Affichées en haut du site pendant leur fenêtre de diffusion.</p>
         </div>
         <button onClick={() => setEditing('new')} className="inline-flex items-center gap-2 rounded-lg bg-green-700 px-4 py-2 text-sm font-semibold text-white"><Plus className="h-4 w-4" aria-hidden="true" /> Nouvelle annonce</button>
       </div>
-      {error && <p role="alert" className="text-sm text-red-400">{getApiErrorMessage(error)}</p>}
-      {isLoading && <p className="text-sm text-gray-400">Chargement…</p>}
-      {!isLoading && items.length === 0 && <p className="rounded-xl border border-dashed border-white/15 p-8 text-center text-sm text-gray-400">Aucune annonce.</p>}
+      {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{getApiErrorMessage(error)}</p>}
+      {isLoading && <p className="text-sm text-gray-500 dark:text-gray-400">Chargement…</p>}
+      {!isLoading && items.length === 0 && <p className="rounded-xl border border-dashed border-gray-200 dark:border-white/15 p-8 text-center text-sm text-gray-500 dark:text-gray-400">Aucune annonce.</p>}
       <ul className="space-y-2">
         {items.map((a) => (
-          <li key={a.id} className="rounded-xl border border-white/10 bg-[#1a2744] p-4">
+          <li key={a.id} className="rounded-xl border border-gray-100 dark:border-white/10 bg-white dark:bg-[#1a2744] shadow-sm dark:shadow-none p-4">
             <div className="flex flex-wrap items-start justify-between gap-2">
-              <p className="text-white">{a.message}</p>
+              <p className="text-gray-900 dark:text-white">{a.message}</p>
               <div className="flex gap-2">
                 {isLive(a) && <span className="rounded-full bg-green-700 px-2 py-0.5 text-xs text-white">En ligne</span>}
                 <span className={`rounded-full px-2 py-0.5 text-xs ${STATUS_BADGE[a.status]?.cls ?? ''}`}>{STATUS_BADGE[a.status]?.label}</span>
               </div>
             </div>
-            <p className="mt-1 text-xs text-gray-400">
+            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
               {a.startsAt ? `du ${new Date(a.startsAt).toLocaleString('fr-FR')} ` : ''}{a.endsAt ? `au ${new Date(a.endsAt).toLocaleString('fr-FR')}` : a.startsAt ? '' : 'sans limite de durée'}
               {a.locale ? ` · ${a.locale.toUpperCase()}` : ''}{a.countryCode ? ` · ${a.countryCode}` : ''}
             </p>
             <div className="mt-2 flex gap-2">
-              <button onClick={() => setEditing(a)} className="rounded-lg border border-white/15 px-3 py-1 text-xs">Modifier</button>
-              <button onClick={() => { remove.reset(); setDeleting(a); }} className="rounded-lg border border-red-500/40 px-3 py-1 text-xs text-red-300">Supprimer</button>
+              <button onClick={() => setEditing(a)} className="rounded-lg border border-gray-200 dark:border-white/15 px-3 py-1 text-xs">Modifier</button>
+              <button onClick={() => { remove.reset(); setDeleting(a); }} className="rounded-lg border border-red-300 dark:border-red-500/40 px-3 py-1 text-xs text-red-700 dark:text-red-300">Supprimer</button>
             </div>
           </li>
         ))}

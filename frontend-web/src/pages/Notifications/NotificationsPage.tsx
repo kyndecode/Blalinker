@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import api from '../../services/api';
 import { getApiErrorMessage } from '../../utils/apiError';
+import { notificationText } from '../../utils/notificationText';
 import {
   fetchNotifications, formatNotificationDate, notificationLink, type AppNotification,
 } from '../../components/notifications/NotificationBell';
@@ -57,19 +58,23 @@ export default function NotificationsPage() {
 
       {data && data.data.length > 0 && (
         <ul className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 divide-y divide-gray-100 dark:divide-gray-700">
-          {data.data.map((n) => (
-            <li key={n.id}>
-              <button onClick={() => open(n)} className={`w-full text-left px-4 py-4 hover:bg-gray-50 dark:hover:bg-gray-700/40 ${n.isRead ? '' : 'bg-green-50/60 dark:bg-green-900/10'}`}>
-                <div className="flex items-start justify-between gap-3">
-                  <p className={`text-sm ${n.isRead ? 'text-gray-700 dark:text-gray-300' : 'font-semibold text-gray-900 dark:text-white'}`}>
-                    {!n.isRead && <span className="sr-only">{t('notifications.unread_prefix')}</span>}{n.title ?? t('notifications.fallback_title')}
-                  </p>
-                  <span className="shrink-0 text-xs text-gray-500 dark:text-gray-400">{formatNotificationDate(n.createdAt, t, i18n.language)}</span>
-                </div>
-                {n.body && <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">{n.body}</p>}
-              </button>
-            </li>
-          ))}
+          {data.data.map((n) => {
+            // Texte dans la langue du site (contrat D1), sinon texte enregistré.
+            const text = notificationText(t, n);
+            return (
+              <li key={n.id}>
+                <button onClick={() => open(n)} className={`w-full text-left px-4 py-4 hover:bg-gray-50 dark:hover:bg-gray-700/40 ${n.isRead ? '' : 'bg-green-50/60 dark:bg-green-900/10'}`}>
+                  <div className="flex items-start justify-between gap-3">
+                    <p className={`text-sm ${n.isRead ? 'text-gray-700 dark:text-gray-300' : 'font-semibold text-gray-900 dark:text-white'}`}>
+                      {!n.isRead && <span className="sr-only">{t('notifications.unread_prefix')}</span>}{text.title}
+                    </p>
+                    <span className="shrink-0 text-xs text-gray-500 dark:text-gray-400">{formatNotificationDate(n.createdAt, t, i18n.language)}</span>
+                  </div>
+                  {text.body && <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">{text.body}</p>}
+                </button>
+              </li>
+            );
+          })}
         </ul>
       )}
 

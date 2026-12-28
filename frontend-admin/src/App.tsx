@@ -1,5 +1,7 @@
+import { useEffect, useState } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { useAdminAuthStore } from './store/adminAuthStore';
+import { isRedirectingToLogin, restoreAdminSession } from './services/api';
 import AdminLayout  from './components/AdminLayout';
 import Login        from './pages/Login';
 import Dashboard    from './pages/Dashboard';
@@ -22,11 +24,29 @@ import Media        from './pages/content/Media';
 import Settings     from './pages/settings/Settings';
 import Countries    from './pages/settings/Countries';
 
-function RequireAdmin({ children }: { children: React.ReactNode }) {
+export function RequireAdmin({ children }: { children: React.ReactNode }) {
   const isAuthenticated = useAdminAuthStore((s) => s.isAuthenticated);
   const user = useAdminAuthStore((s) => s.user);
-  if (!isAuthenticated || !user) return <Navigate to="/login" replace />;
+  // Jeton d'accès gardé en mémoire seulement : après un rechargement, il est redemandé par le
+  // cookie HttpOnly avant d'afficher les pages (aucune requête partie sans jeton).
+  const [restoring, setRestoring] = useState(() => Boolean(user && !useAdminAuthStore.getState().accessToken));
+  useEffect(() => {
+    if (!restoring) return;
+    let active = true;
+    void restoreAdminSession().finally(() => { if (active) setRestoring(false); });
+    return () => { active = false; };
+  }, [restoring]);
+
+  // Fin de session imposée : la page se recharge sur /login (avec son explication) ; rien à afficher d'ici là.
+  if (!isAuthenticated || !user) return isRedirectingToLogin() ? null : <Navigate to="/login" replace />;
   if (!['admin', 'super_admin'].includes(user.role)) return <Navigate to="/login" replace />;
+  if (restoring) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-gray-50 dark:bg-[#0f1829]">
+        <p role="status" className="text-sm text-gray-500 dark:text-gray-400">Chargement de la session…</p>
+      </div>
+    );
+  }
   return <>{children}</>;
 }
 

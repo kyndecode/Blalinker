@@ -3,11 +3,12 @@
  * l'utilisateur sans recopier les libellés (une reformulation ne casse pas les tests).
  */
 import fr from '../i18n/fr.json';
+import { BRAND_NAME } from '../config/site';
 
 export function tr(key: string): string {
   const value = key.split('.').reduce<unknown>((node, part) => (node as Record<string, unknown> | undefined)?.[part], fr);
   if (typeof value !== 'string') throw new Error(`Clé de traduction absente : ${key}`);
-  return value;
+  return value.replace(/\{\{brand\}\}/g, BRAND_NAME);
 }
 
 /**

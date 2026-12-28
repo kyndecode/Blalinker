@@ -1,5 +1,6 @@
 import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios';
 import { useAdminAuthStore } from '../store/adminAuthStore';
+import { setAdminSessionNotice } from './sessionNotice';
 
 type RetryableRequestConfig = InternalAxiosRequestConfig & {
   _networkRetryCount?: number;
@@ -140,15 +141,123 @@ function isTransientNetworkError(error: AxiosError): boolean {
   return error.response.status >= 500;
 }
 
+/**
+ * Jeton de renouvellement : cookie HttpOnly « bla_admin_refresh » posé par l'API (mode cookie),
+ * illisible par le JavaScript de la page. Avant : conservé 30 jours dans le localStorage, où un
+ * script injecté pouvait le lire.
+ */
+const COOKIE_MODE_HEADERS = { 'X-Admin-Request': '1', 'X-Auth-Mode': 'cookie' } as const;
+
+export const SESSION_EXPIRED_NOTICE = 'Votre session a expiré. Veuillez vous reconnecter.';
+export const SESSION_CLOSED_NOTICE = 'Votre session a été fermée. Veuillez vous reconnecter.';
+/** Compte suspendu ou banni pendant la session (réponse 403 du serveur). */
+const ACCOUNT_BLOCKED_CODES = new Set(['ACCOUNT_SUSPENDED', 'ACCOUNT_BANNED']);
+
+function errorCode(error: unknown): string | undefined {
+  const code = (error as { response?: { data?: { code?: unknown } } } | null)?.response?.data?.code;
+  return typeof code === 'string' ? code : undefined;
+}
+
+let redirectingToLogin = false;
+
+/** Rechargement vers /login en cours : l'interface ne doit plus afficher la connexion entre-temps. */
+export function isRedirectingToLogin(): boolean {
+  return redirectingToLogin;
+}
+
+/**
+ * Fin de session locale (jeton en mémoire effacé) et retour à la connexion, avec l'explication
+ * affichée une fois sur l'écran de connexion (seulement si une session existait).
+ * Avant : l'écran de connexion s'affichait une première fois (et consommait l'explication) juste
+ * avant le rechargement, qui arrivait donc sur une page de connexion sans message.
+ */
+export function endAdminSession(notice: string = SESSION_EXPIRED_NOTICE): void {
+  const { user, logout } = useAdminAuthStore.getState();
+  const reload = typeof window !== 'undefined' && window.location.pathname !== '/login';
+  if (reload) redirectingToLogin = true;
+  if (user) setAdminSessionNotice(notice);
+  logout();
+  if (reload) window.location.href = '/login';
+}
+
+function postRefresh(legacyRefreshToken: string | null): Promise<string> {
+  return axios.post(
+    `${getActiveApiBaseUrl()}/auth/refresh-token`,
+    // Ancien jeton encore stocké (version précédente) : envoyé une dernière fois, la réponse le
+    // remplace par le cookie. Sinon, corps vide : le cookie suffit.
+    legacyRefreshToken ? { refreshToken: legacyRefreshToken } : {},
+    { headers: COOKIE_MODE_HEADERS, withCredentials: true, timeout: WRITE_TIMEOUT_MS },
+  ).then(({ data }) => {
+    if (!data?.accessToken) {
+      throw Object.assign(new Error('Session expirée'), { response: { status: 401 } });
+    }
+    return data.accessToken as string;
+  });
+}
+
+/**
+ * Renouvelle le jeton d'accès par le cookie HttpOnly. UNE seule requête à la fois (requêtes
+ * simultanées en 401, rétablissement au chargement). Course avec un autre onglet (409) : le
+ * cookie vient d'être remplacé, un nouvel essai suffit.
+ */
+export function refreshAdminSession(): Promise<string> {
+  if (!refreshPromise) {
+    const { refreshToken } = useAdminAuthStore.getState();
+    refreshPromise = postRefresh(refreshToken)
+      .catch(async (error) => {
+        if ((error as AxiosError)?.response?.status !== 409) throw error;
+        await delay(300);
+        return postRefresh(null);
+      })
+      .then((accessToken) => {
+        const { user, setTokens } = useAdminAuthStore.getState();
+        // Déconnexion pendant le renouvellement : la session n'est pas réinstallée et celle que ce
+        // renouvellement vient d'ouvrir est fermée côté serveur (avant : retour connecté après
+        // avoir cliqué sur « Déconnexion »).
+        if (!user) {
+          void axios.post(`${getActiveApiBaseUrl()}/auth/logout`, {}, {
+            timeout: WRITE_TIMEOUT_MS,
+            withCredentials: true,
+            headers: { ...COOKIE_MODE_HEADERS, Authorization: `Bearer ${accessToken}` },
+          }).catch(() => { /* fermeture au mieux */ });
+          throw Object.assign(new Error('Session terminée'), { response: { status: 401 } });
+        }
+        setTokens(accessToken, null, user);
+        return accessToken;
+      })
+      .finally(() => {
+        refreshPromise = null;
+      });
+  }
+  return refreshPromise;
+}
+
+/**
+ * Au chargement de l'administration : utilisateur connu mais aucun jeton en mémoire (le jeton
+ * n'est plus stocké) -> jeton redemandé par le cookie. Refus du serveur -> connexion ;
+ * serveur injoignable -> session conservée, la prochaine requête réessaiera.
+ */
+export async function restoreAdminSession(): Promise<void> {
+  const { user, accessToken } = useAdminAuthStore.getState();
+  if (!user || accessToken) return;
+  try {
+    await refreshAdminSession();
+  } catch (error) {
+    if (shouldLogoutAfterRefreshError(error)) endAdminSession(SESSION_EXPIRED_NOTICE);
+  }
+}
+
 const api = axios.create({
   baseURL: getActiveApiBaseUrl(),
   timeout: READ_TIMEOUT_MS,
+  withCredentials: true,
 });
 
 api.interceptors.request.use((config: RetryableRequestConfig) => {
   const token = useAdminAuthStore.getState().accessToken;
   if (token) config.headers.Authorization = `Bearer ${token}`;
   config.headers['X-Admin-Request'] = '1';
+  config.headers['X-Auth-Mode'] = 'cookie';
   config.baseURL = getActiveApiBaseUrl();
   if (!isIdempotentRequest(config.method) && config.timeout === READ_TIMEOUT_MS) {
     config.timeout = WRITE_TIMEOUT_MS;
@@ -169,47 +278,38 @@ api.interceptors.response.use(
       return Promise.reject(error);
     }
 
+    // Session fermée par le serveur (déconnexion forcée, mot de passe réinitialisé, membre retiré) :
+    // aucun renouvellement, retour immédiat à la connexion (A-D13 ; avant : jusqu'à 15 minutes).
+    if (error.response?.status === 401 && errorCode(error) === 'SESSION_REVOKED') {
+      endAdminSession(SESSION_CLOSED_NOTICE);
+      return Promise.reject(error);
+    }
+    // Compte suspendu ou banni pendant la session : même chose, avec le motif du serveur.
+    if (error.response?.status === 403 && ACCOUNT_BLOCKED_CODES.has(errorCode(error) ?? '')) {
+      const serverMessage = (error.response.data as { error?: unknown } | undefined)?.error;
+      endAdminSession(typeof serverMessage === 'string' && serverMessage.trim() ? serverMessage : SESSION_CLOSED_NOTICE);
+      return Promise.reject(error);
+    }
+
     if (error.response?.status === 401 && !originalRequest._retry) {
       originalRequest._retry = true;
-      const { refreshToken, user, setTokens, logout } = useAdminAuthStore.getState();
+      const { user } = useAdminAuthStore.getState();
 
-      const forceLogout = () => {
-        logout();
-        if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
-          window.location.href = '/login';
-        }
-      };
-
-      if (!refreshToken || !user) {
-        forceLogout();
+      if (!user) {
+        endAdminSession();
         return Promise.reject(error);
       }
 
       // Plusieurs requêtes expirées en même temps (ex. tableau de bord) : un seul
       // renouvellement, partagé ; les autres l'attendent au lieu de déconnecter.
-      if (!refreshPromise) {
-        refreshPromise = axios.post(
-          `${getActiveApiBaseUrl()}/auth/refresh-token`,
-          { refreshToken },
-          { headers: { 'X-Admin-Request': '1' }, timeout: WRITE_TIMEOUT_MS },
-        ).then(({ data }) => {
-          if (!data?.accessToken || !data?.refreshToken) {
-            throw Object.assign(new Error('Session expirée'), { response: { status: 401 } });
-          }
-          setTokens(data.accessToken, data.refreshToken, user);
-          return data.accessToken as string;
-        }).finally(() => {
-          refreshPromise = null;
-        });
-      }
       try {
-        const accessToken = await refreshPromise;
+        const accessToken = await refreshAdminSession();
         originalRequest.headers.Authorization = `Bearer ${accessToken}`;
         originalRequest.baseURL = getActiveApiBaseUrl();
         return api(originalRequest);
       } catch (refreshError) {
         // Session refusée (401/403) → déconnexion ; serveur en réveil ou réseau coupé → session conservée.
-        if (shouldLogoutAfterRefreshError(refreshError)) forceLogout();
+        if (shouldLogoutAfterRefreshError(refreshError)) endAdminSession();
         return Promise.reject(refreshError);
       }
     }

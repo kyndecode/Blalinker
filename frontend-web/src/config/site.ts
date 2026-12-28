@@ -11,6 +11,18 @@
  */
 const env = import.meta.env as Record<string, string | undefined>;
 
+/**
+ * Nom de marque affiché (titres, textes, logo, pied de page) : source unique, injectée dans les
+ * traductions par la variable {{brand}} (i18n/index.ts). « Blalinker », identique au domaine et à
+ * l'adresse e-mail (MARQUE-01, UX-10). Choix RÉVERSIBLE, à confirmer par le propriétaire :
+ * revenir à « BLA Services » = modifier cette ligne, plus index.html et public/site.webmanifest
+ * (fichiers statiques, lus avant le JavaScript).
+ */
+export const BRAND_NAME = 'Blalinker';
+
+/** Adresse publique du site (canonique, Open Graph). */
+export const SITE_URL = 'https://www.blalinker.com';
+
 function clean(value: string | undefined): string | undefined {
   const v = value?.trim();
   return v ? v : undefined;

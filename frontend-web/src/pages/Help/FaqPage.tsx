@@ -27,7 +27,6 @@ export default function FaqPage() {
     queryKey: ['site-faq', locale],
     queryFn: () => api.get('/site/faq', { params: { locale } }).then((r) => (Array.isArray(r.data?.items) ? r.data.items : [])),
     staleTime: 5 * 60_000,
-    retry: 1,
   });
   const items = managed && managed.length > 0
     ? managed.map((item) => ({ id: item.id, question: item.question, answer: item.answer, markdown: true }))

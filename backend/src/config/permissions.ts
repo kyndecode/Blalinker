@@ -41,6 +41,13 @@ export const ROLE_PRESETS: Record<string, Permission[]> = {
     P.REPORTS_HANDLE, P.CONTACTS_HANDLE, P.CATEGORIES_MANAGE, P.STATS_READ,
     P.EXPORTS_RUN, P.AUDIT_READ, P.CONTENT_MANAGE, P.SETTINGS_MANAGE,
   ],
+  // OPS_MANAGER : opérations courantes, sans les droits réservés au super-administrateur
+  // (admins.manage, payments.refund, settings.manage).
+  ops_manager: [
+    P.USERS_READ, P.USERS_SUSPEND, P.PROVIDERS_READ, P.PROVIDERS_VERIFY,
+    P.BOOKINGS_READ, P.PAYMENTS_READ, P.REVIEWS_MODERATE, P.REPORTS_HANDLE,
+    P.CONTACTS_HANDLE, P.CATEGORIES_MANAGE, P.STATS_READ, P.EXPORTS_RUN, P.AUDIT_READ,
+  ],
   manager: [
     P.USERS_READ, P.PROVIDERS_READ, P.BOOKINGS_READ, P.PAYMENTS_READ,
     P.REVIEWS_MODERATE, P.REPORTS_HANDLE, P.CONTACTS_HANDLE, P.STATS_READ, P.EXPORTS_RUN,
@@ -62,6 +69,7 @@ export const ROLE_PRESETS: Record<string, Permission[]> = {
 
 export const ROLE_LABELS: Record<string, string> = {
   admin: 'Administrateur',
+  ops_manager: 'Responsable des opérations',
   manager: 'Manager',
   support_manager: 'Responsable Support',
   kyc_manager: 'Responsable KYC',
@@ -74,6 +82,12 @@ export const ROLE_LABELS: Record<string, string> = {
   commercial: 'Commercial',
   auditor: 'Lecture seule (Auditeur)',
 };
+
+/**
+ * Rôles principaux de l'équipe, proposés en premier : OPS_MANAGER, SUPPORT, MODERATOR
+ * (les autres prédéfinis restent disponibles ; SUPER_ADMIN = rôle de compte, jamais par invitation).
+ */
+export const TEAM_MAIN_PRESETS = ['ops_manager', 'support_manager', 'moderator'] as const;
 
 /** Retourne l'ensemble de permissions d'un preset (ou [] si inconnu). */
 export function presetPermissions(preset: string): Permission[] {

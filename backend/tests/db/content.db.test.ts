@@ -108,7 +108,8 @@ describeDb('PostgreSQL réel — contenus administrables (lot 2)', () => {
       expect(created.body.status).toBe('draft');
       pageId = created.body.id;
 
-      expect((await request(app).get(api(`/site/pages/${slug}?locale=fr`))).status).toBe(404);
+      // Aucune page publiée : 204 (le site affiche son texte intégré, sans erreur en console).
+      expect((await request(app).get(api(`/site/pages/${slug}?locale=fr`))).status).toBe(204);
 
       const published = await request(app).put(api(`/admin/content/pages/${pageId}`)).set(auth(ids.editor)).send({ status: 'published' });
       expect(published.status).toBe(200);
@@ -119,7 +120,7 @@ describeDb('PostgreSQL réel — contenus administrables (lot 2)', () => {
       expect(pub.body).toMatchObject({ slug, title: 'Mentions de test', locale: 'fr' });
       expect(pub.body).not.toHaveProperty('updatedById');
       expect(pub.body).not.toHaveProperty('status');
-      expect((await request(app).get(api(`/site/pages/${slug}?locale=en`))).status).toBe(404);
+      expect((await request(app).get(api(`/site/pages/${slug}?locale=en`))).status).toBe(204);
     });
 
     it('validation : doublon slug+langue 409, champ inconnu 422, slug invalide 422', async () => {
@@ -135,7 +136,9 @@ describeDb('PostgreSQL réel — contenus administrables (lot 2)', () => {
 
     it('dépublication puis suppression : contenu conservé dans le journal d’audit', async () => {
       await request(app).put(api(`/admin/content/pages/${pageId}`)).set(auth(ids.editor)).send({ status: 'unpublished' });
-      expect((await request(app).get(api(`/site/pages/${slug}`))).status).toBe(404);
+      expect((await request(app).get(api(`/site/pages/${slug}`))).status).toBe(204);
+      // Adresse de page invalide : toujours 404.
+      expect((await request(app).get(api('/site/pages/..%2Fetc'))).status).toBe(404);
       const del = await request(app).delete(api(`/admin/content/pages/${pageId}`)).set(auth(ids.editor));
       expect(del.status).toBe(200);
       const audit = await prisma.auditLog.findFirst({ where: { action: 'admin.content.page.delete', entityId: pageId } });

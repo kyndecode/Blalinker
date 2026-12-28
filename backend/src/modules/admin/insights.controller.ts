@@ -6,6 +6,8 @@ import { logger } from '../../config/logger';
 import { PERMISSIONS as P } from '../../config/permissions';
 import { auditFromReq } from '../../utils/audit.util';
 import { notifyUser } from '../notifications/notifications.service';
+import { KYC_STATUSES, userKycWhere } from '../../utils/kyc.util';
+import { bookingServiceTitle } from '../../utils/bookingServiceTitle.util';
 
 const DAY = 24 * 3600_000;
 
@@ -57,16 +59,52 @@ export function bookingWhere(q: Record<string, unknown>): Prisma.BookingWhereInp
         { client: { profile: { is: { lastName: { contains: search, mode: 'insensitive' } } } } },
         { provider: { profile: { is: { lastName: { contains: search, mode: 'insensitive' } } } } },
         { service: { is: { title: { contains: search, mode: 'insensitive' } } } },
+        { serviceTitle: { contains: search, mode: 'insensitive' } },
       ],
     } : {}),
   };
 }
 
+/**
+ * Début d'un identifiant (référence affichée : 8 premiers caractères, ou identifiant complet) en
+ * intervalle [début000…, débutfff…] : les identifiants sont des UUID (pas de recherche « commence
+ * par » sur ce type), comparés dans l'ordre de leur forme hexadécimale. 6 caractères minimum.
+ */
+export function uuidPrefixRange(value: string): { gte: string; lte: string } | undefined {
+  const hex = value.trim().toLowerCase().replace(/-/g, '');
+  if (!/^[0-9a-f]{6,32}$/.test(hex)) return undefined;
+  const fmt = (h: string) => `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+  return { gte: fmt(hex.padEnd(32, '0')), lte: fmt(hex.padEnd(32, 'f')) };
+}
+
+/** Personne d'une transaction (client qui paie, prestataire payé) : e-mail, téléphone, nom. */
+function personMatch(search: string): Prisma.UserWhereInput[] {
+  return [
+    { email: { contains: search, mode: 'insensitive' } },
+    { phone: { contains: search } },
+    { profile: { is: { firstName: { contains: search, mode: 'insensitive' } } } },
+    { profile: { is: { lastName: { contains: search, mode: 'insensitive' } } } },
+  ];
+}
+
 export function transactionWhere(q: Record<string, unknown>): Prisma.TransactionWhereInput {
+  const search = text(q.search);
+  const ref = search ? uuidPrefixRange(search) : undefined;
   return {
     ...(isOneOf(TX_STATUSES, q.status) ? { status: q.status } : {}),
     ...(isOneOf(TX_METHODS, q.method) ? { method: q.method } : {}),
     ...(dateRange(q) ? { createdAt: dateRange(q) } : {}),
+    // E6 (A-D11) : client, prestataire (dont nom commercial), référence de la réservation ou de
+    // la transaction (début affiché ou complet), référence du paiement.
+    ...(search ? {
+      OR: [
+        ...personMatch(search).map((p) => ({ payer: p })),
+        ...personMatch(search).map((p) => ({ payee: p })),
+        { payee: { providerProfile: { is: { businessName: { contains: search, mode: 'insensitive' } } } } },
+        { externalRef: { contains: search, mode: 'insensitive' } },
+        ...(ref ? [{ id: ref }, { bookingId: ref }] : []),
+      ],
+    } : {}),
   };
 }
 
@@ -78,6 +116,8 @@ export function userWhere(q: Record<string, unknown>, role?: 'client' | 'provide
     ...(r ? { role: r } : { role: { in: ['client', 'provider'] } }),
     ...(isOneOf(USER_STATUSES, q.status) ? { status: q.status } : {}),
     ...(q.verified === 'true' ? { profile: { is: { idVerified: true } } } : q.verified === 'false' ? { profile: { is: { idVerified: false } } } : {}),
+    // État de la pièce d'identité (A-D2) : « pending » = pièces à traiter par l'équipe KYC.
+    ...(isOneOf(KYC_STATUSES, q.kyc) ? { AND: [userKycWhere(q.kyc)] } : {}),
     ...(dateRange(q) ? { createdAt: dateRange(q) } : {}),
     ...(search ? {
       OR: [
@@ -146,13 +186,13 @@ export const EXPORT_DATASETS: Record<string, Dataset> = {
     load: async (q) => (await prisma.booking.findMany({
       where: bookingWhere(q), orderBy: { createdAt: 'desc' }, take: EXPORT_MAX_ROWS + 1,
       select: {
-        id: true, status: true, amount: true, currency: true, scheduledAt: true, createdAt: true,
+        id: true, status: true, amount: true, currency: true, scheduledAt: true, createdAt: true, serviceTitle: true,
         service: { select: { title: true } },
         client: { select: { profile: { select: { firstName: true, lastName: true } } } },
         provider: { select: { profile: { select: { firstName: true, lastName: true } } } },
         transaction: { select: { status: true } },
       },
-    })).map((b) => [b.id, b.status, b.service?.title, name(b.client.profile), name(b.provider.profile), b.amount, b.currency, b.scheduledAt, b.createdAt, b.transaction?.status]),
+    })).map((b) => [b.id, b.status, bookingServiceTitle(b), name(b.client.profile), name(b.provider.profile), b.amount, b.currency, b.scheduledAt, b.createdAt, b.transaction?.status]),
   },
   transactions: {
     permission: P.PAYMENTS_READ,
@@ -353,7 +393,7 @@ export const insightsController = {
       for (const r of targets) {
         await notifyUser(r.reviewerId, action === 'approve'
           ? { type: 'review.published', title: 'Votre avis est publié', body: 'Merci pour votre retour.', link: '/dashboard' }
-          : { type: 'review.rejected', title: 'Avis non publié', body: `Votre avis n’a pas été publié : ${reason}`, link: '/dashboard' });
+          : { type: 'review.rejected', title: 'Avis non publié', body: `Votre avis n’a pas été publié : ${reason}`, link: '/dashboard', data: { reason: reason ?? null } });
       }
       return res.json({ updated: targets.length, skipped: ids.length - targets.length });
     } catch (err) {

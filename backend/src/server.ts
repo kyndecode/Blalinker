@@ -10,6 +10,7 @@ import { logger } from './config/logger';
 import { prisma } from './config/database';
 import { redis } from './config/redis';
 import { ensureBootstrapAdmin } from './config/bootstrapAdmin';
+import { ensureDefaultCategories } from './config/defaultCategories';
 import { isEmailConfigured } from './config/email';
 import { isSmsConfigured } from './utils/sms.util';
 import { registerSocketHandlers } from './realtime/socketHandlers';
@@ -77,19 +78,9 @@ async function ensureSystemData() {
   // existe déjà (voir config/bootstrapAdmin.ts).
   await ensureBootstrapAdmin();
 
-  const categoriesCount = await prisma.category.count();
-  if (categoriesCount === 0) {
-    await prisma.category.createMany({
-      data: [
-        { name: 'Batiment & Travaux', slug: 'batiment', isActive: true, sortOrder: 1, iconUrl: 'building' },
-        { name: 'Transport & Deplacement', slug: 'transport', isActive: true, sortOrder: 2, iconUrl: 'transport' },
-        { name: 'Beaute & Bien-etre', slug: 'beaute', isActive: true, sortOrder: 3, iconUrl: 'beauty' },
-        { name: 'Informatique & Digital', slug: 'numerique', isActive: true, sortOrder: 4, iconUrl: 'digital' },
-      ],
-      skipDuplicates: true,
-    });
-    logger.info('Categories minimales bootstrap creees');
-  }
+  // Base vide uniquement : une base qui a déjà des catégories n'est jamais modifiée.
+  const created = await ensureDefaultCategories(prisma);
+  if (created > 0) logger.info(`Catégories par défaut créées : ${created}`);
 }
 
 // Graceful shutdown

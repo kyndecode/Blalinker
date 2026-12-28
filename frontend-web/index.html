@@ -3,56 +3,79 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="BLA met en relation clients et prestataires de services (plomberie, électricité, ménage, beauté…) près de chez vous, partout en Afrique. Réservation et paiement Mobile Money sécurisés." />
+    <meta name="description" content="Trouvez près de chez vous un prestataire vérifié (plomberie, électricité, ménage, beauté…), réservez en ligne et payez en Mobile Money, partout en Afrique." />
     <meta name="robots" content="index, follow" />
-    <link rel="canonical" href="https://www.blalinker.com" />
+    <!-- Canonique, adresse Open Graph, titre et description propres à chaque page et à la langue : posés par
+         MetaManager. Ce HTML statique (lu par les robots sans JavaScript) reste en français. -->
     <meta name="theme-color" content="#22c55e" />
 
     <!-- Open Graph -->
-    <meta property="og:url" content="https://www.blalinker.com" />
     <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="BLA Services" />
-    <meta property="og:title" content="BLA Services : trouvez un prestataire de services près de chez vous" />
-    <meta property="og:description" content="Plombiers, électriciens, coiffeurs, ménage… Réservez un prestataire vérifié et payez en Mobile Money, partout en Afrique." />
+    <meta property="og:site_name" content="Blalinker" />
+    <meta property="og:title" content="Blalinker : services à domicile partout en Afrique" />
+    <meta property="og:description" content="Trouvez près de chez vous un prestataire vérifié (plomberie, électricité, ménage, beauté…), réservez en ligne et payez en Mobile Money, partout en Afrique." />
     <meta property="og:image" content="https://www.blalinker.com/og-image.png" />
     <meta property="og:locale" content="fr_FR" />
+    <meta property="og:locale:alternate" content="en_GB" />
 
     <!-- Twitter Card -->
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="BLA Services : services à domicile" />
-    <meta name="twitter:description" content="Réservez un prestataire de services vérifié près de chez vous et payez en Mobile Money." />
+    <meta name="twitter:title" content="Blalinker : services à domicile partout en Afrique" />
+    <meta name="twitter:description" content="Trouvez près de chez vous un prestataire vérifié (plomberie, électricité, ménage, beauté…), réservez en ligne et payez en Mobile Money, partout en Afrique." />
     <meta name="twitter:image" content="https://www.blalinker.com/og-image.png" />
 
     <link rel="icon" href="/favicon.ico" sizes="48x48" />
     <link rel="icon" type="image/svg+xml" href="/bla-icon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
+    <!-- Connexion à l'API ouverte pendant le chargement du JavaScript (PERF-09). Sans attribut
+         crossorigin : les appels à l'API envoient les cookies, ils réutilisent cette connexion. -->
+    <link rel="preconnect" href="https://api.blalinker.com" />
+    <!-- Police Inter : demandée une seule fois, ici (plus d'@import bloquant dans le CSS). -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-    <title>BLA Services : services à domicile partout en Afrique</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <!-- Coquille affichée avant le JavaScript (remplacée par l'application au démarrage). -->
+    <style>
+      .boot-shell { min-height: 100vh; background: #fff; }
+      .boot-shell__bar { height: 64px; background: #1a2744; display: flex; align-items: center; padding: 0 16px; }
+      .boot-shell__brand { color: #fff; font: 700 20px/1 Inter, system-ui, sans-serif; letter-spacing: .01em; }
+      @media (prefers-color-scheme: dark) { .boot-shell { background: #030712; } }
+    </style>
+    <title>Blalinker : services à domicile partout en Afrique</title>
 
     <!-- Données structurées Schema.org -->
     <script type="application/ld+json">
-    {
-      "@context": "https://schema.org",
-      "@type": "Organization",
-      "name": "BLA Services",
-      "url": "https://www.blalinker.com",
-      "logo": "https://www.blalinker.com/bla-icon.svg",
-      "description": "Plateforme de mise en relation entre clients et prestataires de services, partout en Afrique.",
-      "areaServed": { "@type": "Continent", "name": "Afrique" },
-      "contactPoint": {
-        "@type": "ContactPoint",
-        "telephone": "+225-07-20-33-39-97",
-        "contactType": "customer support",
-        "availableLanguage": ["French", "English"]
+    [
+      {
+        "@context": "https://schema.org",
+        "@type": "Organization",
+        "name": "Blalinker",
+        "alternateName": "BLA Services",
+        "url": "https://www.blalinker.com",
+        "logo": "https://www.blalinker.com/icon-512.png",
+        "description": "Plateforme de mise en relation entre clients et prestataires de services, partout en Afrique.",
+        "areaServed": { "@type": "Continent", "name": "Africa" },
+        "contactPoint": {
+          "@type": "ContactPoint",
+          "telephone": "+225-07-20-33-39-97",
+          "contactType": "customer support",
+          "availableLanguage": ["French", "English"]
+        }
+      },
+      {
+        "@context": "https://schema.org",
+        "@type": "WebSite",
+        "name": "Blalinker",
+        "alternateName": "BLA Services",
+        "url": "https://www.blalinker.com/",
+        "inLanguage": ["fr", "en"]
       }
-    }
+    ]
     </script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div class="boot-shell" aria-hidden="true"><div class="boot-shell__bar"><span class="boot-shell__brand">Blalinker</span></div></div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

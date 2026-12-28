@@ -21,6 +21,11 @@ export const reportStatusValues = ['pending', 'reviewed', 'resolved', 'dismissed
 
 export const resolveReportSchema = z.object({
   status: z.enum(reportStatusValues, { error: 'Statut invalide' }).default('resolved'),
+  // Motif communiqué à l'auteur ; obligatoire pour « classer sans suite » (A-D8).
+  reason: z.string({ error: 'Motif invalide' }).trim().max(500, 'Motif trop long (500 caractères maximum)').optional(),
+}).refine((v) => v.status !== 'dismissed' || (v.reason !== undefined && v.reason.length >= 5), {
+  message: 'Indiquez le motif communiqué à l’auteur du signalement (5 caractères minimum).',
+  path: ['reason'],
 });
 export type ResolveReportInput = z.infer<typeof resolveReportSchema>;
 

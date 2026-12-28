@@ -54,7 +54,7 @@ describe('connexion admin — application d’authentification (TOTP)', () => {
     expect(await screen.findByText("Code de votre application d'authentification")).toBeInTheDocument();
 
     await user.type(screen.getByLabelText('Code à 6 chiffres'), '654321');
-    await user.click(screen.getByRole('button', { name: 'Verifier le code' }));
+    await user.click(screen.getByRole('button', { name: 'Vérifier le code' }));
 
     expect(apiMock.post).toHaveBeenLastCalledWith('/auth/login/verify-mfa', { tempToken: 't', otpCode: '654321', method: 'totp' });
     expect(await screen.findByText('PAGE TABLEAU DE BORD')).toBeInTheDocument();
@@ -75,7 +75,7 @@ describe('connexion admin — application d’authentification (TOTP)', () => {
     expect(screen.getByRole('button', { name: /Renvoyer un code \(dans \d+ s\)/ })).toBeDisabled();
 
     await user.type(screen.getByLabelText('Code à 6 chiffres'), '123456');
-    await user.click(screen.getByRole('button', { name: 'Verifier le code' }));
+    await user.click(screen.getByRole('button', { name: 'Vérifier le code' }));
     expect(apiMock.post).toHaveBeenLastCalledWith('/auth/login/verify-mfa', { tempToken: 't', otpCode: '123456', method: 'email' });
   });
 
@@ -88,7 +88,7 @@ describe('connexion admin — application d’authentification (TOTP)', () => {
     const user = await signIn();
     await user.click(await screen.findByRole('button', { name: 'Utiliser un code de récupération' }));
     await user.type(screen.getByLabelText('Code de récupération'), 'abcde-fghjk');
-    await user.click(screen.getByRole('button', { name: 'Verifier le code' }));
+    await user.click(screen.getByRole('button', { name: 'Vérifier le code' }));
 
     expect(apiMock.post).toHaveBeenLastCalledWith('/auth/login/verify-mfa', { tempToken: 't', otpCode: 'ABCDE-FGHJK', method: 'recovery' });
   });
@@ -115,7 +115,7 @@ describe('connexion admin — comportements conservés et redirections', () => {
     const user = await signIn();
     expect(await screen.findByText('Code OTP administrateur (6 chiffres)')).toBeInTheDocument();
     await user.type(screen.getByLabelText('Code à 6 chiffres'), '123456');
-    await user.click(screen.getByRole('button', { name: 'Verifier le code' }));
+    await user.click(screen.getByRole('button', { name: 'Vérifier le code' }));
 
     expect(apiMock.post).toHaveBeenLastCalledWith('/auth/login/verify-mfa', { tempToken: 't', otpCode: '123456' });
   });

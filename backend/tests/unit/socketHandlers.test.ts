@@ -16,6 +16,7 @@ jest.mock('../../src/config/database', () => ({
 jest.mock('../../src/config/redis', () => ({ redis: { get: jest.fn(), setex: jest.fn() } }));
 jest.mock('../../src/config/logger', () => ({ logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() } }));
 jest.mock('../../src/utils/jwt.util', () => ({ verifyAccessToken: jest.fn(), isTokenRevoked: jest.fn() }));
+jest.mock('../../src/utils/accessSession.util', () => ({ isAccessSessionActive: jest.fn() }));
 jest.mock('../../src/modules/bookings/bookings.controller', () => ({
   BOOKING_TRANSITIONS: {
     start: { from: ['accepted'], to: 'in_progress', actor: 'provider', role: 'provider' },
@@ -29,6 +30,7 @@ import type { Server } from 'socket.io';
 import { prisma } from '../../src/config/database';
 import { redis } from '../../src/config/redis';
 import { isTokenRevoked, verifyAccessToken } from '../../src/utils/jwt.util';
+import { isAccessSessionActive } from '../../src/utils/accessSession.util';
 import { runBookingTransition } from '../../src/modules/bookings/bookings.controller';
 import { authenticateSocket, registerSocketHandlers } from '../../src/realtime/socketHandlers';
 
@@ -175,10 +177,22 @@ describe('authentification de la connexion temps réel', () => {
   it('jeton valide : identité attachée', async () => {
     (isTokenRevoked as jest.Mock).mockResolvedValue(false);
     (verifyAccessToken as jest.Mock).mockReturnValue({ userId: 'u1', role: 'client', sessionId: 's' });
+    (isAccessSessionActive as jest.Mock).mockResolvedValue(true);
     const next = jest.fn();
     const socket = { handshake: { auth: { token: 't' } }, data: {} as Record<string, unknown> };
     await authenticateSocket(socket as never, next);
     expect(next).toHaveBeenCalledWith();
     expect(socket.data.user).toEqual({ userId: 'u1', role: 'client' });
+  });
+
+  it('session fermée (A-D13) : connexion refusée', async () => {
+    (isTokenRevoked as jest.Mock).mockResolvedValue(false);
+    (verifyAccessToken as jest.Mock).mockReturnValue({ userId: 'u1', role: 'client', sessionId: 's' });
+    (isAccessSessionActive as jest.Mock).mockResolvedValue(false);
+    const next = jest.fn();
+    const socket = { handshake: { auth: { token: 't' } }, data: {} as Record<string, unknown> };
+    await authenticateSocket(socket as never, next);
+    expect(next).toHaveBeenCalledWith(expect.objectContaining({ message: 'Session terminée' }));
+    expect(socket.data.user).toBeUndefined();
   });
 });

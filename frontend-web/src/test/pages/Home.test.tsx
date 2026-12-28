@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
@@ -106,10 +106,94 @@ describe('Accueil — contenus administrables', () => {
       '/site/settings': { values: { 'home.heroTitle': { fr: 'Des pros vérifiés près de chez vous' } } },
     });
     renderHome();
-    expect(await screen.findByRole('button', { name: /Électricité/ })).toBeInTheDocument();
-    // Les catégories intégrées contiennent aussi « Électricité » : attendre celles de l'API.
-    expect(await screen.findByText('Dépannage')).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: /Électricité/ })).toHaveAttribute('href', '/search?category=electricite');
+    // Sous-catégorie : sur la carte et en raccourci du bandeau.
+    expect((await screen.findAllByText('Dépannage')).length).toBeGreaterThan(0);
     expect(screen.queryByText(tr('home.categories.batiment.label'))).not.toBeInTheDocument();
     expect(await screen.findByRole('heading', { level: 1, name: 'Des pros vérifiés près de chez vous' })).toBeInTheDocument();
+  });
+});
+
+describe('Accueil : catégories (icônes vectorielles, libellés traduits, aucune liste inventée)', () => {
+  it('clé d’icône de l’API : icône vectorielle, jamais le mot « building » ; nom traduit par slug', async () => {
+    mockApi([], [], { '/categories': [{ id: 'c1', name: 'Batiment & Travaux', slug: 'batiment', iconUrl: 'building', children: [] }] });
+    renderHome();
+    const label = await screen.findByText(tr('home.categories.batiment.label'));
+    const card = label.closest('a, button') as HTMLElement;
+    expect(card).not.toBeNull();
+    expect(card.querySelector('svg')).not.toBeNull();
+    expect(screen.queryByText('building')).not.toBeInTheDocument();
+    expect(screen.queryByText('Batiment & Travaux')).not.toBeInTheDocument();
+  });
+
+  it('API en erreur : aucune catégorie inventée, message et bouton « Réessayer » qui relance', async () => {
+    let fail = true;
+    mockApi([], []);
+    const base = getMock.getMockImplementation()!;
+    getMock.mockImplementation((url: string) => {
+      if (url === '/categories') {
+        return fail ? NETWORK_ERROR() : Promise.resolve({ data: [{ id: 'c1', name: 'Transport', slug: 'transport', iconUrl: 'transport' }] });
+      }
+      return base(url);
+    });
+    renderHome();
+    const retry = await screen.findByRole('button', { name: tr('home.categories_retry') });
+    expect(screen.getByText(tr('home.categories_error'))).toBeInTheDocument();
+    for (const key of ['education', 'emploi', 'reparation', 'nettoyage']) {
+      expect(screen.queryByText(tr(`home.categories.${key}.label`))).not.toBeInTheDocument();
+    }
+    fail = false;
+    retry.click();
+    expect(await screen.findByText(tr('home.categories.transport.label'))).toBeInTheDocument();
+  });
+
+  it('pendant le chargement : squelette annoncé, aucune catégorie intégrée', async () => {
+    mockApi([], []);
+    const base = getMock.getMockImplementation()!;
+    getMock.mockImplementation((url: string) => (url === '/categories' ? new Promise(() => undefined) : base(url)));
+    renderHome();
+    expect(await screen.findByTestId('home-categories-loading')).toHaveAttribute('aria-busy', 'true');
+    expect(screen.queryByText(tr('home.categories.education.label'))).not.toBeInTheDocument();
+  });
+});
+
+describe('Accueil : raccourcis alignés sur les vraies catégories, liens (E2E-04, E2E-19, UX-05)', () => {
+  it('raccourcis = sous-catégories publiées, en liens vers leur catégorie ; cartes en liens', async () => {
+    mockApi([], [], { '/categories': [{ id: 'c1', name: 'Batiment & Travaux', slug: 'batiment', iconUrl: 'building', children: [
+      { id: 'c2', name: 'Plomberie', slug: 'plomberie' }, { id: 'c3', name: 'Électricité', slug: 'electricite' },
+    ] }] });
+    renderHome();
+    const chips = await screen.findByRole('navigation', { name: tr('home.quick_aria') });
+    expect(within(chips).getByRole('link', { name: 'Plomberie' })).toHaveAttribute('href', '/search?category=plomberie');
+    expect(within(chips).getByRole('link', { name: 'Électricité' })).toHaveAttribute('href', '/search?category=electricite');
+    expect(screen.queryByText(tr('home.quick.ac'))).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: new RegExp(tr('home.categories.batiment.label')) })).toHaveAttribute('href', '/search?category=batiment');
+  });
+
+  it('aucune sous-catégorie publiée : aucun raccourci (plus de « Climatisation » qui mène à 0 résultat)', async () => {
+    mockApi([], [], { '/categories': [{ id: 'c1', name: 'Transport', slug: 'transport', iconUrl: 'transport', children: [] }] });
+    renderHome();
+    await screen.findByText(tr('home.categories.transport.label'));
+    expect(screen.queryByRole('navigation', { name: tr('home.quick_aria') })).not.toBeInTheDocument();
+    for (const k of ['plumber', 'electrician', 'carpenter', 'ac']) expect(screen.queryByText(tr(`home.quick.${k}`))).not.toBeInTheDocument();
+  });
+});
+
+describe('Accueil : contraste du haut de page (UX-09)', () => {
+  // Fond en dégradé : axe ne conclut pas. Calcul manuel sur green-700 (vert le plus clair) :
+  // blanc 70 % sur bg-white/10 = 2,87:1 ; blanc plein sur bg-white/10 = 4,17:1 (insuffisant en
+  // 12 px) ; blanc plein directement sur le vert = 5,01:1. Couleurs du site conservées : aucune
+  // nouvelle teinte, seul le voile blanc qui éclaircissait le fond est retiré.
+  it('pastille et raccourcis : texte blanc plein sur le vert du site, sans voile blanc', async () => {
+    mockApi([], [], { '/categories': [{ id: 'c1', name: 'Batiment & Travaux', slug: 'batiment', iconUrl: 'building', children: [
+      { id: 'c2', name: 'Plomberie', slug: 'plomberie' },
+    ] }] });
+    renderHome();
+    const chips = await screen.findByRole('navigation', { name: tr('home.quick_aria') });
+    const pill = screen.getByTestId('home-countries');
+    for (const el of [pill, within(chips).getByRole('link', { name: 'Plomberie' })]) {
+      expect(el.className).toMatch(/(^|\s)text-white(\s|$)/);
+      expect(el.className).not.toMatch(/text-white\/(60|70|80)|(^|\s)bg-white\/10|bg-black/);
+    }
   });
 });

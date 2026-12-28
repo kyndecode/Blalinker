@@ -5,6 +5,9 @@ import { authenticate, requireAdmin, requirePermission, adminRateLimit, requireA
 import { validate } from '../../middlewares/validate.middleware';
 import { updateContactStatusSchema } from '../contact/contact.schemas';
 import { createAdminSchema, updateAdminSchema, resetAdminPasswordSchema } from './team.schemas';
+import { invitationsController } from './invitations.controller';
+import { createInvitationSchema } from './invitations.schemas';
+import { dedicatedLimiter } from '../../middlewares/security.middleware';
 import {
   createCategorySchema,
   rejectReviewSchema,
@@ -85,6 +88,20 @@ router.get('/audit', requirePermission(P.AUDIT_READ), teamController.auditLog);
 
 // ─── Gestion de l'équipe admin (RBAC) ─────────────────────────
 router.get('/team/meta', requirePermission(P.ADMINS_MANAGE), teamController.meta);
+
+// Invitations (usage unique, 48 h, révocables) : 20 créations ou renvois par heure et par membre.
+const invitationLimiter = dedicatedLimiter({
+  prefix: 'rl:invite-create:',
+  windowMs: 60 * 60 * 1000,
+  max: 20,
+  keyGenerator: (req) => req.user?.id ?? req.ip ?? 'inconnu',
+  code: 'INVITATION_RATE_LIMIT',
+  message: 'Trop d’invitations envoyées en peu de temps. Réessayez dans une heure.',
+});
+router.get('/team/invitations', requirePermission(P.ADMINS_MANAGE), invitationsController.list);
+router.post('/team/invitations', requirePermission(P.ADMINS_MANAGE), invitationLimiter, validate(createInvitationSchema), invitationsController.create);
+router.post('/team/invitations/:id/revoke', requirePermission(P.ADMINS_MANAGE), invitationsController.revoke);
+router.post('/team/invitations/:id/resend', requirePermission(P.ADMINS_MANAGE), invitationLimiter, invitationsController.resend);
 router.get('/team',      requirePermission(P.ADMINS_MANAGE), teamController.list);
 router.post('/team',     requirePermission(P.ADMINS_MANAGE), validate(createAdminSchema), teamController.create);
 router.patch('/team/:id', requirePermission(P.ADMINS_MANAGE), validate(updateAdminSchema), teamController.update);

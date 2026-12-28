@@ -21,6 +21,9 @@ import { contactLabels } from '../contact/contact.controller';
 import { notifyUser, notifyUsers } from '../notifications/notifications.service';
 import { bookingWhere, sortOrder, transactionWhere, userWhere } from './insights.controller';
 import { isCloudinaryConfigured, parseCloudinaryUrl, signedDownloadUrl } from '../../config/cloudinary';
+import { disconnectUser } from '../../realtime/socketRegistry';
+import { KYC_TO_REVIEW_WHERE, kycStatusOf } from '../../utils/kyc.util';
+import { withRecordedServiceTitle } from '../../utils/bookingServiceTitle.util';
 
 type ContactRequestStatus = 'new' | 'read' | 'answered' | 'done' | 'closed';
 
@@ -59,9 +62,9 @@ const OPEN_CONTACT_STATUSES: ContactRequestStatus[] = ['new', 'read', 'answered'
 const CONTACT_STATUS_LABELS: Record<ContactRequestStatus, string> = {
   new: 'Nouveau',
   read: 'Lu',
-  answered: 'Repondu',
-  done: 'Termine',
-  closed: 'Cloture',
+  answered: 'Répondu',
+  done: 'Terminé',
+  closed: 'Clôturé',
 };
 
 function getContactStatusLabel(status: ContactRequestStatus): string {
@@ -147,7 +150,9 @@ export const adminController = {
         prisma.booking.count({ where: { createdAt: { gte: startOfDay } } }),
         prisma.booking.count({ where: { status: { in: ['pending', 'accepted', 'in_progress'] } } }),
         prisma.booking.count({ where: { status: { in: ['completed', 'validated'] } } }),
-        prisma.profile.count({ where: { idVerified: false, idCardUrl: { not: null } } }),
+        // Pièces à traiter : prestataires non supprimés, en attente ou actifs, pièce ni validée
+        // ni refusée (A-D2 : auparavant, pièces refusées, comptes supprimés et clients comptés).
+        prisma.user.count({ where: KYC_TO_REVIEW_WHERE }),
         prisma.report.count({ where: { status: 'pending' } }),
         prisma.review.count({ where: { isApproved: false, isFlagged: false } }),
         contactRequestModel.count({ where: { status: { in: OPEN_CONTACT_STATUSES } } }),
@@ -254,13 +259,23 @@ export const adminController = {
           orderBy: sortOrder(req.query.sort, ['createdAt', 'lastLoginAt'] as const, 'createdAt'),
           select: {
             ...adminUserScalarSelect,
-            profile: { select: { firstName: true, lastName: true, avatarUrl: true, idVerified: true } },
+            profile: { select: { firstName: true, lastName: true, avatarUrl: true, idVerified: true, idCardUrl: true, idRejectedAt: true } },
           },
         }),
         prisma.user.count({ where }),
       ]);
 
-      res.json(paginate(users, total, { page, limit }));
+      // L'adresse de la pièce n'est jamais renvoyée : seulement son état (A-D2).
+      const rows = users.map(({ profile, ...user }) => ({
+        ...user,
+        profile: profile
+          ? {
+            firstName: profile.firstName, lastName: profile.lastName, avatarUrl: profile.avatarUrl,
+            idVerified: profile.idVerified, kycStatus: kycStatusOf(profile),
+          }
+          : null,
+      }));
+      res.json(paginate(rows, total, { page, limit }));
     } catch {
       return res.status(500).json({ error: 'Erreur serveur' });
     }
@@ -282,27 +297,36 @@ export const adminController = {
           orderBy: sortOrder(req.query.sort, ['createdAt', 'lastLoginAt'] as const, 'createdAt'),
           select: {
             ...adminUserScalarSelect,
-            profile: { select: { firstName: true, lastName: true, city: true, idVerified: true } },
+            profile: {
+              select: {
+                firstName: true, lastName: true, city: true, idVerified: true,
+                idCardUrl: true, idRejectedAt: true, idRejectionReason: true,
+              },
+            },
             providerProfile: { select: { isAvailable: true, ratingAverage: true, ratingCount: true, completedJobs: true } },
           },
         }),
         prisma.user.count({ where }),
       ]);
 
-      const rows = providers.map((provider) => ({
-        id: provider.id,
-        user: {
-          email: provider.email,
-          phone: provider.phone,
-        },
-        firstName: provider.profile?.firstName ?? '',
-        lastName: provider.profile?.lastName ?? '',
-        city: provider.profile?.city ?? null,
-        isVerified: provider.profile?.idVerified ?? false,
-        isAvailable: provider.providerProfile?.isAvailable ?? false,
-        ratingAverage: Number(provider.providerProfile?.ratingAverage ?? 0),
-        ratingCount: provider.providerProfile?.ratingCount ?? 0,
-        createdAt: provider.createdAt,
+      // A-D1 : même forme imbriquée que GET /admin/users (celle que lit l'écran Prestataires) ;
+      // la pièce d'identité n'est décrite que par son état, jamais par son adresse.
+      const rows = providers.map(({ profile, providerProfile, ...user }) => ({
+        ...user,
+        profile: profile
+          ? {
+            firstName: profile.firstName,
+            lastName: profile.lastName,
+            city: profile.city,
+            idVerified: profile.idVerified,
+            kycStatus: kycStatusOf(profile),
+            idRejectedAt: profile.idRejectedAt,
+            idRejectionReason: profile.idRejectionReason,
+          }
+          : null,
+        providerProfile: providerProfile
+          ? { ...providerProfile, ratingAverage: Number(providerProfile.ratingAverage ?? 0) }
+          : null,
       }));
 
       return res.json(paginate(rows, total, { page, limit }));
@@ -337,7 +361,7 @@ export const adminController = {
         prisma.booking.count({ where }),
       ]);
 
-      const rows = bookings.map((booking) => ({
+      const rows = bookings.map(withRecordedServiceTitle).map((booking) => ({
         ...booking,
         client: {
           ...booking.client,
@@ -385,7 +409,7 @@ export const adminController = {
           include: {
             reviewer: { select: adminPersonSelect },
             reviewed: { select: adminPersonSelect },
-            booking: { select: { id: true, status: true, service: { select: { title: true } } } },
+            booking: { select: { id: true, status: true, serviceTitle: true, service: { select: { title: true } } } },
           },
         }),
         prisma.review.count({ where }),
@@ -393,6 +417,7 @@ export const adminController = {
 
       const rows = reviews.map((review) => ({
         ...review,
+        booking: withRecordedServiceTitle(review.booking),
         moderation: review.isApproved && !review.isFlagged ? 'published' : review.isFlagged ? 'rejected' : 'pending',
         client: {
           email: review.reviewer.email,
@@ -434,7 +459,11 @@ export const adminController = {
       // L'URL du document n'est jamais renvoyée : consultation via /id-document (lien signé, journalisé).
       const hidden: readonly string[] = canSeeKyc ? ['idCardUrl'] : KYC_PROFILE_FIELDS;
       const profile = user.profile
-        ? { ...Object.fromEntries(Object.entries(user.profile).filter(([k]) => !hidden.includes(k))), hasIdDocument }
+        ? {
+          ...Object.fromEntries(Object.entries(user.profile).filter(([k]) => !hidden.includes(k))),
+          hasIdDocument,
+          kycStatus: kycStatusOf(user.profile),
+        }
         : null;
       res.json({ ...user, profile });
     } catch {
@@ -474,6 +503,7 @@ export const adminController = {
         prisma.user.update({ where: { id }, data: { status } }),
         ...(revokeSessions ? [prisma.userSession.deleteMany({ where: { userId: id } })] : []),
       ]);
+      if (revokeSessions) disconnectUser(id);
       await auditFromReq(req, 'admin.user.status', {
         entity: 'user',
         entityId: id,
@@ -497,7 +527,7 @@ export const adminController = {
     try {
       const target = await prisma.user.findFirst({
         where: { id, deletedAt: null },
-        select: { id: true, role: true, status: true, profile: { select: { idCardUrl: true, idVerified: true } } },
+        select: { id: true, role: true, status: true, profile: { select: { idCardUrl: true, idVerified: true, idRejectedAt: true } } },
       });
       if (!target || !target.profile) return res.status(404).json({ error: 'Profil introuvable' });
       if (ADMIN_ROLES.includes(target.role)) {
@@ -510,21 +540,33 @@ export const adminController = {
         });
       }
 
+      // Pièce déjà refusée : plus validable tant qu'une nouvelle pièce n'a pas été déposée (A-D2).
+      if (approved && kycStatusOf(target.profile) === 'rejected') {
+        return res.status(409).json({
+          error: "Cette pièce a été refusée : attendez que le prestataire en dépose une nouvelle.",
+          code: 'ID_DOCUMENT_REJECTED',
+        });
+      }
+
       let activated = false;
       if (approved) {
         const [, activation] = await prisma.$transaction([
           prisma.profile.update({
             where: { userId: id },
-            data: { idVerified: true, idVerifiedAt: new Date(), idVerifiedBy: req.user!.id },
+            data: { idVerified: true, idVerifiedAt: new Date(), idVerifiedBy: req.user!.id, idRejectedAt: null, idRejectionReason: null },
           }),
           prisma.user.updateMany({ where: { id, status: 'pending' }, data: { status: 'active' } }),
         ]);
         activated = activation.count === 1;
       } else {
-        // Refus : l'identité n'est plus considérée comme vérifiée ; le document reste conservé.
+        // Refus : l'identité n'est plus considérée comme vérifiée ; le document reste conservé
+        // et marqué « refusé » avec son motif, jusqu'au dépôt d'une nouvelle pièce (A-D2).
         await prisma.profile.update({
           where: { userId: id },
-          data: { idVerified: false, idVerifiedAt: null, idVerifiedBy: null },
+          data: {
+            idVerified: false, idVerifiedAt: null, idVerifiedBy: null,
+            idRejectedAt: new Date(), idRejectionReason: comment ?? null,
+          },
         });
       }
       await notifyUser(id, approved
@@ -534,6 +576,7 @@ export const adminController = {
           title: 'Pièce d’identité refusée',
           body: `Votre document n’a pas pu être validé${comment ? ` : ${comment}` : '.'} Vous pouvez en envoyer un nouveau depuis votre profil.`,
           link: '/profile',
+          ...(comment ? { data: { reason: comment } } : {}),
         });
       await auditFromReq(req, 'admin.user.verify_id', {
         entity: 'user',
@@ -693,6 +736,7 @@ export const adminController = {
         title: 'Avis non publié',
         body: `Votre avis n’a pas été publié : ${reason}`,
         link: '/dashboard',
+        data: { reason },
       });
       res.json({ message: review.isApproved ? 'Avis dépublié' : 'Avis refusé' });
     } catch (err) {
@@ -758,25 +802,27 @@ export const adminController = {
   /** PATCH /admin/reports/:id (et PUT …/resolve) — changement de statut journalisé */
   async resolveReport(req: Request, res: Response) {
     const { id } = req.params;
-    const { status } = req.body as ResolveReportInput;
+    const { status, reason } = req.body as ResolveReportInput;
     try {
       const report = await prisma.report.findUnique({ where: { id }, select: { id: true, status: true, reporterId: true } });
       if (!report) return res.status(404).json({ error: 'Signalement introuvable' });
       await prisma.report.update({
         where: { id },
-        data: { status, resolvedBy: req.user!.id, resolvedAt: new Date() },
+        data: { status, resolvedBy: req.user!.id, resolvedAt: new Date(), ...(reason ? { resolutionNote: reason } : {}) },
       });
       await auditFromReq(req, 'admin.report.status', {
-        entity: 'report', entityId: id, oldData: { status: report.status }, newData: { status, result: 'success' },
+        entity: 'report', entityId: id, oldData: { status: report.status }, newData: { status, reason: reason ?? null, result: 'success' },
       });
       if ((status === 'resolved' || status === 'dismissed') && report.status !== status) {
+        const base = status === 'resolved'
+          ? 'Votre signalement a été traité par notre équipe.'
+          : 'Après examen, votre signalement a été classé sans suite.';
         await notifyUser(report.reporterId, {
           type: 'report.updated',
           title: 'Signalement traité',
-          body: status === 'resolved'
-            ? 'Votre signalement a été traité par notre équipe.'
-            : 'Après examen, votre signalement a été classé sans suite.',
+          body: reason ? `${base} Motif : ${reason}` : base,
           link: '/dashboard',
+          data: { reportId: id, status, ...(reason ? { reason } : {}) },
         });
       }
       res.json({ message: 'Signalement mis à jour', status });
@@ -832,6 +878,9 @@ export const adminController = {
 
       const paidStatus = result.booking.transaction?.status;
       const refundRequired = outcome === 'cancel' && (paidStatus === 'completed' || paidStatus === 'processing');
+      // A-D14 : seuls les fonds d'un paiement ENCAISSÉ sont libérés ; un paiement en cours le sera
+      // à sa confirmation (payments.service, _confirmPayment).
+      const fundsReleased = outcome === 'validate' && paidStatus === 'completed';
       await auditFromReq(req, 'admin.booking.resolve_dispute', {
         entity: 'booking', entityId: id,
         oldData: { status: 'disputed' },
@@ -846,10 +895,19 @@ export const adminController = {
         link: `/bookings/${id}`,
         data: { bookingId: id, outcome },
       });
+      const message = outcome === 'cancel'
+        ? 'Réservation annulée'
+        : fundsReleased
+          ? 'Mission validée : fonds libérés au prestataire'
+          : paidStatus === 'processing' || paidStatus === 'pending'
+            ? 'Mission validée. Paiement en cours : les fonds seront libérés à son encaissement'
+            : 'Mission validée';
       return res.json({
-        message: outcome === 'validate' ? 'Mission validée' : 'Réservation annulée',
+        message,
         status: outcome === 'validate' ? 'validated' : 'cancelled',
         refundRequired,
+        paymentStatus: paidStatus ?? null,
+        fundsReleased,
       });
     } catch (err) {
       logger.error('Erreur arbitrage litige', { error: err instanceof Error ? err.message : String(err) });
@@ -974,18 +1032,19 @@ export const adminController = {
 
       const subjectLabel = contactLabels.subject(updated.subject);
       const statusLabel = getContactStatusLabel(updated.status);
-      const message = `Votre demande "${subjectLabel}" est maintenant: ${statusLabel}.`;
+      const message = `Votre demande « ${subjectLabel} » est maintenant : ${statusLabel}.`;
 
       if (updated.userId) {
         await prisma.notification.create({
           data: {
             userId: updated.userId,
             type: 'contact_status',
-            title: 'Mise a jour de votre demande',
+            title: 'Mise à jour de votre demande',
             body: message,
             data: {
               requestId: updated.id,
               status: updated.status,
+              subject: updated.subject,
               adminResponse: updated.adminResponse ?? null,
             },
           },
@@ -994,18 +1053,18 @@ export const adminController = {
 
       await sendEmail({
         to: updated.email,
-        subject: `BLA Services - Mise a jour de votre demande (${subjectLabel})`,
+        subject: `Mise à jour de votre demande (${subjectLabel}) | BLA Services`,
         html: `
           <p>Bonjour <strong>${escapeHtml(updated.firstName)}</strong>,</p>
           <p>${escapeHtml(message)}</p>
-          ${updated.adminResponse ? `<p><strong>Message de notre equipe:</strong><br/>${escapeHtmlMultiline(updated.adminResponse)}</p>` : ''}
-          <p><strong>Reference:</strong> ${escapeHtml(updated.id)}</p>
-          <p>Merci de votre confiance,<br/>L'equipe BLA Services</p>
+          ${updated.adminResponse ? `<p><strong>Message de notre équipe :</strong><br/>${escapeHtmlMultiline(updated.adminResponse)}</p>` : ''}
+          <p><strong>Référence :</strong> ${escapeHtml(updated.id)}</p>
+          <p>Merci de votre confiance,<br/>L’équipe BLA Services</p>
         `,
       });
 
       return res.json({
-        message: 'Statut de la demande mis a jour',
+        message: 'Statut de la demande mis à jour',
         data: {
           ...updated,
           subjectLabel,

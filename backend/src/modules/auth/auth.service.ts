@@ -18,12 +18,15 @@ import {
   generateTokenFamily,
 } from '../../utils/jwt.util';
 import { generateOTP, hashOTP, verifyOTP, otpExpiresAt } from '../../utils/otp.util';
+import { encrypt, decrypt } from '../../utils/encryption.util';
 import { sendSMS, isSmsConfigured } from '../../utils/sms.util';
 import { sendEmail, emailTemplates } from '../../config/email';
 import { maskEmail, maskPhone } from '../../utils/mask.util';
 import { writeAudit } from '../../utils/audit.util';
 import { mfaService, isAdminRole } from './mfa.service';
 import type { RegisterInput, LoginInput, ResendOtpInput, GoogleLoginInput } from './auth.schemas';
+import { disconnectSession, disconnectUser } from '../../realtime/socketRegistry';
+import { rotationSuccessor } from '../../utils/accessSession.util';
 
 export type MfaMethod = 'totp' | 'email' | 'recovery';
 
@@ -42,10 +45,52 @@ function isTotpUser(user: { role: string; mfaTotpEnabledAt: Date | null; mfaSecr
 
 const MAX_LOGIN_ATTEMPTS = 5;
 const LOCK_DURATION_MIN  = 30;
+
+function lockedError(minutes: number) {
+  return Object.assign(
+    new Error(`Compte temporairement verrouillé. Réessayez dans ${Math.max(1, minutes)} minutes.`),
+    { status: 423 }
+  );
+}
 type OtpFlowPurpose = 'registration' | 'login' | 'password_reset' | 'payment_confirm';
+
+/**
+ * Fenêtre de tolérance du renouvellement (secondes) : si la réponse d'un renouvellement est
+ * perdue (page rechargée, coupure réseau), l'ancien jeton renvoyé par le MÊME navigateur
+ * obtient la MÊME paire de jetons. Hors fenêtre, la règle de détection de vol s'applique.
+ */
+export const REFRESH_REUSE_GRACE_SEC = 30;
+/** Attente maximale du résultat d'un renouvellement concurrent encore en cours (ms). */
+const REFRESH_REPLAY_WAIT_MS = 1500;
+
+function userAgentHash(userAgent?: string): string {
+  return crypto.createHash('sha256').update(userAgent ?? '').digest('hex');
+}
 
 /** Délai minimal entre deux envois de code au même compte pour le même usage. */
 export const OTP_RESEND_COOLDOWN_SEC = 45;
+
+export type OtpChannel = 'email' | 'sms';
+/** Canal par lequel le code est réellement parti, avec la destination masquée. */
+export interface OtpDelivery {
+  channels: OtpChannel[];
+  email?: string;
+  phone?: string;
+}
+
+function describeDelivery(channels: OtpChannel[], phone?: string, email?: string): OtpDelivery {
+  return {
+    channels,
+    ...(channels.includes('sms') && phone ? { phone: maskPhone(phone) } : {}),
+    ...(channels.includes('email') && email ? { email: maskEmail(email) } : {}),
+  };
+}
+
+function parseChannels(stored: unknown): OtpChannel[] | null {
+  if (typeof stored !== 'string') return null;
+  const list = stored.split(',').filter((c): c is OtpChannel => c === 'email' || c === 'sms');
+  return list.length > 0 ? list : null;
+}
 
 export class AuthService {
   /** Inscription — crée le compte et envoie l'OTP */
@@ -65,7 +110,7 @@ export class AuthService {
           where: { userId: existing.id, purpose: 'registration', usedAt: null },
         });
 
-        await this._sendOtp(
+        const delivery = await this._sendOtp(
           existing.id,
           existing.phone ?? data.phone,
           existing.email ?? data.email,
@@ -74,12 +119,16 @@ export class AuthService {
         );
 
         return {
-          message: 'Compte deja cree mais non valide. Un nouveau code OTP a ete envoye.',
+          message: 'Compte déjà créé mais non vérifié. Un nouveau code de vérification a été envoyé.',
+          delivery,
         };
       }
 
-      const field = data.phone && existing.phone === data.phone ? 'telephone' : 'email';
-      throw Object.assign(new Error(`Ce ${field} est deja utilise`), { code: 'DUPLICATE', status: 409 });
+      // Code stable et champ concerné : le site affiche le message sous le bon champ, traduit.
+      const phoneTaken = Boolean(data.phone) && existing.phone === data.phone?.trim();
+      throw phoneTaken
+        ? Object.assign(new Error('Ce numéro de téléphone est déjà utilisé.'), { status: 409, code: 'PHONE_TAKEN', field: 'phone' })
+        : Object.assign(new Error('Cette adresse e-mail est déjà utilisée.'), { status: 409, code: 'EMAIL_TAKEN', field: 'email' });
     }
 
     const passwordHash = await bcrypt.hash(data.password, 12);
@@ -102,32 +151,40 @@ export class AuthService {
     });
 
     // Générer et envoyer l'OTP
-    await this._sendOtp(user.id, data.phone, data.email, 'registration', ip);
+    const delivery = await this._sendOtp(user.id, data.phone, data.email, 'registration', ip);
 
     logger.info(`Nouveau compte créé: ${user.id} (${data.role})`);
-    return { message: 'Compte créé. Vérifiez votre téléphone/email pour valider.' };
+    return { message: 'Compte créé. Saisissez le code de vérification reçu pour l’activer.', delivery };
   }
 
   /** Vérification OTP d'inscription → active le compte */
   async verifyRegistration(phone: string | undefined, email: string | undefined, code: string) {
     const user = await this._findUserByContact(phone, email);
     if (!user) throw Object.assign(new Error('Utilisateur introuvable'), { status: 404 });
+    // Seul un compte EN ATTENTE s'active par ce code : jamais un compte banni ou suspendu.
+    if (user.status !== 'pending') {
+      throw Object.assign(new Error('Ce compte n’est pas en attente de vérification.'), { status: 409, code: 'NOT_PENDING' });
+    }
 
     await this._validateOtp(user.id, code, 'registration');
 
-    await prisma.user.update({
-      where: { id: user.id },
+    // Condition répétée dans la mise à jour : aucun changement si le statut a changé entre-temps.
+    const activated = await prisma.user.updateMany({
+      where: { id: user.id, status: 'pending' },
       data:  { status: 'active' },
     });
+    if (activated.count !== 1) {
+      throw Object.assign(new Error('Ce compte n’est pas en attente de vérification.'), { status: 409, code: 'NOT_PENDING' });
+    }
 
     if (user.email) {
       void sendEmail({
         to: user.email,
-        subject: 'BLA - Compte active avec succes',
+        subject: 'Votre compte est activé | BLA',
         html: `
           <p>Bonjour,</p>
           <p>Votre compte BLA est maintenant actif.</p>
-          <p>Vous pouvez vous connecter et commencer a utiliser la marketplace.</p>
+          <p>Vous pouvez vous connecter et commencer à utiliser la place de marché.</p>
         `,
       }).catch((err) => {
         logger.error('Echec email activation compte', {
@@ -152,16 +209,48 @@ export class AuthService {
     const user = await this._findUserByContact(phone, email);
     if (!user) throw Object.assign(new Error('Utilisateur introuvable'), { status: 404 });
 
-    if (purpose === 'registration' && user.status === 'active') {
+    // Code d'inscription : seulement pour un compte en attente (un compte banni ou suspendu ne
+    // doit jamais pouvoir se réactiver par ce chemin).
+    if (purpose === 'registration' && user.status !== 'pending') {
       throw Object.assign(new Error('Compte déjà vérifié'), { status: 409 });
+    }
+
+    // E2 : pendant le délai minimal entre deux codes, rien n'est envoyé. Le code précédent reste
+    // valable (il n'est plus supprimé avant de constater le délai) et la réponse le dit, avec le
+    // délai restant. Seuls les comptes déjà identifiés plus haut arrivent ici (aucune nouvelle
+    // information sur l'existence d'un compte).
+    const cooldown = await this._otpCooldown(user.id, purpose);
+    if (cooldown) {
+      const fallback: OtpChannel[] = user.email ? ['email'] : user.phone ? ['sms'] : [];
+      return {
+        message: `Votre code précédent est toujours valable : nouveau renvoi possible dans ${cooldown.retryAfter} s.`,
+        code: 'OTP_STILL_VALID' as const,
+        resent: false,
+        retryAfter: cooldown.retryAfter,
+        delivery: describeDelivery(cooldown.channels ?? fallback, user.phone ?? undefined, user.email ?? undefined),
+      };
     }
 
     await prisma.otpCode.deleteMany({
       where: { userId: user.id, purpose, usedAt: null },
     });
 
-    await this._sendOtp(user.id, user.phone ?? undefined, user.email ?? undefined, purpose, ip);
-    return { message: 'Nouveau code envoyé.' };
+    const delivery = await this._sendOtp(user.id, user.phone ?? undefined, user.email ?? undefined, purpose, ip);
+    return { message: 'Nouveau code envoyé.', resent: true, retryAfter: OTP_RESEND_COOLDOWN_SEC, delivery };
+  }
+
+  /** Délai minimal en cours entre deux codes (secondes restantes, canaux du dernier code), sinon null. */
+  private async _otpCooldown(userId: string, purpose: OtpFlowPurpose): Promise<{ retryAfter: number; channels: OtpChannel[] | null } | null> {
+    const cooldownKey = `otp:cooldown:${userId}:${purpose}`;
+    try {
+      const remaining = await redis.ttl(cooldownKey);
+      if (typeof remaining !== 'number' || remaining <= 0) return null;
+      logger.info('OTP non renvoyé : un code récent est encore valable', { userId, purpose, retryAfterSec: remaining });
+      const channels = parseChannels(await redis.get(cooldownKey).catch(() => null));
+      return { retryAfter: remaining, channels };
+    } catch {
+      return null; // Redis indisponible : envoi normal (le délai minimal ne s'applique pas).
+    }
   }
 
   /** Connexion — vérifie les credentials et envoie l'OTP MFA */
@@ -171,21 +260,22 @@ export class AuthService {
     if (!user || user.deletedAt) {
       // Délai constant pour éviter les énumérations de comptes
       await new Promise((r) => setTimeout(r, 200));
+      // Même verrouillage apparent qu'un compte existant : le 423 ne révèle plus qu'un compte existe.
+      const lockedMinutes = await this._unknownAddressFailure(data.phone, data.email);
+      if (lockedMinutes > 0) throw lockedError(lockedMinutes);
       throw Object.assign(new Error('Identifiants incorrects'), { status: 401 });
     }
 
     // Vérifier si le compte est verrouillé
     if (user.lockedUntil && user.lockedUntil > new Date()) {
-      const remaining = Math.ceil((user.lockedUntil.getTime() - Date.now()) / 60_000);
-      throw Object.assign(
-        new Error(`Compte temporairement verrouillé. Réessayez dans ${remaining} minutes.`),
-        { status: 423 }
-      );
+      throw lockedError(Math.ceil((user.lockedUntil.getTime() - Date.now()) / 60_000));
     }
 
     const passwordOk = await bcrypt.compare(data.password, user.passwordHash);
     if (!passwordOk) {
-      await this._handleFailedLogin(user.id, user.loginAttempts);
+      // Verrou expiré : le compteur repart de zéro (un seul échec ne reverrouille pas 30 minutes).
+      const lockExpired = Boolean(user.lockedUntil && user.lockedUntil <= new Date());
+      await this._handleFailedLogin(user.id, lockExpired ? 0 : user.loginAttempts);
       throw Object.assign(new Error('Identifiants incorrects'), { status: 401 });
     }
 
@@ -235,11 +325,12 @@ export class AuthService {
         };
       }
 
-      // Tous les autres comptes (clients, prestataires, admins sans TOTP) : inchangé.
-      await this._sendOtp(user.id, user.phone ?? undefined, user.email ?? undefined, 'login', ip);
+      // Tous les autres comptes (clients, prestataires, admins sans TOTP) : code par e-mail ou SMS.
+      const delivery = await this._sendOtp(user.id, user.phone ?? undefined, user.email ?? undefined, 'login', ip);
       return {
         mfaRequired: true,
         tempToken,
+        delivery,
         user: { id: user.id, role: user.role, email: user.email, phone: user.phone },
       };
     }
@@ -545,7 +636,7 @@ export class AuthService {
   }
 
   /** Rotation du refresh token */
-  async refreshTokens(refreshToken: string) {
+  async refreshTokens(refreshToken: string, ctx: { userAgent?: string } = {}) {
     let payload;
     try {
       payload = verifyRefreshToken(refreshToken);
@@ -558,18 +649,9 @@ export class AuthService {
     });
 
     if (!session) {
-      // Session renouvelée il y a moins d'une minute par une requête concurrente (deux onglets,
-      // démarrage de page) : simple course, pas un vol → refus sans fermer les autres sessions.
-      let recentlyRotated = false;
-      try {
-        recentlyRotated = Boolean(await redis.get(`refresh:rotated:${payload.sessionId}`));
-      } catch {
-        // Redis indisponible : on applique la règle de sécurité ci-dessous.
-      }
-      if (recentlyRotated) {
-        throw Object.assign(new Error('Session déjà renouvelée par une autre requête.'), { status: 409, code: 'REFRESH_RACE' });
-      }
       // Session fermée volontairement (déconnexion) : refus simple, sans fermer les autres appareils.
+      // Contrôlé en premier : une session déconnectée n'obtient jamais de jetons, même dans la
+      // fenêtre de tolérance ci-dessous.
       let closedByLogout = false;
       try {
         closedByLogout = Boolean(await redis.get(`session:closed:${payload.sessionId}`));
@@ -579,8 +661,27 @@ export class AuthService {
       if (closedByLogout) {
         throw Object.assign(new Error('Session terminée. Reconnectez-vous.'), { status: 401, code: 'SESSION_CLOSED' });
       }
+      // Session renouvelée il y a moins d'une minute par une requête concurrente (deux onglets,
+      // démarrage de page) : simple course, pas un vol → refus sans fermer les autres sessions.
+      let recentlyRotated = false;
+      try {
+        recentlyRotated = Boolean(await redis.get(`refresh:rotated:${payload.sessionId}`));
+      } catch {
+        // Redis indisponible : on applique la règle de sécurité ci-dessous.
+      }
+      if (recentlyRotated) {
+        // Réponse perdue ou requête concurrente : même paire de jetons pour le même navigateur.
+        const replay = await this._replayRotation(payload.sessionId, payload.userId, ctx.userAgent);
+        if (replay) return replay;
+        throw Object.assign(new Error('Session déjà renouvelée par une autre requête.'), { status: 409, code: 'REFRESH_RACE' });
+      }
       // Jeton déjà utilisé hors de cette fenêtre : possible vol — révoquer toute la famille.
-      await prisma.userSession.deleteMany({ where: { userId: payload.userId } });
+      const { count: closed } = await prisma.userSession.deleteMany({ where: { userId: payload.userId } });
+      disconnectUser(payload.userId);
+      await writeAudit({
+        userId: payload.userId, action: 'auth.refresh.reuse_detected', entity: 'user', entityId: payload.userId,
+        newData: { sessionsClosed: closed },
+      });
       throw Object.assign(new Error('Session invalide. Reconnectez-vous.'), { status: 401 });
     }
 
@@ -592,18 +693,85 @@ export class AuthService {
     // est fermée (auparavant, un compte suspendu continuait à obtenir de nouveaux jetons).
     if (!user || user.deletedAt || user.status !== 'active') {
       await prisma.userSession.deleteMany({ where: { id: session.id } });
+      disconnectSession(session.id);
       const code = user?.status === 'banned' ? 'ACCOUNT_BANNED' : user?.status === 'suspended' ? 'ACCOUNT_SUSPENDED' : 'ACCOUNT_INACTIVE';
       throw Object.assign(new Error('Accès refusé : compte inactif ou suspendu.'), { status: 403, code });
     }
 
-    // Renouveler les tokens (la session remplacée reste reconnue 60 s comme « déjà renouvelée »)
-    await prisma.userSession.delete({ where: { id: session.id } });
+    // Renouvellement. Le marqueur « déjà renouvelée » est posé AVANT la suppression : auparavant,
+    // une requête concurrente arrivée entre la suppression et le marqueur ne trouvait ni la session
+    // ni le marqueur, concluait à un vol et fermait TOUTES les sessions de l'utilisateur (y compris
+    // celle que la première requête venait de créer) : déconnexions « toutes seules » au
+    // rechargement d'une page ou avec deux onglets.
     try {
       await redis.setex(`refresh:rotated:${session.id}`, 60, '1');
     } catch {
       // Redis indisponible : une course éventuelle sera traitée comme une réutilisation.
     }
-    return this._generateTokens(user.id, user.role, { method: 'refresh', ip: session.ipAddress ?? undefined, silent: true });
+    // Suppression atomique : si deux requêtes ont lu la session en même temps, une seule la
+    // supprime et obtient de nouveaux jetons ; l'autre reçoit un simple refus « course » (409).
+    const { count } = await prisma.userSession.deleteMany({ where: { id: session.id } });
+    if (count === 0) {
+      const replay = await this._replayRotation(session.id, user.id, ctx.userAgent);
+      if (replay) return replay;
+      throw Object.assign(new Error('Session déjà renouvelée par une autre requête.'), { status: 409, code: 'REFRESH_RACE' });
+    }
+    const tokens = await this._generateTokens(user.id, user.role, { method: 'refresh', ip: session.ipAddress ?? undefined, silent: true });
+    // Résultat mémorisé 30 s, CHIFFRÉ (jamais de jeton en clair dans Redis), lié au navigateur.
+    try {
+      await redis.setex(
+        `refresh:replay:${session.id}`,
+        REFRESH_REUSE_GRACE_SEC,
+        encrypt(JSON.stringify({ ua: userAgentHash(ctx.userAgent), tokens })),
+      );
+    } catch {
+      // Redis indisponible : pas de tolérance (comportement strict).
+    }
+    return tokens;
+  }
+
+  /** Session issue de la rotation récente (< 30 s) de `sessionId`, ou null. */
+  private async _rotationSuccessor(sessionId: string, userId: string): Promise<string | null> {
+    return rotationSuccessor(sessionId, userId);
+  }
+
+  /**
+   * Fenêtre de tolérance : renvoie la paire de jetons issue de la rotation de `oldSessionId`
+   * si (1) elle date de moins de REFRESH_REUSE_GRACE_SEC, (2) la demande vient du même
+   * navigateur (empreinte du User-Agent), (3) la session issue de cette rotation existe encore
+   * (ni déconnectée, ni tournée à nouveau). Attend brièvement une rotation concurrente.
+   */
+  private async _replayRotation(oldSessionId: string, userId: string, userAgent?: string) {
+    const key = `refresh:replay:${oldSessionId}`;
+    const deadline = Date.now() + REFRESH_REPLAY_WAIT_MS;
+    for (;;) {
+      let stored: string | null = null;
+      try {
+        stored = await redis.get(key);
+      } catch {
+        return null;
+      }
+      if (stored) {
+        let entry: { ua: string; tokens: { accessToken: string; refreshToken: string } };
+        try {
+          entry = JSON.parse(decrypt(stored));
+        } catch {
+          return null;
+        }
+        if (entry.ua !== userAgentHash(userAgent)) return null;
+        let successor;
+        try {
+          successor = verifyRefreshToken(entry.tokens.refreshToken);
+        } catch {
+          return null;
+        }
+        if (successor.userId !== userId) return null;
+        const alive = await prisma.userSession.findFirst({ where: { id: successor.sessionId, userId }, select: { id: true } });
+        return alive ? entry.tokens : null;
+      }
+      if (Date.now() >= deadline) return null;
+      await new Promise((r) => setTimeout(r, 100));
+    }
   }
 
   /** Déconnexion — révoque le token */
@@ -637,9 +805,22 @@ export class AuthService {
       }
     }
 
+    // Session tournée dans les 30 dernières secondes (renouvellement en vol au moment de la
+    // déconnexion) : la session qui la remplace est fermée aussi, et la tolérance est retirée.
+    for (const t of [...targets]) {
+      const successor = await this._rotationSuccessor(t.sessionId, t.userId);
+      if (successor && !targets.some((x) => x.sessionId === successor)) targets.push({ userId: t.userId, sessionId: successor });
+    }
+
     const nowSec = Math.floor(Date.now() / 1000);
     for (const t of targets) {
+      try {
+        await redis.del(`refresh:replay:${t.sessionId}`);
+      } catch {
+        // Redis indisponible : la session est tout de même supprimée en base.
+      }
       await prisma.userSession.deleteMany({ where: { id: t.sessionId, userId: t.userId } });
+      disconnectSession(t.sessionId);
       const ttl = Math.max(60, (t.exp ?? nowSec + 30 * 24 * 3600) - nowSec);
       try {
         await redis.setex(`session:closed:${t.sessionId}`, ttl, '1');
@@ -686,7 +867,8 @@ export class AuthService {
     phone: string | undefined,
     email: string | undefined,
     code: string,
-    newPassword: string
+    newPassword: string,
+    ctx: { ip?: string } = {},
   ) {
     const user = await this._findUserByContact(phone, email);
     // Message générique pour ne pas distinguer "utilisateur inconnu" de "code invalide"
@@ -703,7 +885,10 @@ export class AuthService {
     });
 
     // Sécurité : invalider toutes les sessions existantes après changement de mot de passe
+    // (jetons d'accès refusés immédiatement, connexions temps réel coupées).
     await prisma.userSession.deleteMany({ where: { userId: user.id } });
+    disconnectUser(user.id);
+    await writeAudit({ userId: user.id, action: 'auth.password.reset', entity: 'user', entityId: user.id, ip: ctx.ip });
 
     logger.info(`Mot de passe réinitialisé: ${user.id}`);
     return { message: 'Mot de passe réinitialisé. Vous pouvez vous connecter.' };
@@ -798,7 +983,7 @@ export class AuthService {
     email: string | undefined,
     purpose: OtpFlowPurpose,
     ip: string
-  ) {
+  ): Promise<OtpDelivery> {
     // Un code envoyé il y a moins de OTP_RESEND_COOLDOWN_SEC secondes reste valable : on n'en
     // crée pas d'autre (évite les rafales de codes quand l'utilisateur clique plusieurs fois
     // ou qu'une requête est rejouée, et le refus du code reçu au profit d'un code plus récent).
@@ -807,7 +992,10 @@ export class AuthService {
       const remaining = await redis.ttl(cooldownKey);
       if (typeof remaining === 'number' && remaining > 0) {
         logger.info('OTP non renvoyé : un code récent est encore valable', { userId, purpose, retryAfterSec: remaining });
-        return { reused: true, retryAfterSec: remaining };
+        // Canaux du code précédent (mémorisés avec le délai) ; à défaut, l'e-mail s'il existe.
+        const previous = parseChannels(await redis.get(cooldownKey).catch(() => null));
+        const fallback: OtpChannel[] = email ? ['email'] : phone ? ['sms'] : [];
+        return describeDelivery(previous ?? fallback, phone, email);
       }
     } catch {
       // Redis indisponible : envoi normal (le délai minimal ne s'applique pas).
@@ -835,6 +1023,7 @@ export class AuthService {
                    : 'otp_password_reset';
 
     let delivered = false;
+    const usedChannels: OtpChannel[] = [];
 
     // Le SMS n'est tenté que si un fournisseur est configuré : sans Twilio, le
     // canal est simplement indisponible et l'OTP part uniquement par e-mail.
@@ -845,7 +1034,7 @@ export class AuthService {
     if (phone && smsAvailable) {
       try {
         const smsSent = await sendSMS(phone, template, [code]);
-        if (smsSent) smsOutcome = 'envoyé';
+        if (smsSent) { smsOutcome = 'envoyé'; usedChannels.push('sms'); }
         delivered = delivered || smsSent;
       } catch (err) {
         logger.error('Echec canal OTP SMS', {
@@ -863,7 +1052,7 @@ export class AuthService {
                         : purpose === 'login'        ? emailTemplates.otpLogin(code)
                         : emailTemplates.otpPasswordReset(code);
         const emailSent = await sendEmail({ to: email, ...emailData });
-        if (emailSent) emailOutcome = 'envoyé';
+        if (emailSent) { emailOutcome = 'envoyé'; usedChannels.push('email'); }
         delivered = delivered || emailSent;
       } catch (err) {
         logger.error('Echec canal OTP email', {
@@ -902,7 +1091,7 @@ export class AuthService {
       // sans effet sur la réponse : seul le code le plus récent est vérifié
     }
     try {
-      await redis.setex(cooldownKey, OTP_RESEND_COOLDOWN_SEC, '1');
+      await redis.setex(cooldownKey, OTP_RESEND_COOLDOWN_SEC, usedChannels.join(','));
     } catch {
       // Redis indisponible : pas de délai minimal.
     }
@@ -912,6 +1101,7 @@ export class AuthService {
     if (process.env.NODE_ENV !== 'production') {
       logger.debug(`[OTP DEV] Code pour ${phone ? maskPhone(phone) : maskEmail(email)}: ${code}`);
     }
+    return describeDelivery(usedChannels, phone, email);
   }
 
   private async _validateOtp(
@@ -951,6 +1141,29 @@ export class AuthService {
       where: { id: otp.id },
       data:  { usedAt: new Date() },
     });
+  }
+
+  /**
+   * Échec sur une adresse sans compte : compteur Redis (adresse hachée, 30 min). Au-delà de
+   * MAX_LOGIN_ATTEMPTS, renvoie les minutes restantes, comme pour un compte verrouillé.
+   * Redis indisponible : 0 (simple refus 401).
+   */
+  private async _unknownAddressFailure(phone?: string, email?: string): Promise<number> {
+    const target = email?.trim().toLowerCase() || phone?.trim();
+    if (!target) return 0;
+    const key = `login:fail:unknown:${crypto.createHash('sha256').update(target).digest('hex')}`;
+    try {
+      const count = Number(await redis.get(key) ?? 0);
+      if (count >= MAX_LOGIN_ATTEMPTS) {
+        const ttl = await redis.ttl(key);
+        return Math.ceil((typeof ttl === 'number' && ttl > 0 ? ttl : LOCK_DURATION_MIN * 60) / 60);
+      }
+      const next = await redis.incr(key);
+      if (next === 1) await redis.expire(key, LOCK_DURATION_MIN * 60);
+    } catch {
+      // Redis indisponible : pas de verrou apparent.
+    }
+    return 0;
   }
 
   private async _handleFailedLogin(userId: string, currentAttempts: number) {
