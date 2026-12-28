@@ -13,7 +13,7 @@ import api from '../../services/api';
 import { googleErrorKey, requestGoogleIdToken } from '../../services/googleAuth';
 import { clearFlashNotice, peekFlashNotice } from '../../utils/flashNotice';
 import { getApiErrorCode, getApiErrorMessage } from '../../utils/apiError';
-import { Mail, Smartphone } from 'lucide-react';
+import { Mail, Smartphone, UserPlus } from 'lucide-react';
 import { deliveryText, parseDelivery, type OtpDelivery } from '../../utils/otpDelivery';
 
 type FormData = { identifier: string; password: string };
@@ -214,13 +214,13 @@ export default function Login() {
           )}
         </form>
 
+        {/* L'en-tête ne propose plus que « Se connecter » : l'inscription se fait d'ici, en un clic. */}
         <div className="mt-6 pt-5 border-t border-gray-100 dark:border-gray-800 text-center">
-          <p className="text-sm text-gray-500 dark:text-gray-400">
-            {t('auth.no_account')}{' '}
-            <Link to="/register" className="text-green-700 dark:text-green-400 font-semibold hover:underline">
-              {t('auth.register')}
-            </Link>
-          </p>
+          <p className="text-sm text-gray-500 dark:text-gray-400">{t('auth.no_account')}</p>
+          <Link to="/register" className="btn-secondary mt-3 w-full min-h-11">
+            <UserPlus aria-hidden="true" className="h-4 w-4" />
+            {t('auth.register')}
+          </Link>
         </div>
       </div>
     </div>

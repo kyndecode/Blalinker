@@ -1,7 +1,7 @@
 /**
  * Menu mobile accessible (UX-04) : état annoncé (aria-expanded, aria-controls), focus placé
- * dans le menu à l'ouverture, Échap ferme et rend le focus au bouton ; « S'inscrire » visible
- * sur mobile sans ouvrir le menu ; langue active annoncée.
+ * dans le menu à l'ouverture, Échap ferme et rend le focus au bouton ; un seul bouton
+ * « Se connecter », visible sur mobile sans ouvrir le menu ; langue active annoncée.
  */
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -53,11 +53,27 @@ describe('menu mobile', () => {
     expect(toggle).toHaveFocus();
   });
 
-  it('visiteur : « S’inscrire » visible sur mobile sans ouvrir le menu', () => {
+  // Demande du propriétaire (28/12/2026) : plus de doublon « Se connecter » + « Créer un compte » ;
+  // un seul bouton « Se connecter » ; « Créer un compte » reste à un clic depuis la page de connexion.
+  it('visiteur : un seul bouton de connexion (barre large, barre mobile, menu), aucun « Créer un compte » dans l’en-tête', async () => {
     renderHeader();
+    const user = userEvent.setup();
+    const header = screen.getByRole('banner');
+    expect(header.querySelectorAll('a[href^="/register"]')).toHaveLength(0);
+    // Barre mobile : visible sans ouvrir le menu ; libellé court (« Connexion »), tient à 360 px.
     const mobile = screen.getByTestId('header-mobile-actions');
-    // Libellé court (« S’inscrire ») : tient dans la barre à 360 px.
-    expect(within(mobile).getByRole('link', { name: tr('nav.register_short') })).toHaveAttribute('href', '/register');
+    expect(within(mobile).getAllByRole('link')).toHaveLength(1);
+    expect(within(mobile).getByRole('link', { name: tr('nav.login_short') })).toHaveAttribute('href', '/login');
+    // Barre large : un seul lien, celui de la connexion.
+    const desktop = screen.getByTestId('header-desktop-actions');
+    expect(within(desktop).getAllByRole('link')).toHaveLength(1);
+    expect(within(desktop).getByRole('link', { name: tr('auth.login') })).toHaveAttribute('href', '/login');
+    // Menu mobile ouvert : une seule entrée de connexion, aucune d'inscription.
+    await user.click(screen.getByRole('button', { name: tr('common.menu') }));
+    const menu = document.getElementById('mobile-menu')!;
+    expect(within(menu).getAllByRole('link', { name: tr('auth.login') })).toHaveLength(1);
+    expect(within(menu).getByRole('link', { name: tr('auth.login') })).toHaveAttribute('href', '/login');
+    expect(header.querySelectorAll('a[href^="/register"]')).toHaveLength(0);
   });
 
   it('langue active annoncée dans le menu (aria-pressed)', async () => {

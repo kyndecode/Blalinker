@@ -2,6 +2,7 @@
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
+import { LogIn } from 'lucide-react';
 import { useAuthStore } from '../../store/authStore';
 import { useThemeStore } from '../../store/themeStore';
 import api from '../../services/api';
@@ -88,6 +89,7 @@ export default function Header() {
 
   const isActive = (path: string) =>
     path === '/' ? location.pathname === '/' : location.pathname.startsWith(path);
+  const loginCurrent = location.pathname === '/login' ? 'page' as const : undefined;
 
   const navLinks = [
     { to: '/',        label: t('nav.home')   },
@@ -145,7 +147,7 @@ export default function Header() {
           </nav>
 
           {/* Actions : Desktop */}
-          <div className="hidden lg:flex items-center gap-2">
+          <div className="hidden lg:flex items-center gap-2" data-testid="header-desktop-actions">
 
             {/* Recherche rapide */}
             <div className="relative" ref={searchRef}>
@@ -247,14 +249,11 @@ export default function Header() {
 
               </div>
             ) : (
-              <div className="flex items-center gap-2">
-                <Link to="/login" className="px-4 py-1.5 text-sm font-medium text-white/80 hover:text-white transition-colors">
-                  {t('auth.login')}
-                </Link>
-                <Link to="/register" className="px-4 py-1.5 bg-green-700 hover:bg-green-800 text-white text-sm font-semibold rounded-lg transition-colors shadow-sm">
-                  {t('auth.register')}
-                </Link>
-              </div>
+              // Un seul bouton hors connexion : « Créer un compte » est proposé sur la page de connexion.
+              <Link to="/login" aria-current={loginCurrent} className="inline-flex items-center gap-2 px-4 py-2 bg-green-700 hover:bg-green-800 text-white text-sm font-semibold rounded-lg whitespace-nowrap transition-colors shadow-sm">
+                <LogIn aria-hidden="true" className="h-4 w-4" />
+                {t('auth.login')}
+              </Link>
             )}
           </div>
 
@@ -273,8 +272,10 @@ export default function Header() {
               }
             </button>
             {!isAuthenticated && (
-              <Link to="/register" className="tap px-3 py-1.5 bg-green-700 hover:bg-green-800 text-white text-sm font-semibold rounded-lg whitespace-nowrap">
-                {t('nav.register_short')}
+              // Libellé court (« Connexion ») et icône dès 390 px : la barre tient sans chevauchement dès 360 px.
+              <Link to="/login" aria-current={loginCurrent} className="tap inline-flex items-center gap-1.5 px-2.5 min-[390px]:px-3 py-1.5 bg-green-700 hover:bg-green-800 text-white text-sm font-semibold rounded-lg whitespace-nowrap">
+                <LogIn aria-hidden="true" className="hidden min-[390px]:block h-4 w-4" />
+                {t('nav.login_short')}
               </Link>
             )}
             <button
@@ -341,9 +342,11 @@ export default function Header() {
               <button onClick={handleLogout} className="block w-full text-left px-3 py-2 rounded-lg text-sm text-red-400 hover:bg-red-500/10">{t('nav.logout')}</button>
             </>
           ) : (
-            <div className="flex gap-2 pt-2">
-              <Link to="/login"    onClick={() => setMenuOpen(false)} className="flex flex-1 min-h-11 items-center justify-center py-2 border border-white/20 rounded-lg text-sm font-medium text-white/80">{t('auth.login')}</Link>
-              <Link to="/register" onClick={() => setMenuOpen(false)} className="flex flex-1 min-h-11 items-center justify-center py-2 bg-green-700 text-white rounded-lg text-sm font-semibold">{t('auth.register')}</Link>
+            <div className="pt-2">
+              <Link to="/login" aria-current={loginCurrent} onClick={() => setMenuOpen(false)} className="flex w-full min-h-11 items-center justify-center gap-2 py-2 bg-green-700 hover:bg-green-800 text-white rounded-lg text-sm font-semibold">
+                <LogIn aria-hidden="true" className="h-4 w-4" />
+                {t('auth.login')}
+              </Link>
             </div>
           )}
 

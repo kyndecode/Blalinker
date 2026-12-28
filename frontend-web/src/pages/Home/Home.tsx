@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { fetchSiteStats, fetchTestimonials, type PublicStat } from '../../services/site';
 import api from '../../services/api';
 import { contentLocale, settingText, useSiteSettings } from '../../hooks/useSiteContent';
-import { Hammer, RefreshCw } from 'lucide-react';
+import { CalendarCheck, Hammer, RefreshCw, ShieldCheck, Star } from 'lucide-react';
 import CategoryIcon from '../../components/common/CategoryIcon';
 import { categoryLabel, subcategoryLabel } from '../../utils/categories';
 
@@ -29,6 +29,20 @@ const CARD_STYLES = [
 
 /** Colonnes de la bande d'indicateurs selon leur nombre (classes Tailwind statiques). */
 const STATS_GRID: Record<number, string> = { 1: 'grid-cols-1', 2: 'grid-cols-2', 3: 'grid-cols-3' };
+
+/**
+ * Garanties affichées sous la recherche, toutes vraies côté serveur :
+ * - identité vérifiée : seuls les prestataires dont la pièce d'identité est validée sont visibles
+ *   et réservables (DATA-04 : search, providers, services, bookings) ;
+ * - réservation en ligne : POST /bookings depuis la fiche du prestataire ;
+ * - avis après prestation : un avis n'est accepté que du client, une fois la mission terminée
+ *   (reviews.controller, 409 BOOKING_NOT_FINISHED), puis modéré avant publication.
+ */
+const TRUST = [
+  { labelKey: 'home.trust_identity', Icon: ShieldCheck },
+  { labelKey: 'home.trust_booking', Icon: CalendarCheck },
+  { labelKey: 'home.trust_reviews', Icon: Star },
+];
 
 const STEPS = [
   {
@@ -121,13 +135,14 @@ export default function Home() {
           <div className="absolute -bottom-20 -left-20 h-80 w-80 rounded-full bg-orange-400/[0.08]" />
         </div>
 
-        <div className="relative mx-auto max-w-4xl px-4 py-24 sm:py-32 text-center">
-          <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/30 px-4 py-1.5 text-xs font-medium text-white" data-testid="home-countries">
+        {/* Haut de page compact : le début des catégories reste visible sans défiler (1440 x 900). */}
+        <div className="relative mx-auto max-w-4xl px-4 py-8 sm:py-10 lg:py-12 text-center">
+          <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/30 px-4 py-1.5 text-xs font-medium text-white" data-testid="home-countries">
             <span aria-hidden="true" className="h-1.5 w-1.5 motion-safe:animate-pulse rounded-full bg-orange-400" />
             {t('home.available_in')}
           </div>
 
-          <h1 className="mb-5 text-4xl font-extrabold leading-tight tracking-tight text-white sm:text-5xl lg:text-6xl">
+          <h1 className="mb-3 text-4xl font-extrabold leading-[1.1] tracking-tight text-white sm:text-5xl lg:text-6xl">
             {heroTitle ?? (
               <>
                 {t('app.tagline')}
@@ -137,13 +152,13 @@ export default function Home() {
             )}
           </h1>
 
-          <p className="mx-auto mb-10 max-w-xl text-base text-green-100 sm:text-lg">
+          <p className="mx-auto mb-6 max-w-3xl text-balance text-base text-green-100 sm:text-lg">
             {heroSubtitle ?? t('home.hero_subtitle')}
           </p>
 
           <form
             onSubmit={handleSearch}
-            className="mx-auto flex max-w-2xl overflow-hidden rounded-2xl bg-white shadow-2xl shadow-black/20 dark:bg-gray-800"
+            className="mx-auto flex max-w-3xl overflow-hidden rounded-2xl bg-white shadow-2xl shadow-black/20 dark:bg-gray-800"
             role="search"
           >
             <div className="relative flex-1">
@@ -168,7 +183,7 @@ export default function Home() {
           </form>
 
           {quickLinks.length > 0 && (
-            <nav aria-label={t('home.quick_aria')} className="mt-4 flex flex-wrap justify-center gap-2">
+            <nav aria-label={t('home.quick_aria')} className="mt-3 flex flex-wrap justify-center gap-2">
               {quickLinks.map((sub) => (
                 <Link
                   key={sub.id}
@@ -180,6 +195,20 @@ export default function Home() {
               ))}
             </nav>
           )}
+
+          {/* Texte blanc plein (UX-09) : 4,9:1 au minimum mesuré sur le dégradé, de 360 à 1440 px. */}
+          <ul
+            aria-label={t('home.trust_aria')}
+            data-testid="home-trust"
+            className="mt-4 flex flex-wrap items-center justify-center gap-x-5 gap-y-1.5 text-xs font-medium text-white sm:text-sm"
+          >
+            {TRUST.map(({ labelKey, Icon }) => (
+              <li key={labelKey} className="inline-flex items-center gap-1.5">
+                <Icon aria-hidden="true" className="h-4 w-4 shrink-0 text-orange-300" strokeWidth={2} />
+                {t(labelKey)}
+              </li>
+            ))}
+          </ul>
         </div>
       </section>
 
@@ -193,7 +222,7 @@ export default function Home() {
             {stats.map((stat) => {
               const shown = formatStat(stat);
               return (
-                <div key={stat.key} className="px-4 py-8 text-center sm:py-10">
+                <div key={stat.key} className="px-4 py-5 text-center sm:py-6">
                   <p className="text-3xl font-extrabold text-green-700 dark:text-green-400 sm:text-4xl">{shown.value}</p>
                   <p className="mt-1 text-xs text-gray-500 dark:text-gray-400 sm:text-sm">{shown.label}</p>
                 </div>
@@ -203,9 +232,9 @@ export default function Home() {
         </section>
       )}
 
-      <section className="px-4 py-16 sm:py-20">
+      <section className="px-4 pt-10 pb-16 sm:pt-12 sm:pb-20">
         <div className="mx-auto max-w-5xl">
-          <div className="mb-10 text-center">
+          <div className="mb-8 text-center">
             <h2 className="text-2xl font-extrabold text-gray-900 dark:text-white sm:text-3xl">
               {t('home.categories_title')}
             </h2>

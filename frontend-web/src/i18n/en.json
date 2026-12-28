@@ -20,7 +20,7 @@
     "about": "About",
     "contact": "Contact",
     "my_account": "My account",
-    "register_short": "Sign up"
+    "login_short": "Sign in"
   },
   "auth": {
     "login": "Sign in",
@@ -350,7 +350,11 @@
     "categories_error": "Categories could not be loaded. Check your connection and try again.",
     "categories_retry": "Try again",
     "categories_empty": "Service categories are coming soon. Use the search to find a provider.",
-    "quick_aria": "Service shortcuts"
+    "quick_aria": "Service shortcuts",
+    "trust_aria": "Our guarantees",
+    "trust_identity": "Verified identity",
+    "trust_booking": "Online booking",
+    "trust_reviews": "Reviews after completed jobs"
   },
   "footer": {
     "company": "Company",
