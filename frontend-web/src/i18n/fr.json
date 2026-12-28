@@ -20,7 +20,7 @@
     "about": "À propos",
     "contact": "Contact",
     "my_account": "Mon compte",
-    "register_short": "S’inscrire"
+    "login_short": "Connexion"
   },
   "auth": {
     "login": "Se connecter",
@@ -281,7 +281,7 @@
     "search_btn": "Chercher",
     "available_countries": "Disponible partout en Afrique",
     "available_in": "Disponible partout en Afrique",
-    "hero_subtitle": "Plombiers, électriciens, menuisiers : des prestataires vérifiés et notés, près de chez vous.",
+    "hero_subtitle": "Plombiers, électriciens, menuisiers\u00a0: des prestataires vérifiés et notés, près de chez vous.",
     "search_placeholder": "Rechercher un service",
     "search_aria": "Rechercher un service",
     "quick": {
@@ -350,7 +350,11 @@
     "categories_error": "Les catégories n’ont pas pu être chargées. Vérifiez votre connexion puis réessayez.",
     "categories_retry": "Réessayer",
     "categories_empty": "Les catégories de services arrivent bientôt. Utilisez la recherche pour trouver un prestataire.",
-    "quick_aria": "Raccourcis vers les services"
+    "quick_aria": "Raccourcis vers les services",
+    "trust_aria": "Nos garanties",
+    "trust_identity": "Identité vérifiée",
+    "trust_booking": "Réservation en ligne",
+    "trust_reviews": "Avis après prestation"
   },
   "footer": {
     "company": "Entreprise",

@@ -34,10 +34,10 @@ beforeEach(() => {
 });
 
 describe('visiteur non connecté', () => {
-  it('« Se connecter » et « Créer un compte » ; aucun élément du compte', () => {
+  it('« Se connecter » seul (plus de « Créer un compte » en doublon) ; aucun élément du compte', () => {
     renderHeader();
     expect(screen.getAllByRole('link', { name: tr('auth.login') }).length).toBeGreaterThan(0);
-    expect(screen.getAllByRole('link', { name: tr('auth.register') }).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('link', { name: tr('auth.register') })).not.toBeInTheDocument();
     expect(screen.queryByText(tr('nav.my_account'))).not.toBeInTheDocument();
     expect(screen.queryByText(tr('auth.logged_as'))).not.toBeInTheDocument();
     expect(screen.queryByText(tr('nav.logout'))).not.toBeInTheDocument();

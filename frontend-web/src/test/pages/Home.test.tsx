@@ -179,6 +179,22 @@ describe('Accueil : raccourcis alignés sur les vraies catégories, liens (E2E-0
   });
 });
 
+describe('Accueil : trois garanties sous la recherche (28/12/2026)', () => {
+  // Chaque garantie est vraie côté serveur : identité vérifiée (DATA-04, recherche, profil et
+  // réservation), réservation en ligne (POST /bookings), avis seulement après une prestation
+  // terminée (reviews.controller, 409 BOOKING_NOT_FINISHED). Jamais le sigle « KYC ».
+  it('identité vérifiée, réservation en ligne, avis après prestation ; texte blanc plein, aucun « KYC »', async () => {
+    mockApi([], []);
+    renderHome();
+    const trust = screen.getByRole('list', { name: tr('home.trust_aria') });
+    const items = within(trust).getAllByRole('listitem');
+    expect(items).toHaveLength(3);
+    expect(items.map((li) => li.textContent)).toEqual([tr('home.trust_identity'), tr('home.trust_booking'), tr('home.trust_reviews')]);
+    expect(trust.className).toMatch(/(^|\s)text-white(\s|$)/);
+    expect(document.body.textContent).not.toMatch(/KYC/);
+  });
+});
+
 describe('Accueil : contraste du haut de page (UX-09)', () => {
   // Fond en dégradé : axe ne conclut pas. Calcul manuel sur green-700 (vert le plus clair) :
   // blanc 70 % sur bg-white/10 = 2,87:1 ; blanc plein sur bg-white/10 = 4,17:1 (insuffisant en

@@ -41,7 +41,7 @@ describe('confort mobile', () => {
       </QueryClientProvider>,
     );
     const mobile = screen.getByTestId('header-mobile-actions');
-    expect(within(mobile).getByRole('link', { name: tr('nav.register_short') }).className).toMatch(/\btap\b/);
+    expect(within(mobile).getByRole('link', { name: tr('nav.login_short') }).className).toMatch(/\btap\b/);
     const footer = screen.getByRole('contentinfo');
     const links = within(footer).getAllByRole('link');
     expect(links.length).toBeGreaterThan(5);
